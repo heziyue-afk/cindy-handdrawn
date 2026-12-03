@@ -82,9 +82,11 @@ try {
   updater = replaceOnce(updater, 'if(Date.now()-(last.at||0)<300000)', "if(!process.argv.includes('--manual')&&Date.now()-(last.at||0)<300000)");
   updater = replaceOnce(updater, '!options.prepare&&previousFailure', '!options.manual&&!options.prepare&&previousFailure');
   updater = replaceOnce(updater, 'await update(root,__dirname);', "await update(root,__dirname,{manual:process.argv.includes('--manual')});");
+  updater = replaceOnce(updater, "const pat=path.join(base,'peach.patch');",
+    "await require('./stage-vector-extension.cjs')(candidate,repo,ref.sha);\n const pat=path.join(base,'peach.patch');");
   save('base/update.cjs', updater);
 
-  const bridge = ['flame-preload.cjs', 'flame-updates.cjs'];
+  const bridge = ['flame-preload.cjs', 'flame-updates.cjs', 'restart-handdrawn.cjs', 'stage-vector-extension.cjs'];
   for (const file of bridge) fs.copyFileSync(path.join(__dirname,file), path.join(work,'base',file));
   run(zip, ['u', '-y', '-mx=1', '-mmt=4', '-bsp0', archive, page + '/assets', page + '/index.html',
     launchMarker, seedBoot, 'base/boot.cjs', 'base/peach.patch', 'base/stage.cjs', 'base/update.cjs',

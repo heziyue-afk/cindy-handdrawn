@@ -47,13 +47,14 @@ module.exports = function start(root, base, desktop, launcher, check) {
   ipcMain.on('handdrawn:update-relaunch', event => {
     if (!allowed(event) || restarting || status().status !== 'ready') return;
     restarting = true;
-    const ps = path.join(process.env.SystemRoot, 'System32/WindowsPowerShell/v1.0/powershell.exe');
-    const script = 'Wait-Process -Id ' + process.pid + ' -ErrorAction SilentlyContinue; ' +
-      'if ($env:CINDY_HANDDRAWN_PROFILE_MODE -eq "independent") { Start-Process -FilePath $env:CINDY_HANDDRAWN_LAUNCHER -ArgumentList "--independent" } ' +
-      'else { Start-Process -FilePath $env:CINDY_HANDDRAWN_LAUNCHER }';
-    const child = cp.spawn(ps, ['-NoProfile', '-NonInteractive', '-Command', script], {
-      windowsHide: true, detached: true, stdio: 'ignore', env: {...process.env, CINDY_HANDDRAWN_LAUNCHER: launcher},
-    });
+    const node = path.join(path.dirname(base), 'toolchain/node.exe');
+    const log = fs.openSync(path.join(root, 'update.log'), 'a');
+    let child;
+    try {
+      child = cp.spawn(node, [path.join(base, 'restart-handdrawn.cjs'), String(process.pid), launcher], {
+        windowsHide: true, detached: true, stdio: ['ignore', log, log],
+      });
+    } finally { fs.closeSync(log); }
     child.once('error', error => { restarting = false; console.warn(error.message); });
     child.once('spawn', () => { child.unref(); app.quit(); });
   });
