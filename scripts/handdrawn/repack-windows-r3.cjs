@@ -1,0 +1,74 @@
+// Repackage the verified 0.1.157-r2 Windows runtime with the native sidebar renderer.
+// node repack-windows-r3.cjs <r2.7z> <handdrawn packaging directory> <rebuilt renderer> <output.exe>
+const fs = require('node:fs');
+const path = require('node:path');
+const os = require('node:os');
+const crypto = require('node:crypto');
+const { execFileSync } = require('node:child_process');
+
+const args = process.argv.slice(2);
+if (args.length !== 4) throw Error('Expected r2 archive, handdrawn packaging directory, rebuilt renderer, and output EXE');
+const [baseline, packaging, renderer, output] = args.map(p => path.resolve(p));
+const root = path.resolve(__dirname, '../..');
+const hash = file => crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
+if (hash(baseline) !== '21309dc9fd680241e7d4b9a2a1590bebee4801922d80dae60ab91768d655ce36') throw Error('Expected the verified r2 payload');
+if (fs.existsSync(output)) throw Error('Choose a new output file');
+const work = fs.mkdtempSync(path.join(os.tmpdir(), 'CindyFramePackage-'));
+const zip = path.join(process.env.ProgramFiles, '7-Zip/7z.exe');
+const run = (exe, argv) => execFileSync(exe, argv, { cwd: work, windowsHide: true, stdio: 'inherit' });
+const read = file => fs.readFileSync(file, 'utf8');
+const save = (file, data) => fs.writeFileSync(path.join(work, file), data);
+function replaceOnce(text, before, after) {
+  if (text.split(before).length !== 2) throw Error('Unexpected r2 input: ' + before);
+  return text.replace(before, () => after);
+}
+const page = 'seed/apps/desktop/.peach-native/renderer/main_window';
+const marker = 'handdrawn-sidebar-r3.ready';
+const launchMarker = 'seed/apps/desktop/.peach-native/launch/' + marker;
+const archive = path.join(work, 'r3.7z');
+try {
+  fs.copyFileSync(baseline, archive);
+  run(zip, ['x', '-y', baseline, 'base', page + '/index.html']);
+  // Retain r2's branding and other layered styles. Only the native sidebar owns motion.
+  const moduleTag = /<script type="module" crossorigin src="\.\/assets\/[^"]+"><\/script>/g;
+  const entry = read(path.join(renderer, 'index.html')).match(moduleTag);
+  const old = read(path.join(work, page, 'index.html'));
+  if (entry?.length !== 1 || old.match(moduleTag)?.length !== 1) throw Error('Unexpected renderer entry');
+  const legacy = '<script defer src="./peach-signature/sidebar-session-glide.js"></script>';
+  save(page + '/index.html', replaceOnce(old.replace(moduleTag, entry[0]), legacy, ''));
+  const assets = path.join(renderer, 'assets');
+  if (!fs.readdirSync(assets).some(f => f.endsWith('.css') && read(path.join(assets, f)).includes('peach-tail-soften'))) throw Error('Renderer lacks the native frame');
+  fs.cpSync(assets, path.join(work, page, 'assets'), { recursive: true });
+
+  // The updater patches new official sources before compiling them.
+  const source = 'apps/desktop/src/renderer/components/sidebar/';
+  const patch = execFileSync('git', ['diff', '--no-ext-diff', '--relative', '3a4d0fb8', 'HEAD', '--',
+    ...['Sidebar.tsx', 'handdrawnSessionFrame.ts', 'handdrawnSessionFrame.css'].map(f => source + f)], { cwd: root });
+  if (!patch.includes('watchHanddrawnSessionFrame') || !patch.includes('peach-tail-soften')) throw Error('Missing sidebar source patch');
+  fs.appendFileSync(path.join(work, 'base/peach.patch'), Buffer.concat([Buffer.from('\n'), patch]));
+  const helpers = ['scheduler-selection.cjs', 'scheduler-bundles.json'];
+  for (const f of helpers) fs.copyFileSync(path.join(packaging, 'windows-handdrawn', f), path.join(work, 'base', f));
+  fs.mkdirSync(path.dirname(path.join(work, launchMarker)), { recursive: true });
+  save(launchMarker, '3\n');
+  fs.appendFileSync(path.join(work, 'base/stage.cjs'), "\nfs.writeFileSync(path.join(launch,'"+marker+"'),'3\\n');\n");
+  run(zip, ['u', '-y', '-mx=1', '-mmt=4', '-bsp0', archive, page + '/assets', page + '/index.html',
+    launchMarker, 'base/peach.patch', 'base/stage.cjs', ...helpers.map(f => 'base/' + f)]);
+
+  let setup = read(path.join(packaging, 'handdrawn-installer/Setup.template.cs'));
+  setup = replaceOnce(setup, '"seed/apps/desktop/.peach-native/launch/handdrawn-startup-r2.ready"',
+    '"seed/apps/desktop/.peach-native/launch/handdrawn-startup-r2.ready","' + launchMarker + '"');
+  setup = replaceOnce(setup, 'Path.Combine(previousLaunch,"handdrawn-startup-r2.ready")',
+    'Path.Combine(previousLaunch,"' + marker + '")');
+  save('Setup.cs', '\uFEFF' + replaceOnce(setup.replace(/^\uFEFF/, ''), '@@DIGEST@@', hash(archive)));
+  const seven = path.dirname(zip);
+  const csc = path.join(process.env.WINDIR, 'Microsoft.NET/Framework64/v4.0.30319/csc.exe');
+  run(csc, ['/nologo', '/platform:x64', '/target:winexe', '/optimize+', '/r:System.Windows.Forms.dll', '/r:System.Drawing.dll',
+    '/r:System.Web.Extensions.dll', '/r:Microsoft.CSharp.dll', '/win32icon:base/peach.ico', '/resource:r3.7z,payload',
+    '/resource:' + zip + ',extractor', '/resource:' + path.join(seven, '7z.dll') + ',extractorLib', '/out:Setup.exe', 'Setup.cs']);
+  fs.copyFileSync(path.join(work, 'Setup.exe'), output, fs.constants.COPYFILE_EXCL);
+  console.log('Built', output, hash(output));
+} finally {
+  if (path.dirname(work) === path.resolve(os.tmpdir()) && path.basename(work).startsWith('CindyFramePackage-')) {
+    fs.rmSync(work, { recursive: true, force: true });
+  }
+}
