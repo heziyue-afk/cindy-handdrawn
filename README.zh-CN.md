@@ -2,6 +2,8 @@
 
 查看浅色与深色实机开屏、客户端截图和手绘交互动图。
 
+[Windows x64 安装包](https://github.com/heziyue-afk/cindy-handdrawn/releases/download/handdrawn-v0.1.157/Cindy-Handdrawn-0.1.157-AccountSync-Setup-x64.exe) · [Mac 外观预览](https://github.com/heziyue-afk/cindy-handdrawn/releases/download/handdrawn-v0.1.157/Cindy-Handdrawn-Theme.cindy) · [安装说明](handdrawn/README.md)
+
 [![Cindy Handdrawn](handdrawn/media/press/cover.png)](handdrawn/README.md)
 
 <p align="center">

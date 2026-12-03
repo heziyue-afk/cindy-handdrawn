@@ -2,6 +2,18 @@
 
 Windows 手绘版为 Cindy 加上纸感对话框、手写签名和铅笔笔迹，支持浅色与深色主题。[下载全部宣传素材（ZIP）](https://raw.githubusercontent.com/heziyue-afk/cindy-handdrawn/handdrawn/handdrawn/media/cindy-handdrawn-media.zip)
 
+## Windows 安装
+
+1. [下载手绘版 0.1.157 安装包（Windows x64）](https://github.com/heziyue-afk/cindy-handdrawn/releases/download/handdrawn-v0.1.157/Cindy-Handdrawn-0.1.157-AccountSync-Setup-x64.exe)，双击运行。
+2. 从桌面打开「Cindy 手绘版」。如果普通版已有任务，在手绘版登录相同的账号即可查看本机的任务和聊天记录。
+3. 需要查看旧手绘版独立保存的资料时，完全退出手绘版，再打开「Cindy 手绘版（旧资料）」。
+
+## Mac 外观预览
+
+使用支持 v2 主题包的 Cindy 桌面客户端。[下载「蜜桃留白 · 手记」主题包](https://github.com/heziyue-afk/cindy-handdrawn/releases/download/handdrawn-v0.1.157/Cindy-Handdrawn-Theme.cindy)，在 Finder 中用 Cindy 打开，按提示导入，再选择该主题。切换回原主题即可恢复原有外观。
+
+这个包提供浅色和深色配色、壁纸及品牌图片，沿用当前 Cindy 的账号、会话和更新渠道。已核对 macOS 的文件导入入口，并通过两种配色的包格式校验；Mac 实际渲染尚未验证。签名开屏、波浪框选和独立启动器属于定制客户端功能，当前发布的独立安装包仅支持 Windows x64。
+
 ## 实机开屏
 
 以下画面录自 Windows 手绘版 0.1.157。头像出现后，签名逐笔写出，再过渡到登录页。
