@@ -60,7 +60,11 @@ try {
   const upgradePage = 'base/renderer-158';
   fs.mkdirSync(path.join(work,upgradePage));
   fs.copyFileSync(path.join(renderer158,'index.html'),path.join(work,upgradePage,'index.html'));
-  fs.cpSync(path.join(renderer158,'assets'),path.join(work,upgradePage,'assets'),{recursive:true});
+  const assets158 = path.join(work, upgradePage, 'assets');
+  fs.mkdirSync(assets158);
+  for (const file of fs.readdirSync(path.join(renderer158, 'assets'))) {
+    fs.copyFileSync(path.join(renderer158, 'assets', file), path.join(assets158, file));
+  }
   const helpers = ['scheduler-selection.cjs', 'scheduler-bundles.json'];
   for (const f of helpers) fs.copyFileSync(path.join(packaging, 'windows-handdrawn', f), path.join(work, 'base', f));
   fs.mkdirSync(path.dirname(path.join(work, launchMarker)), { recursive: true });
