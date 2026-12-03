@@ -24,11 +24,12 @@ function replaceOnce(text, before, after) {
 }
 const page = 'seed/apps/desktop/.peach-native/renderer/main_window';
 const marker = 'handdrawn-sidebar-r4.ready';
+const preload = 'seed/apps/desktop/.peach-native/build/preload.js';
 const launchMarker = 'seed/apps/desktop/.peach-native/launch/' + marker;
 const archive = path.join(work, 'r4.7z');
 try {
   fs.copyFileSync(baseline, archive);
-  run(zip, ['x', '-y', baseline, 'base', page + '/index.html']);
+  run(zip, ['x', '-y', baseline, 'base', preload, page + '/index.html']);
   // Retain r2's branding and other layered styles. Only the native sidebar owns motion.
   const moduleTag = /<script type="module" crossorigin src="\.\/assets\/[^"]+"><\/script>/g;
   const entry = read(path.join(renderer, 'index.html')).match(moduleTag);
@@ -48,6 +49,10 @@ try {
     ...['Sidebar.tsx', 'handdrawnSessionFrame.ts', 'handdrawnSessionFrame.css'].map(f => source + f)], { cwd: root });
   if (!patch.includes('watchHanddrawnSessionFrame') || !patch.includes('peach-tail-soften')) throw Error('Missing sidebar source patch');
   fs.appendFileSync(path.join(work, 'base/peach.patch'), Buffer.concat([Buffer.from('\n'), patch]));
+  const flamePatch = execFileSync('git', ['diff','--no-ext-diff','d3d5055e','HEAD','--',source+'UserInfoSection.tsx'], {cwd:root});
+  if (!flamePatch.includes('requestUpdateBannerReveal')) throw Error('Missing flame renderer change');
+  fs.appendFileSync(path.join(work, 'base/peach.patch'), flamePatch);
+  require('./flame-preload.cjs')(path.join(work, preload));
   const helpers = ['scheduler-selection.cjs', 'scheduler-bundles.json'];
   for (const f of helpers) fs.copyFileSync(path.join(packaging, 'windows-handdrawn', f), path.join(work, 'base', f));
   fs.mkdirSync(path.dirname(path.join(work, launchMarker)), { recursive: true });
@@ -58,6 +63,12 @@ try {
     "Array.from(document.querySelectorAll('[data-testid=login-local-mode], [data-testid=login-skip-entry-slot] button')).some(el=>el.offsetWidth)");
   const seedBoot = 'seed/apps/desktop/.peach-native/launch/boot.cjs';
   boot = replaceOnce(boot, 'setInterval(update,3600000)', 'setInterval(update,300000)');
+  boot = replaceOnce(boot, 'const update=()=>', 'const update=(manual=false)=>');
+  boot = replaceOnce(boot, "path.join(base,'update.cjs'),root]", "path.join(base,'update.cjs'),root,...(manual===true?['--manual']:[])]");
+  boot = replaceOnce(boot, 'p.unref();}finally', 'p.unref();return p;}finally');
+  boot = replaceOnce(boot, "require(path.join(base,'notifications.cjs'))(root,base,exe,name);", '');
+  boot = replaceOnce(boot, 'app.whenReady().then', "require(path.join(base,'flame-updates.cjs'))(root,base,desktop,exe,update);\napp.whenReady().then");
+  fs.appendFileSync(path.join(work, 'base/stage.cjs'), "\nrequire('./flame-preload.cjs')(path.join(compiled,'build/preload.js'));\n");
   save('base/boot.cjs', boot);
   save(seedBoot, boot);
   fs.appendFileSync(path.join(work, 'base/stage.cjs'), "\nfs.writeFileSync(path.join(launch,'"+marker+"'),'4\\n');\n");
@@ -68,24 +79,16 @@ try {
   updater = replaceOnce(updater, 'module.exports={update,tag,cmp,repoOf,channel,write,json}', 'module.exports={update,tag,cmp,repoOf,channel,write,json,officialProfile}');
   updater = replaceOnce(updater, '(last.at||0)<3600000', '(last.at||0)<300000');
   updater = replaceOnce(updater, "if(cmp(v,active.version)<=0){status(", "if(cmp(v,active.version)<=0){write(path.join(root,'available.json'),{version:v,channel:ch});status(");
+  updater = replaceOnce(updater, 'if(Date.now()-(last.at||0)<300000)', "if(!process.argv.includes('--manual')&&Date.now()-(last.at||0)<300000)");
+  updater = replaceOnce(updater, '!options.prepare&&previousFailure', '!options.manual&&!options.prepare&&previousFailure');
+  updater = replaceOnce(updater, 'await update(root,__dirname);', "await update(root,__dirname,{manual:process.argv.includes('--manual')});");
   save('base/update.cjs', updater);
 
-  fs.copyFileSync(path.join(__dirname, 'official-release-notice.cjs'), path.join(work, 'base/official-release-notice.cjs'));
-  let notices = read(path.join(work, 'base/notifications.cjs'));
-  notices = replaceOnce(notices, 'let promptOpen=false;', "const announce=require('./official-release-notice.cjs')({app,Notification,BrowserWindow,dialog},u,root,base,name);let promptOpen=false;");
-  const oldToast = notices.match(/  if\(notice&&u\.cmp\(notice\.version,[\s\S]*?\n  }\r?\n/g);
-  if (oldToast?.length !== 1) throw Error('Unexpected notification handler');
-  notices = replaceOnce(notices, oldToast[0], [
-    '  if(!active||u.cmp(active.version,app.getVersion())<=0){',
-    '    if(promptOpen)return;promptOpen=true;',
-    '    try{await announce(notice,active,u.channel(u.officialProfile()))}finally{promptOpen=false}',
-    '    return;',
-    '  }\n',
-  ].join('\n'));
-  save('base/notifications.cjs', notices);
+  const bridge = ['flame-preload.cjs', 'flame-updates.cjs'];
+  for (const file of bridge) fs.copyFileSync(path.join(__dirname,file), path.join(work,'base',file));
   run(zip, ['u', '-y', '-mx=1', '-mmt=4', '-bsp0', archive, page + '/assets', page + '/index.html',
     launchMarker, seedBoot, 'base/boot.cjs', 'base/peach.patch', 'base/stage.cjs', 'base/update.cjs',
-    'base/notifications.cjs', 'base/official-release-notice.cjs', ...helpers.map(f => 'base/' + f)]);
+    preload, ...bridge.map(f => 'base/' + f), ...helpers.map(f => 'base/' + f)]);
 
   let setup = read(path.join(packaging, 'handdrawn-installer/Setup.template.cs'));
   setup = replaceOnce(setup, '"seed/apps/desktop/.peach-native/launch/handdrawn-startup-r2.ready"',
