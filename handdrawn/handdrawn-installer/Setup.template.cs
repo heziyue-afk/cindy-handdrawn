@@ -1,4 +1,4 @@
-﻿using System;using System.IO;using System.Reflection;using System.Diagnostics;using System.Security.Cryptography;using System.Text;using System.Threading;using System.Threading.Tasks;using System.Windows.Forms;using System.Drawing;using System.Web.Script.Serialization;
+using System;using System.IO;using System.Reflection;using System.Diagnostics;using System.Security.Cryptography;using System.Text;using System.Threading;using System.Threading.Tasks;using System.Windows.Forms;using System.Drawing;using System.Web.Script.Serialization;
 [assembly:AssemblyTitle("Cindy 手绘版安装程序")][assembly:AssemblyProduct("Cindy 手绘版")][assembly:AssemblyFileVersion("0.1.157.0")]
 class Setup {
  const string Digest="@@DIGEST@@";static readonly string Edition="h"+Digest.Substring(0,12);
@@ -16,7 +16,7 @@ class Setup {
  try{msg("正在校验安装文件…");string arch=Path.Combine(work,"payload.7z");Resource("payload",arch);using(var x=File.OpenRead(arch))if(Hash(x)!=Digest)throw new Exception("安装文件校验失败。");
  string ext=Path.Combine(work,"7z.exe");Resource("extractor",ext);Resource("extractorLib",Path.Combine(work,"7z.dll"));
  msg("正在安装独立客户端和蜜桃主题…");var pr=new ProcessStartInfo(ext,"x "+Q(arch)+" -o"+Q(dest)+" -y -bd -bso0 -bsp0");pr.CreateNoWindow=true;pr.UseShellExecute=false;pr.WorkingDirectory=work;using(var c=Process.Start(pr)){c.WaitForExit();if(c.ExitCode!=0)throw new IOException("解压失败，原有版本保持不变。");}
- foreach(var f in new[]{"base/CindyHanddrawn.exe","base/update.cjs","base/peach.cindy","toolchain/node.exe","seed/node_modules/electron/dist/electron.exe","seed/apps/desktop/.peach-native/build/index.js","seed/apps/desktop/.peach-native/renderer/main_window/index.html"})if(!File.Exists(Path.Combine(dest,f)))throw new IOException("安装内容不完整。");
+ foreach(var f in new[]{"base/CindyHanddrawn.exe","base/update.cjs","base/peach.cindy","seed/apps/ripgrep-bin/win32-x64/rg.exe","seed/apps/desktop/.peach-native/launch/handdrawn-startup-r2.ready","toolchain/node.exe","seed/node_modules/electron/dist/electron.exe","seed/apps/desktop/.peach-native/build/index.js","seed/apps/desktop/.peach-native/renderer/main_window/index.html"})if(!File.Exists(Path.Combine(dest,f)))throw new IOException("安装内容不完整。");
  Directory.Move(dest,final);
  }finally{try{if(Path.GetDirectoryName(work)==editions&&Path.GetFileName(work).StartsWith(".install-")&&(File.GetAttributes(work)&FileAttributes.ReparsePoint)==0)Directory.Delete(work,true);}catch{}}
  }
@@ -31,7 +31,7 @@ class Setup {
  var currentSeed=Path.GetFullPath(Path.Combine(final,"seed"));
  var previousLaunch=Path.Combine(previousRepo,"apps","desktop",".peach-native","launch");
  var previousWithinInstall=previousRepo.StartsWith(Path.GetFullPath(root).TrimEnd('\\')+"\\",StringComparison.OrdinalIgnoreCase);
- selectSeed=!previousWithinInstall||previousVersion<seedVersion||(previousVersion==seedVersion && !File.Exists(Path.Combine(previousLaunch,"handdrawn-account-sync.ready")));
+ selectSeed=!previousWithinInstall||previousVersion<seedVersion||(previousVersion==seedVersion && !File.Exists(Path.Combine(previousLaunch,"handdrawn-startup-r2.ready")));
  if(selectSeed && !String.Equals(previousRepo,currentSeed,StringComparison.OrdinalIgnoreCase))Atomic(Path.Combine(root,"previous.json"),File.ReadAllText(activeFile),false);
  }
  if(selectSeed)Atomic(activeFile,"{\"version\":\"0.1.157\",\"repo\":\"editions/"+Edition+"/seed\"}",false);

@@ -4,7 +4,7 @@ Windows 手绘版为 Cindy 加上纸感对话框、手写签名和铅笔笔迹�
 
 ## Windows 安装
 
-1. [下载手绘版 0.1.157 安装包（Windows x64）](https://github.com/heziyue-afk/cindy-handdrawn/releases/download/handdrawn-v0.1.157/Cindy-Handdrawn-0.1.157-AccountSync-Setup-x64.exe)，双击运行。
+1. [下载手绘版 0.1.157 r2 修复安装包（Windows x64）](https://github.com/heziyue-afk/cindy-handdrawn/releases/download/handdrawn-v0.1.157-r2/Cindy-Handdrawn-0.1.157-r2-Setup-x64.exe)，双击运行。
 2. 从桌面打开「Cindy 手绘版」。如果普通版已有任务，在手绘版登录相同的账号即可查看本机的任务和聊天记录。
 3. 需要查看旧手绘版独立保存的资料时，完全退出手绘版，再打开「Cindy 手绘版（旧资料）」。
 
@@ -64,4 +64,4 @@ Windows 手绘版为 Cindy 加上纸感对话框、手写签名和铅笔笔迹�
 
 普通版和手绘版各自登录同一个账号后，手绘版优先打开普通版已有的该账号数据库，并从普通版读取会话附件。账号未匹配或普通版尚未创建该账号数据库时，使用手绘版自己的资料。此前独立保存的记录可在完全退出手绘版后，从「Cindy 手绘版（旧资料）」打开。
 
-要从已有的 0.1.157 安装素材重建同步版，在准备好该版本的 payload 和 handdrawn.7z 后，使用 windows-handdrawn/build-main.cjs 为同版本源码编译主进程，再运行 handdrawn-installer/Build-AccountSyncSetup.ps1 -CompiledMain <编译输出的 build 目录>。脚本会编译启动器，并把新版主进程及同步模块装入安装包。后续版本的主进程在更新时由安装包自带的构建脚本编译。
+要从已有的 0.1.157 安装素材重建同步版，在准备好该版本的 payload 和 handdrawn.7z 后，使用 windows-handdrawn/build-main.cjs 为同版本源码编译主进程，再运行 handdrawn-installer/Build-AccountSyncSetup.ps1 -PreparedRepository <0.1.157 checkout> -CompiledMain <编译输出的 build 目录>。脚本会编译启动器，并把新版主进程及同步模块装入安装包。后续版本的主进程在更新时由安装包自带的构建脚本编译。

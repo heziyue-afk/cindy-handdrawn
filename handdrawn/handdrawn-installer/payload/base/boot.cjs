@@ -20,6 +20,10 @@ app.on('browser-window-created',(_e,w)=>{
  let attempts=0;const timer=setInterval(async()=>{if(w.isDestroyed()||++attempts>130){clearInterval(timer);return}if(!ours())return;
  try{await init();if(w.isDestroyed()||!ours())return;const st=await wc.executeJavaScript("({theme:document.documentElement.dataset.theme,ink:!!document.getElementById('cindy-peach-interactions'),buttons:document.querySelectorAll('button').length})");
  if(st.buttons>1&&fs.existsSync(marker)&&(!smoke||st.ink)){
+ if(smoke){
+   const loginReady=await wc.executeJavaScript("Boolean(document.querySelector('[data-testid=login-local-mode]')?.offsetWidth && document.querySelector('[data-testid=login-brand-hero]')?.currentSrc?.includes('cindy-portrait-cutout-'))");
+   if(!loginReady)return;
+ }
  const icon=nativeImage.createFromPath(path.join(base,'peach.png'));if(!icon.isEmpty())w.setIcon(icon);if(!smoke)w.setAppDetails({appId:'Cindy.Handdrawn.Desktop',relaunchCommand:'"'+exe+'"'+restartArgs,relaunchDisplayName:name,appIconPath:exe,appIconIndex:0});if(w.getTitle()==='Cindy')w.setTitle(name);
  fs.writeFileSync(receipt,JSON.stringify({pid:process.pid,version:app.getVersion(),root:desktop,ink:st.ink,theme:st.theme,buttons:st.buttons,themeInstall:JSON.parse(fs.readFileSync(marker)).result}));clearInterval(timer);if(smoke)setTimeout(()=>app.quit(),150).unref();
  }}catch(e){if(smoke)fs.writeFileSync(path.join(root,'smoke-last-error.txt'),String(e.message));}},450);timer.unref();

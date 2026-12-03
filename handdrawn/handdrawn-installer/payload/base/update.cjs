@@ -45,6 +45,7 @@ async function update(root,base,options={}){
  const pmDir=path.join(candidate,'.peach-pm');fs.mkdirSync(pmDir);const tar=path.join(pmDir,'pm.tgz');fs.writeFileSync(tar,bytes);run(path.join(process.env.SystemRoot,'System32','tar.exe'),['-xzf',tar,'--strip-components','1','-C',pmDir],candidate,env);pm=path.join(pmDir,'bin/pnpm.cjs');
  }
  run(node,[pm,'install','--frozen-lockfile','--prod=false'],candidate,env);
+ run(node,[pm,'install:ripgrep'],candidate,env);
  run(node,[pm,'--filter','desktop','run','build:remote-bundles'],candidate,env);
  const sqlite=path.join('node_modules','better-sqlite3'),binding=path.join(sqlite,'build/Release/better_sqlite3.node');
  if(fs.existsSync(path.join(repo,binding)) && json(path.join(candidate,sqlite,'package.json')).version===json(path.join(repo,sqlite,'package.json')).version &&

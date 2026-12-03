@@ -2,7 +2,7 @@
 
 See the light and dark startup recordings, desktop screenshots, and pencil interactions.
 
-[Windows x64 installer](https://github.com/heziyue-afk/cindy-handdrawn/releases/download/handdrawn-v0.1.157/Cindy-Handdrawn-0.1.157-AccountSync-Setup-x64.exe) · [Mac theme preview](https://github.com/heziyue-afk/cindy-handdrawn/releases/download/handdrawn-v0.1.157/Cindy-Handdrawn-Theme.cindy) · [Installation guide](handdrawn/README.md)
+[Windows x64 installer](https://github.com/heziyue-afk/cindy-handdrawn/releases/download/handdrawn-v0.1.157-r2/Cindy-Handdrawn-0.1.157-r2-Setup-x64.exe) · [Mac theme preview](https://github.com/heziyue-afk/cindy-handdrawn/releases/download/handdrawn-v0.1.157/Cindy-Handdrawn-Theme.cindy) · [Installation guide](handdrawn/README.md)
 
 [![Cindy Handdrawn](handdrawn/media/press/cover.png)](handdrawn/README.md)
 
