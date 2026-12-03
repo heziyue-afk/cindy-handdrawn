@@ -1117,6 +1117,7 @@ export const SessionItem = withSidebarNavigation<SessionItemProps>(function Sess
       aria-current={isActive ? 'page' : undefined}
       aria-pressed={isSelected || undefined}
     >
+      {isActive && <span aria-hidden="true" data-peach-session-outline="" />}
       {/* 左侧状态图标(vendor mark + 运行/需关注/草稿)——与置顶卡片共用 SessionStatusIcon,
           保证两处完全一致。
           外包 15px 定宽槽:状态图标本体 12px,槽宽与顶部导航/文件夹图标(15)一致,
