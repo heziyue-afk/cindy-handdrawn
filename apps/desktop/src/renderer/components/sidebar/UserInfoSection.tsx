@@ -17,7 +17,7 @@ import { cn } from '@/lib/utils';
 import { useAuth } from '@/contexts/AuthContext';
 import { useOptionalConfirmDialog } from '@/components/ui/confirm-dialog-provider';
 import { useUpdateStatus } from '@/hooks/useUpdateStatus';
-import { useUpdateBannerDismiss } from '@/hooks/useUpdateBannerDismiss';
+import { requestUpdateBannerReveal } from '@/hooks/useUpdateBannerDismiss';
 import { useBetaChannelSettings } from '@/hooks/useBetaChannelSettings';
 import { Tip } from '@/components/ui/tooltip';
 import { Spinner } from '@/components/ui/spinner';
@@ -98,10 +98,8 @@ export function UserInfoSection({ isCollapsed, onOpenUpdateNotice }: UserInfoSec
   // - 有 pending update 且 banner 已被 dismiss → 涂黑 + 点击唤回 banner
   //   (更新历史入口暂时让位,banner 再次出现后关掉才会回到"历史入口"模式)。
   const { status } = useUpdateStatus();
-  const { dismissed, restore } = useUpdateBannerDismiss();
   const { state: betaChannelState } = useBetaChannelSettings();
   const hasPendingUpdate = status === 'ready' || status === 'superseding';
-  const isFlameReopen = hasPendingUpdate && dismissed;
   const showBetaLabel = !betaChannelState.loading && betaChannelState.enableBeta;
 
   // 头像地址变化(设置页改头像 / 服务端资料更新)时重置加载失败标记,
@@ -561,10 +559,10 @@ export function UserInfoSection({ isCollapsed, onOpenUpdateNotice }: UserInfoSec
           update 时切换为「唤回 banner」入口,视觉涂黑(fill 实心 + foreground 主色)
           告诉用户还有更新等待确认。rail 走上面的头像-only 分支,不会渲染这颗;
           busy 让路时折叠火焰才是最小化提醒,展开态才用这颗涂黑入口。 */}
-        {(onOpenUpdateNotice || isFlameReopen) && (
+        {(onOpenUpdateNotice || hasPendingUpdate) && (
           <Tip
             text={
-              isFlameReopen
+              hasPendingUpdate
                 ? t('sidebar.user.reopenUpdateBanner')
                 : t('sidebar.user.viewReleaseNotes')
             }
@@ -573,14 +571,14 @@ export function UserInfoSection({ isCollapsed, onOpenUpdateNotice }: UserInfoSec
             <button
               onClick={(e) => {
                 e.stopPropagation();
-                if (isFlameReopen) {
-                  restore();
+                if (hasPendingUpdate) {
+                  requestUpdateBannerReveal();
                 } else {
                   onOpenUpdateNotice?.();
                 }
               }}
               aria-label={
-                isFlameReopen
+                hasPendingUpdate
                   ? t('sidebar.user.reopenUpdateBanner')
                   : t('sidebar.user.viewReleaseNotes')
               }
@@ -596,7 +594,7 @@ export function UserInfoSection({ isCollapsed, onOpenUpdateNotice }: UserInfoSec
               <Flame
                 className={cn(
                   'h-3 w-3',
-                  isFlameReopen
+                  hasPendingUpdate
                     ? 'fill-current text-[var(--sidebar-user-card-text)]'
                     : 'text-[var(--sidebar-user-card-text)]',
                 )}
