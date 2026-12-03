@@ -38,7 +38,9 @@ try {
   save(page + '/index.html', replaceOnce(old.replace(moduleTag, entry[0]), legacy, ''));
   const assets = path.join(renderer, 'assets');
   if (!fs.readdirSync(assets).some(f => f.endsWith('.css') && read(path.join(assets, f)).includes('peach-tail-soften'))) throw Error('Renderer lacks the native frame');
-  fs.cpSync(assets, path.join(work, page, 'assets'), { recursive: true });
+  const assetOutput = path.join(work, page, 'assets');
+  fs.mkdirSync(assetOutput);
+  for (const file of fs.readdirSync(assets)) fs.copyFileSync(path.join(assets, file), path.join(assetOutput, file));
 
   // The updater patches new official sources before compiling them.
   const source = 'apps/desktop/src/renderer/components/sidebar/';
@@ -50,9 +52,16 @@ try {
   for (const f of helpers) fs.copyFileSync(path.join(packaging, 'windows-handdrawn', f), path.join(work, 'base', f));
   fs.mkdirSync(path.dirname(path.join(work, launchMarker)), { recursive: true });
   save(launchMarker, '3\n');
+  // The offline entry can appear in the panel or the footer depending on login state.
+  const boot = replaceOnce(read(path.join(work, 'base/boot.cjs')),
+    "document.querySelector('[data-testid=login-local-mode]')?.offsetWidth",
+    "Array.from(document.querySelectorAll('[data-testid=login-local-mode], [data-testid=login-skip-entry-slot] button')).some(el=>el.offsetWidth)");
+  const seedBoot = 'seed/apps/desktop/.peach-native/launch/boot.cjs';
+  save('base/boot.cjs', boot);
+  save(seedBoot, boot);
   fs.appendFileSync(path.join(work, 'base/stage.cjs'), "\nfs.writeFileSync(path.join(launch,'"+marker+"'),'3\\n');\n");
   run(zip, ['u', '-y', '-mx=1', '-mmt=4', '-bsp0', archive, page + '/assets', page + '/index.html',
-    launchMarker, 'base/peach.patch', 'base/stage.cjs', ...helpers.map(f => 'base/' + f)]);
+    launchMarker, seedBoot, 'base/boot.cjs', 'base/peach.patch', 'base/stage.cjs', ...helpers.map(f => 'base/' + f)]);
 
   let setup = read(path.join(packaging, 'handdrawn-installer/Setup.template.cs'));
   setup = replaceOnce(setup, '"seed/apps/desktop/.peach-native/launch/handdrawn-startup-r2.ready"',
