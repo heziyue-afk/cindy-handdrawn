@@ -115,14 +115,17 @@ export function watchHanddrawnSessionFrame(pane: HTMLElement) {
   const theme = new MutationObserver(sync);
   theme.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
   motion.addEventListener('change', sync);
-  pane.addEventListener('scroll', land, true);
+  function onScroll(event: Event) {
+    if (flight && event.target instanceof Node && event.target.contains(flight.row)) land();
+  }
+  pane.addEventListener('scroll', onScroll, true);
   window.addEventListener('resize', land);
   sync();
   return () => {
     theme.disconnect();
     observer.disconnect();
     motion.removeEventListener('change', sync);
-    pane.removeEventListener('scroll', land, true);
+    pane.removeEventListener('scroll', onScroll, true);
     window.removeEventListener('resize', land);
     land();
   };
