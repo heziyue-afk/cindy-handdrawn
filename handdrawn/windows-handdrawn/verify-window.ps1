@@ -9,6 +9,8 @@ foreach($d in 'profile','AppData/Roaming','AppData/Local','.cindy'){[void][IO.Di
 Copy-Item -LiteralPath $themeSource -Destination "$qa/.cindy/themes" -Recurse
 Copy-Item -LiteralPath $icon -Destination "$qa/peach.png"
 $env:CINDY_HANDDRAWN_QA='1'
+$env:CINDY_HANDDRAWN_PROFILE_MODE='independent'
+Remove-Item Env:CINDY_HANDDRAWN_VIEW_DATA_DIR -ErrorAction SilentlyContinue
 $env:USERPROFILE=$qa
 $env:APPDATA="$qa/AppData/Roaming"
 $env:LOCALAPPDATA="$qa/AppData/Local"

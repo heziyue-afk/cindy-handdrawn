@@ -18,6 +18,7 @@ require('./signature.cjs').apply(repo,renderer);
 if (!stagedRenderer) {
   fs.mkdirSync(launch,{recursive:true});
   fs.copyFileSync(path.join(__dirname,'boot.cjs'),path.join(launch,'boot.cjs'));
+  fs.copyFileSync(path.join(__dirname,'profile.cjs'),path.join(launch,'profile.cjs'));
   const version=JSON.parse(fs.readFileSync(path.join(desktop,'package.json'))).version;
   fs.writeFileSync(path.join(launch,'package.json'),JSON.stringify({name:'cindy',productName:'Cindy',version,main:'boot.cjs'}));
   require('./avatar-assets.cjs').installCompanionPortrait(desktop);

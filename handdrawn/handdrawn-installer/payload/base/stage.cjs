@@ -5,5 +5,6 @@ fs.writeFileSync(path.join(renderer,'peach-default.js'),"try{if(!localStorage.ge
 if(!html.includes('peach-default.js'))fs.writeFileSync(h,html.replace('<head>','<head>\n    <script src="./peach-default.js"></script>'));
 for(const n of ['cmaps','standard_fonts']){const orig=path.join(repo,'node_modules/pdfjs-dist',n);if(!fs.existsSync(path.join(renderer,'pdfjs',n)))(()=>{const d=path.join(renderer,'pdfjs',n);fs.mkdirSync(d,{recursive:true});for(const e of fs.readdirSync(orig,{withFileTypes:true}))if(e.isFile())fs.copyFileSync(path.join(orig,e.name),path.join(d,e.name));})()}
 fs.mkdirSync(launch,{recursive:true});fs.copyFileSync(path.join(__dirname,'boot.cjs'),path.join(launch,'boot.cjs'));
+fs.writeFileSync(path.join(launch,'handdrawn-account-sync.ready'),'1\n');
 const version=JSON.parse(fs.readFileSync(path.join(desktop,'package.json'))).version;fs.writeFileSync(path.join(launch,'package.json'),JSON.stringify({name:'cindy',productName:'Cindy',version,main:'boot.cjs'}));
 require('./signature.cjs').apply(repo);

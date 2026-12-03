@@ -1,12 +1,15 @@
 const {app,nativeImage,shell}=require('electron'),fs=require('fs'),path=require('path');
+const {configureProfile}=require('./profile.cjs');
+configureProfile(app);
 const desktop=path.resolve(__dirname,'../..'),started=Date.now(),receipt=process.env.CINDY_HANDDRAWN_RECEIPT;
 app.setAppPath(desktop);
 const id='Cindy.Handdrawn.Desktop',dir=path.dirname(receipt),exe=path.join(dir,'CindyHanddrawn.exe'),png=path.join(dir,'peach.png'),name='Cindy 手绘版';
+const restartArgs = process.env.CINDY_HANDDRAWN_PROFILE_MODE === 'independent' ? ' --independent' : '';
 app.on('browser-window-created',(_e,w)=>{
  let observed=false; const check=async()=>{if(w.isDestroyed())return;try{const uri=w.webContents.getURL();if(!uri.startsWith('file:')||!uri.includes('main_window/index.html'))return;
  const r=await w.webContents.executeJavaScript("({theme:document.documentElement.dataset.theme,hand:!!document.getElementById('cindy-peach-interactions'),buttons:document.querySelectorAll('button').length})");
  if(process.env.CINDY_HANDDRAWN_QA==='1')fs.writeFileSync(path.join(dir,'render.json'),JSON.stringify({visible:w.isVisible(),...r}));
- if(w.isVisible()&&r.buttons>2){const im=nativeImage.createFromPath(png);if(!im.isEmpty())w.setIcon(im);if(fs.existsSync(exe))w.setAppDetails({appId:id,relaunchCommand:'"'+exe+'"',relaunchDisplayName:name,appIconPath:exe,appIconIndex:0});if(w.getTitle()==='Cindy')w.setTitle(name);
+ if(w.isVisible()&&r.buttons>2){const im=nativeImage.createFromPath(png);if(!im.isEmpty())w.setIcon(im);if(fs.existsSync(exe))w.setAppDetails({appId:id,relaunchCommand:'"'+exe+'"'+restartArgs,relaunchDisplayName:name,appIconPath:exe,appIconIndex:0});if(w.getTitle()==='Cindy')w.setTitle(name);
  fs.writeFileSync(receipt,JSON.stringify({pid:process.pid,version:app.getVersion(),profile:path.basename(app.getPath('userData')),visible:true,file:true,icon:!im.isEmpty(),elapsed:Date.now()-started,...r}));
  if(r.hand)observed=true;
  }}catch{}};
@@ -50,7 +53,7 @@ function offerPreparedUpdate() {
     const ps = path.join(process.env.SystemRoot, 'System32/WindowsPowerShell/v1.0/powershell.exe');
     // Wait for this instance to release the profile before starting its replacement.
     const child = spawn(ps, ['-NoProfile', '-NonInteractive', '-Command',
-      'Wait-Process -Id ' + process.pid + ' -ErrorAction SilentlyContinue; Start-Process -FilePath $env:CINDY_HANDDRAWN_LAUNCHER'],
+      'Wait-Process -Id ' + process.pid + ' -ErrorAction SilentlyContinue; if ($env:CINDY_HANDDRAWN_PROFILE_MODE -eq "independent") { Start-Process -FilePath $env:CINDY_HANDDRAWN_LAUNCHER -ArgumentList "--independent" -WindowStyle Hidden } else { Start-Process -FilePath $env:CINDY_HANDDRAWN_LAUNCHER -WindowStyle Hidden }'],
       { detached: true, windowsHide: true, stdio: 'ignore', env: { ...process.env, CINDY_HANDDRAWN_LAUNCHER: exe } });
     child.once('spawn', () => { child.unref(); app.quit(); });
     child.on('error', err => console.warn('Handdrawn restart:', err.message));
@@ -64,4 +67,5 @@ if (process.env.CINDY_HANDDRAWN_QA !== '1') app.whenReady().then(() => {
   offerPreparedUpdate();
 });
 
-require('../build/index.js');
+const stagedMain = path.resolve(__dirname, '../build/account-sync-index.js');
+require(fs.existsSync(stagedMain) ? stagedMain : '../build/index.js');

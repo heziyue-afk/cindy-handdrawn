@@ -1,5 +1,5 @@
 ﻿using System;using System.IO;using System.Reflection;using System.Diagnostics;using System.Security.Cryptography;using System.Text;using System.Threading;using System.Threading.Tasks;using System.Windows.Forms;using System.Drawing;using System.Web.Script.Serialization;
-[assembly:AssemblyTitle("Cindy 手绘版安装程序")][assembly:AssemblyProduct("Cindy 手绘版")][assembly:AssemblyFileVersion("0.1.155.0")]
+[assembly:AssemblyTitle("Cindy 手绘版安装程序")][assembly:AssemblyProduct("Cindy 手绘版")][assembly:AssemblyFileVersion("0.1.157.0")]
 class Setup {
  const string Digest="@@DIGEST@@";static readonly string Edition="h"+Digest.Substring(0,12);
  static string Q(string s){return "\""+s+"\"";}static string Hash(Stream s){using(var h=SHA256.Create())return BitConverter.ToString(h.ComputeHash(s)).Replace("-","").ToLowerInvariant();}
@@ -22,10 +22,27 @@ class Setup {
  }
  msg("正在保留个人设置并配置启动入口…");var launcher=Path.Combine(root,"CindyHanddrawn.exe");string packaged=Path.Combine(final,"base","CindyHanddrawn.exe");
  if(!File.Exists(launcher))File.Copy(packaged,launcher);else {bool same;using(var a=File.OpenRead(launcher))using(var b=File.OpenRead(packaged))same=Hash(a)==Hash(b);if(!same){string t=launcher+"."+Guid.NewGuid().ToString("N");File.Copy(packaged,t);File.Replace(t,launcher,null);}}
- Atomic(Path.Combine(root,"active.json"),"{\"version\":\"0.1.155\",\"repo\":\"editions/"+Edition+"/seed\"}",true);
- var brand=new ProcessStartInfo(Path.Combine(final,"toolchain","node.exe"),Q(Path.Combine(final,"base","signature.cjs"))+" --installed "+Q(root));brand.UseShellExecute=false;brand.CreateNoWindow=true;using(var bp=Process.Start(brand)){bp.WaitForExit();if(bp.ExitCode!=0)throw new IOException("Could not stage the signature for this handdrawn installation.");}
+ string activeFile=Path.Combine(root,"active.json");bool selectSeed=true;
+ if(File.Exists(activeFile)){
+ var prev=new JavaScriptSerializer().Deserialize<System.Collections.Generic.Dictionary<string,object>>(File.ReadAllText(activeFile));
+ var previousVersion=new Version((string)prev["version"]);
+ var seedVersion=new Version("0.1.157");
+ var previousRepo=Path.GetFullPath(Path.Combine(root,(string)prev["repo"]));
+ var currentSeed=Path.GetFullPath(Path.Combine(final,"seed"));
+ var previousLaunch=Path.Combine(previousRepo,"apps","desktop",".peach-native","launch");
+ var previousWithinInstall=previousRepo.StartsWith(Path.GetFullPath(root).TrimEnd('\\')+"\\",StringComparison.OrdinalIgnoreCase);
+ selectSeed=!previousWithinInstall||previousVersion<seedVersion||(previousVersion==seedVersion && !File.Exists(Path.Combine(previousLaunch,"handdrawn-account-sync.ready")));
+ if(selectSeed && !String.Equals(previousRepo,currentSeed,StringComparison.OrdinalIgnoreCase))Atomic(Path.Combine(root,"previous.json"),File.ReadAllText(activeFile),false);
+ }
+ if(selectSeed)Atomic(activeFile,"{\"version\":\"0.1.157\",\"repo\":\"editions/"+Edition+"/seed\"}",false);
+
  Atomic(Path.Combine(root,"edition.txt"),Edition,false);
- if(!test){Link(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory),"Cindy 手绘版",launcher,"");Link(Environment.GetFolderPath(Environment.SpecialFolder.Programs),"Cindy 手绘版",launcher,"");Link(Environment.GetFolderPath(Environment.SpecialFolder.Programs),"Cindy 手绘版更新状态",launcher,"--update-status");Process.Start(launcher);}
+ if(!test){
+ foreach(var folder in new[]{Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory),Environment.GetFolderPath(Environment.SpecialFolder.Programs)}){
+ Link(folder,"Cindy 手绘版",launcher,"");
+ Link(folder,"Cindy 手绘版（旧资料）",launcher,"--independent");
+ }
+ Link(Environment.GetFolderPath(Environment.SpecialFolder.Programs),"Cindy 手绘版更新状态",launcher,"--update-status");Process.Start(launcher);}
  }}
  [STAThread]static int Main(string[] args){bool qa=args.Length==2&&args[0]=="--qa";string root=qa?Path.GetFullPath(args[1]):Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Programs","CindyHanddrawnEdition");
  if(qa){if(!root.StartsWith(Path.GetTempPath().TrimEnd('\\')+"\\CindyHanddrawnInstallQA-",StringComparison.OrdinalIgnoreCase))return 11;try{Install(root,true,x=>{});return 0;}catch(Exception e){Directory.CreateDirectory(root);File.WriteAllText(Path.Combine(root,"qa-error.txt"),e.ToString());return 1;}}

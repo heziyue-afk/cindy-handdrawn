@@ -9,3 +9,8 @@
 /handdrawn-installer/payload/seed-version.txt
 /handdrawn-installer/payload/toolchain/
 /Cindy-Handdrawn-Setup-x64.exe
+
+/handdrawn-installer/account-sync.7z
+/handdrawn-installer/AccountSyncSetup.cs
+/Cindy-Handdrawn-*-AccountSync-Setup-x64.exe
+/windows-handdrawn/account-sync-db-build/

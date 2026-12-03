@@ -22,6 +22,7 @@ async function update(root,base,options={}){
  if(!/^https:\/\//.test(cdn))throw Error('Invalid upstream feed');
  const manifest=options.manifest||await(await get(cdn.replace(/\/$/,'')+'/manifest-win32-x64'+suffix+'.json?t='+Date.now())).json();
  const v=manifest.app?.version;if(cmp(v,active.version)<=0){status({state:'current',version:active.version,channel:ch});return}
+ write(path.join(root,'available.json'),{version:v,channel:ch});
  const ref=await (options.findTag||tag)(v,ch);if(!ref){status({state:'waiting-source',version:v,using:active.version,channel:ch});return}
  const previousFailure=json(path.join(root,'update-status.json'),{});
  if(!options.prepare&&previousFailure.state==='deferred'&&previousFailure.commit===ref.sha&&Date.now()-Date.parse(previousFailure.time)<86400000)return;
