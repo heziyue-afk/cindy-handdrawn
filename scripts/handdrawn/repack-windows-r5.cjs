@@ -1,5 +1,5 @@
 // Repackage the verified 0.1.157-r2 Windows runtime with the native sidebar renderer.
-// node repack-windows-r4.cjs <r2.7z> <handdrawn packaging directory> <rebuilt renderer> <output.exe>
+// node repack-windows-r5.cjs <r2.7z> <handdrawn packaging directory> <0.1.157 renderer> <0.1.158 renderer> <output.exe>
 const fs = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
@@ -7,8 +7,8 @@ const crypto = require('node:crypto');
 const { execFileSync } = require('node:child_process');
 
 const args = process.argv.slice(2);
-if (args.length !== 4) throw Error('Expected r2 archive, handdrawn packaging directory, rebuilt renderer, and output EXE');
-const [baseline, packaging, renderer, output] = args.map(p => path.resolve(p));
+if (args.length !== 5) throw Error('Expected r2 archive, handdrawn packaging directory, 0.1.157 renderer, 0.1.158 renderer, and output EXE');
+const [baseline, packaging, renderer, renderer158, output] = args.map(p => path.resolve(p));
 const root = path.resolve(__dirname, '../..');
 const hash = file => crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
 if (hash(baseline) !== '21309dc9fd680241e7d4b9a2a1590bebee4801922d80dae60ab91768d655ce36') throw Error('Expected the verified r2 payload');
@@ -23,10 +23,10 @@ function replaceOnce(text, before, after) {
   return text.replace(before, () => after);
 }
 const page = 'seed/apps/desktop/.peach-native/renderer/main_window';
-const marker = 'handdrawn-sidebar-r4.ready';
+const marker = 'handdrawn-sidebar-r5.ready';
 const preload = 'seed/apps/desktop/.peach-native/build/preload.js';
 const launchMarker = 'seed/apps/desktop/.peach-native/launch/' + marker;
-const archive = path.join(work, 'r4.7z');
+const archive = path.join(work, 'r5.7z');
 try {
   fs.copyFileSync(baseline, archive);
   run(zip, ['x', '-y', baseline, 'base', preload, page + '/index.html']);
@@ -53,10 +53,22 @@ try {
   if (!flamePatch.includes('requestUpdateBannerReveal')) throw Error('Missing flame renderer change');
   fs.appendFileSync(path.join(work, 'base/peach.patch'), flamePatch);
   require('./flame-preload.cjs')(path.join(work, preload));
+  const rows = execFileSync('git', ['diff','--no-ext-diff','e78d2acd','HEAD','--',
+    ...['SessionCard.tsx','SessionItem.tsx'].map(f => 'apps/desktop/src/renderer/features/cc-agent/sidebar/' + f)], {cwd:root});
+  if (!rows.includes('data-peach-session-outline')) throw Error('Missing persistent selection layer');
+  fs.appendFileSync(path.join(work, 'base/peach.patch'), rows);
+  const upgradePage = 'base/renderer-158';
+  fs.mkdirSync(path.join(work,upgradePage));
+  fs.copyFileSync(path.join(renderer158,'index.html'),path.join(work,upgradePage,'index.html'));
+  const assets158 = path.join(work, upgradePage, 'assets');
+  fs.mkdirSync(assets158);
+  for (const file of fs.readdirSync(path.join(renderer158, 'assets'))) {
+    fs.copyFileSync(path.join(renderer158, 'assets', file), path.join(assets158, file));
+  }
   const helpers = ['scheduler-selection.cjs', 'scheduler-bundles.json'];
   for (const f of helpers) fs.copyFileSync(path.join(packaging, 'windows-handdrawn', f), path.join(work, 'base', f));
   fs.mkdirSync(path.dirname(path.join(work, launchMarker)), { recursive: true });
-  save(launchMarker, '4\n');
+  save(launchMarker, '5\n');
   // The offline entry can appear in the panel or the footer depending on login state.
   let boot = replaceOnce(read(path.join(work, 'base/boot.cjs')),
     "document.querySelector('[data-testid=login-local-mode]')?.offsetWidth",
@@ -71,7 +83,7 @@ try {
   fs.appendFileSync(path.join(work, 'base/stage.cjs'), "\nrequire('./flame-preload.cjs')(path.join(compiled,'build/preload.js'));\n");
   save('base/boot.cjs', boot);
   save(seedBoot, boot);
-  fs.appendFileSync(path.join(work, 'base/stage.cjs'), "\nfs.writeFileSync(path.join(launch,'"+marker+"'),'4\\n');\n");
+  fs.appendFileSync(path.join(work, 'base/stage.cjs'), "\nfs.writeFileSync(path.join(launch,'"+marker+"'),'5\\n');\n");
   const feedProfile = "function officialProfile(){const p=path.join(process.env.APPDATA,'Cindy');return fs.existsSync(p)?p:path.join(process.env.APPDATA,'Cindy-dev2-peach-pencil')}";
   let updater = read(path.join(work, 'base/update.cjs'));
   updater = replaceOnce(updater, 'function channel(prof)', feedProfile + '\nfunction channel(prof)');
@@ -86,22 +98,27 @@ try {
     "await require('./stage-vector-extension.cjs')(candidate,repo,ref.sha);\n const pat=path.join(base,'peach.patch');");
   save('base/update.cjs', updater);
 
-  const bridge = ['flame-preload.cjs', 'flame-updates.cjs', 'restart-handdrawn.cjs', 'stage-vector-extension.cjs'];
+  const bridge = ['flame-preload.cjs', 'flame-updates.cjs', 'restart-handdrawn.cjs', 'stage-vector-extension.cjs','refresh-158.cjs'];
   for (const file of bridge) fs.copyFileSync(path.join(__dirname,file), path.join(work,'base',file));
   run(zip, ['u', '-y', '-mx=1', '-mmt=4', '-bsp0', archive, page + '/assets', page + '/index.html',
     launchMarker, seedBoot, 'base/boot.cjs', 'base/peach.patch', 'base/stage.cjs', 'base/update.cjs',
-    preload, ...bridge.map(f => 'base/' + f), ...helpers.map(f => 'base/' + f)]);
+    preload, upgradePage, ...bridge.map(f => 'base/' + f), ...helpers.map(f => 'base/' + f)]);
 
   let setup = read(path.join(packaging, 'handdrawn-installer/Setup.template.cs'));
   setup = replaceOnce(setup, '"seed/apps/desktop/.peach-native/launch/handdrawn-startup-r2.ready"',
     '"seed/apps/desktop/.peach-native/launch/handdrawn-startup-r2.ready","' + launchMarker + '"');
   setup = replaceOnce(setup, 'Path.Combine(previousLaunch,"handdrawn-startup-r2.ready")',
     'Path.Combine(previousLaunch,"' + marker + '")');
+  const setEdition = 'Atomic(Path.Combine(root,"edition.txt"),Edition,false);';
+  setup = replaceOnce(setup, setEdition, setEdition + '\n' + [
+    'var repair = new ProcessStartInfo(Path.Combine(final,"toolchain","node.exe"),Q(Path.Combine(final,"base","refresh-158.cjs"))+" "+Q(root.TrimEnd(Path.DirectorySeparatorChar)));',
+    'repair.UseShellExecute=false;repair.CreateNoWindow=true;using(var proc=Process.Start(repair)){proc.WaitForExit();if(proc.ExitCode!=0)throw new IOException("更新已安装的手绘版界面失败，请重新运行安装程序。");}'
+  ].join('\n'));
   save('Setup.cs', '\uFEFF' + replaceOnce(setup.replace(/^\uFEFF/, ''), '@@DIGEST@@', hash(archive)));
   const seven = path.dirname(zip);
   const csc = path.join(process.env.WINDIR, 'Microsoft.NET/Framework64/v4.0.30319/csc.exe');
   run(csc, ['/nologo', '/platform:x64', '/target:winexe', '/optimize+', '/r:System.Windows.Forms.dll', '/r:System.Drawing.dll',
-    '/r:System.Web.Extensions.dll', '/r:Microsoft.CSharp.dll', '/win32icon:base/peach.ico', '/resource:r4.7z,payload',
+    '/r:System.Web.Extensions.dll', '/r:Microsoft.CSharp.dll', '/win32icon:base/peach.ico', '/resource:r5.7z,payload',
     '/resource:' + zip + ',extractor', '/resource:' + path.join(seven, '7z.dll') + ',extractorLib', '/out:Setup.exe', 'Setup.cs']);
   fs.copyFileSync(path.join(work, 'Setup.exe'), output, fs.constants.COPYFILE_EXCL);
   console.log('Built', output, hash(output));

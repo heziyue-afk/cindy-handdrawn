@@ -50,23 +50,27 @@ function springFrames(from: DOMRect, to: DOMRect) {
 export function watchHanddrawnSessionFrame(pane: HTMLElement) {
   const motion = window.matchMedia('(prefers-reduced-motion: no-preference) and (forced-colors: none)');
   let previous = pane.querySelector<HTMLElement>(activeRow);
-  let detachedSession: string | undefined;
-  let flight: { frame: HTMLElement; clip: HTMLElement; row: HTMLElement; animation: Animation; lastY: number } | undefined;
+  let previousId = previous?.dataset.sessionId;
+  let lastBox: DOMRect | undefined;
+  let flight: { frame: HTMLElement; clip: HTMLElement; row: HTMLElement; animation: Animation; resting: Animation } | undefined;
   let outside: 'above' | 'below' | undefined;
 
   function land() {
     if (!flight) return;
     flight.animation.onfinish = null;
+    flight.animation.oncancel = null;
     flight.animation.cancel();
+    flight.resting.cancel();
     flight.clip.remove();
-    flight.row.removeAttribute('data-peach-frame-destination');
     flight = undefined;
   }
 
   function move(next: HTMLElement | null, before: HTMLElement | null, entry?: 'above' | 'below') {
-    let from = flight?.frame.getBoundingClientRect() ?? (before && inkBox(before));
+    let from: DOMRect | null | undefined = flight?.frame.getBoundingClientRect() ?? (before && inkBox(before));
+    if (!from?.width || !from.height) from = lastBox;
     land();
-    if (!next || !motion.matches) return;
+    const outline = next?.querySelector<HTMLElement>(':scope > [data-peach-session-outline]');
+    if (!next || !outline || !motion.matches) return;
     const to = inkBox(next);
     const view = viewport(next, pane);
     if (!to.width || !to.height || view.bottom <= view.top || to.bottom <= view.top || to.top >= view.bottom) return;
@@ -101,23 +105,25 @@ export function watchHanddrawnSessionFrame(pane: HTMLElement) {
     const origin = frame.getBoundingClientRect();
     frame.style.left = (to.x - origin.x) + 'px';
     frame.style.top = (to.y - origin.y) + 'px';
+    const duration = Math.min(360, 275 + distance * .32);
     const animation = frame.animate(springFrames(from, to), {
-      duration: Math.min(360, 275 + distance * .32), easing: 'linear', fill: 'both',
+      duration, easing: 'linear', fill: 'both',
     });
-    next.setAttribute('data-peach-frame-destination', '');
-    flight = { frame, clip, row: next, animation, lastY: to.y };
-    animation.onfinish = () => { if (flight?.animation === animation) land(); };
+    // Without a fill mode this temporary effect expires even if a finish event is lost.
+    const resting = outline.animate([{ opacity: 0 }, { opacity: 0 }], { duration });
+    flight = { frame, clip, row: next, animation, resting };
+    animation.oncancel = animation.onfinish = () => { if (flight?.animation === animation) land(); };
   }
 
   const visibility = new IntersectionObserver(entries => {
     for (const event of entries) {
       if (event.target !== previous || !previous) continue;
+      if (event.boundingClientRect.width) lastBox = event.boundingClientRect;
       if (!event.isIntersecting || event.intersectionRatio === 0) {
         const view = viewport(previous, pane);
         outside = event.boundingClientRect.top < view.top ? 'above' : 'below';
         land();
-      } else if (outside && !document.hidden) {
-        move(previous, null, outside);
+      } else {
         outside = undefined;
       }
     }
@@ -127,6 +133,8 @@ export function watchHanddrawnSessionFrame(pane: HTMLElement) {
     visibility.disconnect();
     previous = next;
     if (next) {
+      previousId = next.dataset.sessionId;
+      lastBox = inkBox(next);
       outside = undefined;
       visibility.observe(next);
     }
@@ -154,10 +162,8 @@ export function watchHanddrawnSessionFrame(pane: HTMLElement) {
     if (!changed) return;
     next ??= pane.querySelector<HTMLElement>(activeRow);
     if (next !== previous || next !== before) {
-      if (previous && !pane.contains(previous)) detachedSession = previous.dataset.sessionId;
-      const remounted = detachedSession && next?.dataset.sessionId === detachedSession;
-      move(next, before, outside ?? (remounted ? 'above' : undefined));
-      if (next) detachedSession = undefined;
+      if (next && next.dataset.sessionId !== previousId) move(next, before, outside);
+      else land();
       observeRow(next);
     }
   });
@@ -177,20 +183,12 @@ export function watchHanddrawnSessionFrame(pane: HTMLElement) {
   theme.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
   motion.addEventListener('change', sync);
   function onScroll(event: Event) {
-    if (!flight || !(event.target instanceof Node) || !event.target.contains(flight.row)) return;
-    const y = inkBox(flight.row).y;
-    flight.frame.style.top = (parseFloat(flight.frame.style.top) + y - flight.lastY) + 'px';
-    flight.lastY = y;
+    // Scrolling moves the real row and its own ink together. Drop the independent overlay.
+    if (flight && event.target instanceof Node && event.target.contains(flight.row)) land();
   }
   pane.addEventListener('scroll', onScroll, true);
   window.addEventListener('resize', land);
-  function onVisibilityChange() {
-    if (document.hidden) land();
-    else if (previous && motion.matches && getComputedStyle(pane).getPropertyValue('--peach-session-ink').trim()) {
-      move(previous, null, outside ?? 'above');
-      outside = undefined;
-    }
-  }
+  const onVisibilityChange = land;
   document.addEventListener('visibilitychange', onVisibilityChange);
   sync();
   return () => {

@@ -842,6 +842,7 @@ export const SessionCard = withSidebarNavigation<SessionCardProps>(function Sess
       aria-current={isActive ? 'page' : undefined}
       aria-selected={isSelected || undefined}
     >
+      {isActive && <span aria-hidden="true" data-peach-session-outline="" />}
       {variant === 'list' ? (
         // ── list 变体:扁平 Telegram 风行 ── 第 1 行标题 + 右上角时间(hover 让位
         // 给 More/Archive 操作钮,逻辑同对话列表);下方最多 2 行预览。无卡片描边底色。
