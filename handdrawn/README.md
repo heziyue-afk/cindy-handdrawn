@@ -1,5 +1,40 @@
 # Cindy 手绘版
 
+Windows 手绘版为 Cindy 加上纸感对话框、手写签名和铅笔笔迹，支持浅色与深色主题。[下载全部宣传素材（ZIP）](https://raw.githubusercontent.com/heziyue-afk/cindy-handdrawn/handdrawn/handdrawn/media/cindy-handdrawn-media.zip)
+
+## 实机开屏
+
+以下画面录自 Windows 手绘版 0.1.157。头像出现后，签名逐笔写出，再过渡到登录页。
+
+| 浅色开屏 | 深色开屏 |
+| --- | --- |
+| ![浅色开屏至登录页的实机动图](media/live/startup-light.gif) | ![深色开屏至登录页的实机动图](media/live/startup-dark.gif) |
+| [开屏原图](media/live/splash-light.png) · [登录页原图](media/live/login-light.png) | [开屏原图](media/live/splash-dark.png) · [登录页原图](media/live/login-dark.png) |
+
+## 客户端界面
+
+实机截图取自独立的空白资料。点击图片可查看原始尺寸。
+
+| 新建对话 | 自动化模板 |
+| --- | --- |
+| [![带有蜜桃壁纸和手绘输入框的新建对话页](media/live/home.png)](media/live/home.png) | [![展示定时任务模板的自动化页](media/live/automation.png)](media/live/automation.png) |
+
+## 宣传封面与交互动图
+
+![Cindy 手绘版宣传封面](media/press/cover.png)
+
+| 签名落笔 | 菜单悬停与选中 |
+| --- | --- |
+| ![Cindy 签名逐笔出现](media/press/signature.gif) | ![悬停时画出下划线，选中时沿菜单边缘框选](media/press/pencil-interactions.gif) |
+
+下方用虚构的「周末散步手记」展示同一段对话在两种主题下的阅读效果。
+
+| 浅色对话 | 深色对话 |
+| --- | --- |
+| ![浅色主题下的散步手记对话示例](media/press/chat-light.png) | ![深色主题下的散步手记对话示例](media/press/chat-dark.png) |
+
+## 分支与源码
+
 `handdrawn` 分支以 Cindy 官方 `v0.1.157-beta`（`7a1321d6831f`）为基线。桌面源码仍在 `apps/desktop`，Git 的 `upstream` 指向官方仓库 `https://github.com/makecindy/cindy.git`。
 
 - `windows-handdrawn/` 保存本机手绘版独立启动器以及 Windows 构建和更新脚本。配套的 `signature/` 有手写字标、蜜桃头像和图标、波浪交互、开关与消息导航样式。

@@ -1,3 +1,9 @@
+## [Cindy Handdrawn for Windows](handdrawn/README.md)
+
+See the light and dark startup recordings, desktop screenshots, and pencil interactions.
+
+[![Cindy Handdrawn](handdrawn/media/press/cover.png)](handdrawn/README.md)
+
 <p align="center">
   <a href="https://cindy.app"><img src=".github/assets/hero-en.webp" width="100%" alt="CINDY — Consider it done. The open-source AI agent that works out of the box, doing real work on your own computer."></a>
 </p>
