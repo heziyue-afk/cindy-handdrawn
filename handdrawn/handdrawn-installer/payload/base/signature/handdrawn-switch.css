@@ -1,0 +1,34 @@
+@media (forced-colors: none) {
+  html[data-theme="d92864b9fa92b515766d7a49ef9844d2-local"] {
+    --peach-switch-off: #e7e2da;
+    --peach-switch-on: #f2b9ab;
+    --peach-switch-pencil: #785e55;
+  }
+  html[data-theme="4b7d8f5592caeec44acbf155adabade0-local"] {
+    --peach-switch-off: #554e49;
+    --peach-switch-on: #a46460;
+    --peach-switch-pencil: #e5cab7;
+  }
+  :is(html[data-theme="d92864b9fa92b515766d7a49ef9844d2-local"], html[data-theme="4b7d8f5592caeec44acbf155adabade0-local"]) .cindy-switch[role="switch"] {
+    background: var(--peach-switch-off);
+    border-radius: 31% 29% 30% 28% / 53% 48% 52% 46%;
+    &[aria-checked="true"] { background-color: var(--peach-switch-on); }
+    &[aria-checked="false"] { background-color: var(--peach-switch-off); }
+
+    /* The existing ::after expands the hit area. The pencil rim sits underneath the thumb. */
+    &::before {
+      content: "";
+      position: absolute;
+      inset: -2px;
+      pointer-events: none;
+      background: var(--peach-switch-pencil);
+      mask: url("./switch-track.svg") center / 100% 100% no-repeat;
+    }
+    & > .cindy-switch-thumb {
+      position: relative;
+      border-radius: 0;
+      background: transparent url("./switch-peach.svg") center / 100% 100% no-repeat;
+    }
+    &[aria-checked="false"] > .cindy-switch-thumb { filter: grayscale(.88); }
+  }
+}

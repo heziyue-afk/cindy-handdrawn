@@ -374,7 +374,7 @@ function GeneratedFileChip({
                 pending
                   ? 'block overflow-hidden'
                   : 'group block cursor-pointer overflow-hidden',
-                'rounded-xl border border-[var(--border-default)] bg-[var(--surface-elevated)] text-left',
+                'peach-chat-paper rounded-xl border border-[var(--border-default)] bg-[var(--surface-elevated)] text-left',
                 pending ? undefined : 'hover:border-[var(--text-tertiary)]',
                 artifact ? 'w-full max-w-[420px]' : 'min-w-0 flex-1 basis-[220px]',
               ]

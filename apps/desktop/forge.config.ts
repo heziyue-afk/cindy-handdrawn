@@ -2246,6 +2246,15 @@ const config: ForgeConfig = {
     generateAssets: async (_config, platform, arch) => {
       if (process.platform !== 'win32' || platform !== 'win32') return;
       const source = path.join(__dirname, 'native', 'file-preview');
+      if (process.env.CINDY_PEACH_LOCAL_PREVIEW === '1' && arch === 'x64') {
+        const bytes = fs.readFileSync(path.join(process.env.ProgramFiles ?? 'C:\\Program Files', 'Cindy', 'resources', 'tools', 'file-preview', 'cindy-file-preview.exe'));
+        const { createHash } = await import('node:crypto');
+        if (createHash('sha256').update(bytes).digest('hex') !== '823dadb33aed5d1d58b6f5cf4d74eff6e8bd7e1bc8a3a665236976f4098eff1f') throw new Error('Unexpected local preview helper');
+        const dir = path.join(__dirname, 'resources', 'tools', 'file-preview');
+        fs.mkdirSync(dir, { recursive: true });
+        fs.writeFileSync(path.join(dir, 'cindy-file-preview.exe'), bytes);
+        return;
+      }
       const result = spawnSync(process.execPath, [
         _require.resolve('node-gyp/bin/node-gyp.js'), 'rebuild', '--release', '--arch=' + arch,
       ], { cwd: source, stdio: 'inherit' });

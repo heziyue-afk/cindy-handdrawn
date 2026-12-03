@@ -1,6 +1,7 @@
 import { MODEL_SPECTRUM_COLORS } from '@cindy/model-providers/branding';
 import { colorRegistry } from './color-registry';
 import { Emitter } from './event';
+import { syncPeachPencil } from './peach-pencil';
 import type { ColorIdentifier, ColorValue, Theme } from './types';
 
 const THEME_STYLE_ID = 'theme-vars';
@@ -68,6 +69,7 @@ export class ThemeService {
     // Keep Chromium's native form controls (including number-input spinners)
     // on the same color scheme as the active application theme.
     root.style.colorScheme = theme.type;
+    syncPeachPencil(theme.id);
 
     this.currentTheme = theme;
     this.didChangeTheme.fire(theme);

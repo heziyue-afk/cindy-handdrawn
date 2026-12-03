@@ -1,0 +1,11 @@
+/client-source
+/peach-releases/
+/handdrawn-installer/handdrawn.7z
+/handdrawn-installer/Setup.cs
+/handdrawn-installer/payload/base/CindyHanddrawn.exe
+/handdrawn-installer/payload/base/peach.patch
+/handdrawn-installer/payload/licenses/
+/handdrawn-installer/payload/seed/
+/handdrawn-installer/payload/seed-version.txt
+/handdrawn-installer/payload/toolchain/
+/Cindy-Handdrawn-Setup-x64.exe

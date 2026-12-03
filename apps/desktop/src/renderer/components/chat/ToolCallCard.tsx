@@ -128,7 +128,7 @@ export function ToolCallCard({ toolName, toolInput, summary, toolResult }: ToolC
     <div className="flex w-full justify-start">
       <div
         className={cn(
-          'rounded-xl border border-[var(--msg-tool-card-border)]',
+          'peach-chat-paper rounded-xl border border-[var(--msg-tool-card-border)]',
           'bg-[var(--msg-tool-card-bg)]',
           'overflow-hidden',
           'max-w-full',

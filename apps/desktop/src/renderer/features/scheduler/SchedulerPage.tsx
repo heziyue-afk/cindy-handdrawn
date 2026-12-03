@@ -727,7 +727,15 @@ export function SchedulerPage() {
               schedules={sorted}
               selectedId={selectedId}
               unreadRunCounts={unreadRunCounts}
-              onSelect={(s) => setSelectedId(s.id)}
+              onSelect={(s) => {
+                setSelectedId(s.id);
+                if (focusId && focusId !== s.id) {
+                  const next = new URLSearchParams(location.search);
+                  next.set("focus", s.id);
+                  next.delete("edit");
+                  navigate({ pathname: location.pathname, search: next.toString() }, { replace: true, state: location.state, preventScrollReset: true });
+                }
+              }}
               statusFilter={statusFilter}
               onStatusFilterChange={handleStatusFilterChange}
               onTogglePause={handleTogglePause}

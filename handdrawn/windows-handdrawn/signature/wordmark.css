@@ -1,0 +1,7 @@
+html[data-theme="d92864b9fa92b515766d7a49ef9844d2-local"] [data-testid="create-agent-brand-lockup-logo"] img{content:url("./sign-light.svg");inset:0!important;width:100%!important;height:100%!important;max-width:100%!important;object-fit:contain}
+img[data-testid="login-brand-wordmark"][src*="peach-wordmark-light"]{content:url("./sign-light-write.svg");object-fit:contain}
+@media(prefers-reduced-motion:reduce){img[data-testid="login-brand-wordmark"][src*="peach-wordmark-light"]{content:url("./sign-light.svg")}}
+html[data-theme="4b7d8f5592caeec44acbf155adabade0-local"] [data-testid="create-agent-brand-lockup-logo"] img{content:url("./sign-dark.svg");inset:0!important;width:100%!important;height:100%!important;max-width:100%!important;object-fit:contain}
+img[data-testid="login-brand-wordmark"][src*="peach-wordmark-dark"]{content:url("./sign-dark-write.svg");object-fit:contain}
+@media(prefers-reduced-motion:reduce){img[data-testid="login-brand-wordmark"][src*="peach-wordmark-dark"]{content:url("./sign-dark.svg")}}
+img[data-testid="login-brand-wordmark"]:not([src*="peach-wordmark"]){content:url("./sign-light.svg")}html.dark img[data-testid="login-brand-wordmark"]:not([src*="peach-wordmark"]){content:url("./sign-dark.svg")}

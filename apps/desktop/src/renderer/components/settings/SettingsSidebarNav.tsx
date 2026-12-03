@@ -157,7 +157,7 @@ export function SettingsSidebarNav({
         additionalDocuments={pluginSearchDocuments}
         onSelect={onSelectSearchResult}
       />
-      <nav role="tablist" aria-label={t('settings.title')} className="flex flex-col gap-0.5">
+      <nav data-settings-navigation="" role="tablist" aria-label={t('settings.title')} className="flex flex-col gap-0.5">
         {items.map(({ id: tabId, label, icon: Icon, selected, onSelect }) => {
           return (
             <button

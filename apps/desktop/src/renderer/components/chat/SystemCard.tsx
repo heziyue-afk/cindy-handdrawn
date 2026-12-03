@@ -111,7 +111,7 @@ interface SystemCardProps {
 }
 
 const cardClass = cn(
-  'w-full rounded-xl border',
+  'peach-chat-paper w-full rounded-xl border',
   'border-[var(--msg-user-border)]',
   'bg-[var(--msg-user-bg)]',
   'px-5 py-4',
@@ -376,7 +376,7 @@ function ContextCard({ data }: { data?: Record<string, unknown> }) {
   return (
     <div
       className={cn(
-        'w-full rounded-xl border border-[var(--msg-user-border)] bg-[var(--msg-user-bg)]',
+        'peach-chat-paper w-full rounded-xl border border-[var(--msg-user-border)] bg-[var(--msg-user-bg)]',
         'px-3 py-3 text-13 leading-none text-[var(--msg-user-text)] select-text',
       )}
     >

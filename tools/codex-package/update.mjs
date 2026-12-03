@@ -13,7 +13,7 @@
  * 布局，并校验官方 package manifest、入口文件、旁侧资产与目录清单。
  */
 
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -451,7 +451,12 @@ function promoteOnePlatform(version, platform) {
   try {
     fs.mkdirSync(path.dirname(destinationDir), { recursive: true });
     fs.rmSync(stagingDir, { recursive: true, force: true });
-    fs.cpSync(sourceDir, stagingDir, { recursive: true });
+    if (process.platform === 'win32') {
+      const copy = spawnSync('robocopy.exe', [sourceDir, stagingDir, '/E', '/R:1', '/W:1', '/NFL', '/NDL', '/NJH', '/NJS'], { windowsHide: true });
+      if (copy.error || copy.status === null || copy.status >= 8) throw copy.error ?? new Error('Could not stage Windows runtime: ' + copy.status);
+    } else {
+      fs.cpSync(sourceDir, stagingDir, { recursive: true });
+    }
     const validated = validateCodexPackageDirectory(stagingDir, {
       version,
       target: platform.target,

@@ -47,7 +47,7 @@ export function ToolActivityDetails({ input, output, empty }: {
 }) {
   return (
     <div className={cn(
-      'mx-2 my-1 rounded-lg border border-[var(--msg-user-border)] bg-[var(--msg-user-bg)] px-[10px] py-2',
+      'peach-chat-paper mx-2 my-1 rounded-lg border border-[var(--msg-user-border)] bg-[var(--msg-user-bg)] px-[10px] py-2',
       CHAT_COMPACT_CODE_CLASS, 'leading-[calc(var(--app-code-font-size)_+_4px)] text-foreground select-text cursor-text',
     )}>
       {input && <pre className="m-0 whitespace-pre-wrap break-words">{input}</pre>}

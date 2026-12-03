@@ -95,6 +95,10 @@ export function getStoredFamilyId(): string {
     }
     return migrated;
   }
+  // This personal checkout should open on its installed peach theme when the
+  // development profile has no saved choice. Never replace an explicit choice.
+  const personalFamily = '629f334d2dbef20aeeba49dce38ac6c2-local';
+  if (import.meta.env.DEV && tryGetFamily(personalFamily)) return personalFamily;
   return DEFAULT_FAMILY_ID;
 }
 

@@ -1,0 +1,107 @@
+@property --peach-loop-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 1turn;
+}
+
+@keyframes peach-circle-by-hand {
+  from { --peach-loop-angle: 0turn; }
+  to { --peach-loop-angle: 1turn; }
+}
+
+@media (forced-colors: none) {
+  html[data-theme="d92864b9fa92b515766d7a49ef9844d2-local"] {
+    --peach-pencil-edge: #916f64;
+    --peach-pencil-fill: #b97f72;
+    --peach-paper-tab: #f3d6cb;
+  }
+  html[data-theme="4b7d8f5592caeec44acbf155adabade0-local"] {
+    --peach-pencil-edge: #d2afa2;
+    --peach-pencil-fill: #ce9487;
+    --peach-paper-tab: #5e4541;
+  }
+  :is(html[data-theme="d92864b9fa92b515766d7a49ef9844d2-local"], html[data-theme="4b7d8f5592caeec44acbf155adabade0-local"]) {
+    /* Composer chips use the same hover face at every width. Only the icon-only
+       shape gets a circle. The optional hover-pen SVG isn't part of the label. */
+    button.rounded-full[class~="hover:bg-[var(--composer-pill-bg)]"]:has(> svg:not([data-peach-pen])):not(:has(> :not(svg))):not(:disabled, [aria-disabled="true"]) {
+      position: relative;
+      border-color: transparent !important;
+      background-color: transparent !important;
+      &::after, & > [data-peach-pen] { display: none !important; }
+      &::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        background-color: var(--peach-pencil-edge);
+        /* The filled contour varies the pressure. A short dry mark follows the lower bend. */
+        mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 30'%3E%3Cpath d='M10.5 4.2C15.1 1.4 21.3 1.1 25.3 5.4C28 8.2 28.8 12.3 28.1 16.2C27.3 22.5 21.9 27.3 16.3 28C10.8 29.1 5.2 27.3 2.8 22.5C.4 18.2 1.1 13.1 3.3 9.1C5 6 8.4 3.2 13.3 2.4C9.4 3.9 6.5 6.3 4.5 9.9C2.6 13.6 2 18.1 4.2 21.9C6.4 25.8 10.9 27.6 16.1 26.7C21.5 26 26 21.6 26.9 16C27.7 12 26.6 8.4 24.5 6.2C21.3 2.7 15.8 2.1 10.5 4.2Z'/%3E%3Cpath opacity='.46' d='M4.6 23.9Q7.9 28.3 13.6 28.7Q8.2 29 5.7 26Z'/%3E%3C/svg%3E") center / contain no-repeat,
+          conic-gradient(from 340deg, black 0deg var(--peach-loop-angle), transparent var(--peach-loop-angle) 1turn);
+        mask-composite: intersect;
+        opacity: 0;
+      }
+      &:is(:hover, :focus-visible, :active, [aria-expanded="true"], [aria-pressed="true"], [aria-selected="true"], [data-selected="true"])::before {
+        opacity: .85;
+        @media (prefers-reduced-motion: no-preference) {
+          animation: peach-circle-by-hand 300ms linear(0, .08 10%, .39 32%, .77 56%, .93 84%, 1) backwards;
+        }
+      }
+      &:is(:focus-visible, :active, [aria-expanded="true"], [aria-pressed="true"], [aria-selected="true"], [data-selected="true"])::before {
+        opacity: 1;
+      }
+    }
+
+    /* The search icon identifies the shared SearchInput without matching ordinary text fields. */
+    span:has(> svg.lucide-search) + input:not([aria-invalid]:not([aria-invalid="false"])) {
+      border-radius: 5px 7px 4px 6px;
+      border-color: transparent;
+      border-image: var(--peach-chat-edge) 9 / 0 0 7px / 0 stretch;
+      &:focus { border-image-source: var(--peach-picked); }
+    }
+
+    .cindy-button[role="combobox"][data-setting-id]:not([aria-invalid]:not([aria-invalid="false"])) {
+      border-radius: 9px 7px 10px 6px;
+      &::before {
+        border-color: transparent;
+        border-image: var(--peach-chat-edge) 9 / 7px / 0 stretch;
+      }
+      &:is(:focus-visible, [aria-expanded="true"])::before { border-image-source: var(--peach-picked); }
+      & > svg.lucide-chevron-down { color: var(--peach-pencil-edge); stroke-width: 2.2; }
+      &[aria-expanded="true"] > svg.lucide-chevron-down { transform: rotate(180deg); }
+    }
+
+    .cindy-segmented[data-setting-id] {
+      border-radius: 9px 7px 8px 6px;
+      background: color-mix(in srgb, var(--peach-pencil-edge) 9%, transparent);
+      & > .cindy-segmented-plate {
+        opacity: 1 !important;
+        border: 1px solid transparent;
+        border-image: var(--peach-picked) 9 / 7px / 0 stretch;
+        border-radius: 7px 5px 7px 6px;
+        background: var(--peach-paper-tab);
+        box-shadow: none;
+        pointer-events: none;
+      }
+      /* The moving plate carries the ink. Keep the option's transparent hit area. */
+      &:has(> .cindy-segmented-plate) > .cindy-segmented-option[data-selected="true"]::after {
+        border-image: none !important;
+        animation: none !important;
+      }
+    }
+
+    .cindy-slider[data-setting-id]:not(.cindy-slider-media) {
+      & .cindy-slider-track {
+        height: 4px;
+        border-radius: 50% 4px 5px 40% / 1px 2px 2px 2px;
+        background: color-mix(in srgb, var(--peach-pencil-edge) 42%, transparent);
+      }
+      & .cindy-slider-fill { background: var(--peach-pencil-fill); }
+      & .cindy-slider-thumb {
+        border: 1.3px solid var(--peach-pencil-edge);
+        border-radius: 47% 54% 46% 52% / 52% 47% 54% 48%;
+        background: var(--peach-paper-tab);
+        box-shadow: none;
+      }
+    }
+  }
+}

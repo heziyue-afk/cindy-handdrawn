@@ -1,0 +1,84 @@
+/* Keep the original ink at rest. Only the travelling copy moves. */
+[data-peach-session-glider] { display: none; }
+
+@media (forced-colors: none) {
+  :is(html[data-theme="d92864b9fa92b515766d7a49ef9844d2-local"], html[data-theme="4b7d8f5592caeec44acbf155adabade0-local"])
+  [data-session-id]:is([data-sidebar-session-row], [data-sidebar-navigation-row])[aria-current="page"]::after {
+    animation: none !important;
+    clip-path: none !important;
+  }
+
+  [data-peach-frame-destination][aria-current="page"]::after { opacity: 0 !important; }
+
+  :is(html[data-theme="d92864b9fa92b515766d7a49ef9844d2-local"], html[data-theme="4b7d8f5592caeec44acbf155adabade0-local"])
+  [data-peach-session-glider] {
+    display: block;
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: 2;
+    box-sizing: border-box;
+    pointer-events: none;
+    transform-origin: top left;
+    border: 0 solid transparent;
+    border-image: var(--peach-picked) 9 / 8px / 0 stretch;
+
+    /* On a long jump, split the same ink at the corner. Only the trailing
+       strip softens; the leading edge and the conversation text stay sharp. */
+    &[data-peach-tail] { border-image-source: none; }
+    &[data-peach-tail="top"] {
+      --peach-tail-clip: inset(-3px -3px calc(100% - 8px));
+      --peach-face-clip: inset(8px 0 0);
+    }
+    &[data-peach-tail="bottom"] {
+      --peach-tail-clip: inset(calc(100% - 8px) -3px -3px);
+      --peach-face-clip: inset(0 0 8px);
+    }
+    &[data-peach-tail]::before, &[data-peach-tail]::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border: 0 solid transparent;
+      border-image: var(--peach-picked) 9 / 8px / 0 stretch;
+    }
+    &[data-peach-tail]::before { clip-path: var(--peach-face-clip); }
+    &[data-peach-tail]::after {
+      clip-path: var(--peach-tail-clip);
+      animation: peach-tail-soften 115ms ease-in-out;
+    }
+  }
+  @keyframes peach-tail-soften {
+    0%, 100% { filter: blur(0); }
+    32% { filter: blur(.9px); }
+  }
+}
+
+@media (forced-colors: none) and (prefers-reduced-motion: no-preference) {
+  /* One uninterrupted stroke. Keep the laid-down ink still as the tip slows. */
+  [data-peach-pen] {
+    --peach-write-duration: calc(var(--peach-pen-time, 150ms) * 2.15);
+    --peach-write-ease: cubic-bezier(.37, .08, .27, 1);
+    animation: peach-ink-pressure var(--peach-write-duration) linear backwards;
+  }
+
+  svg[data-peach-pen] mask path {
+    animation-duration: var(--peach-write-duration);
+    animation-timing-function: var(--peach-write-ease);
+  }
+
+  @keyframes peach-ink-pressure {
+    0% { opacity: .52; }
+    27% { opacity: 1; }
+    100% { opacity: 1; }
+  }
+
+  /* Keyboard focus uses the title's painted line without mounting the SVG nib. */
+  :is(html[data-theme="d92864b9fa92b515766d7a49ef9844d2-local"], html[data-theme="4b7d8f5592caeec44acbf155adabade0-local"])
+  [data-session-id][role=button]:focus-visible .sidebar-title-marquee:not([data-peach-pen-host])::after {
+    animation: peach-title-underline 330ms cubic-bezier(.37, .08, .27, 1) backwards !important;
+  }
+  @keyframes peach-title-underline {
+    from { clip-path: inset(0 100% 0 0 round 3px); opacity: .52; }
+    to { clip-path: inset(0 0 0 0 round 3px); opacity: 1; }
+  }
+}
