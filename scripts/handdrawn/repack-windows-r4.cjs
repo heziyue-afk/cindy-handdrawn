@@ -1,5 +1,5 @@
 // Repackage the verified 0.1.157-r2 Windows runtime with the native sidebar renderer.
-// node repack-windows-r3.cjs <r2.7z> <handdrawn packaging directory> <rebuilt renderer> <output.exe>
+// node repack-windows-r4.cjs <r2.7z> <handdrawn packaging directory> <rebuilt renderer> <output.exe>
 const fs = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
@@ -23,9 +23,9 @@ function replaceOnce(text, before, after) {
   return text.replace(before, () => after);
 }
 const page = 'seed/apps/desktop/.peach-native/renderer/main_window';
-const marker = 'handdrawn-sidebar-r3.ready';
+const marker = 'handdrawn-sidebar-r4.ready';
 const launchMarker = 'seed/apps/desktop/.peach-native/launch/' + marker;
-const archive = path.join(work, 'r3.7z');
+const archive = path.join(work, 'r4.7z');
 try {
   fs.copyFileSync(baseline, archive);
   run(zip, ['x', '-y', baseline, 'base', page + '/index.html']);
@@ -51,17 +51,41 @@ try {
   const helpers = ['scheduler-selection.cjs', 'scheduler-bundles.json'];
   for (const f of helpers) fs.copyFileSync(path.join(packaging, 'windows-handdrawn', f), path.join(work, 'base', f));
   fs.mkdirSync(path.dirname(path.join(work, launchMarker)), { recursive: true });
-  save(launchMarker, '3\n');
+  save(launchMarker, '4\n');
   // The offline entry can appear in the panel or the footer depending on login state.
-  const boot = replaceOnce(read(path.join(work, 'base/boot.cjs')),
+  let boot = replaceOnce(read(path.join(work, 'base/boot.cjs')),
     "document.querySelector('[data-testid=login-local-mode]')?.offsetWidth",
     "Array.from(document.querySelectorAll('[data-testid=login-local-mode], [data-testid=login-skip-entry-slot] button')).some(el=>el.offsetWidth)");
   const seedBoot = 'seed/apps/desktop/.peach-native/launch/boot.cjs';
+  boot = replaceOnce(boot, 'setInterval(update,3600000)', 'setInterval(update,300000)');
   save('base/boot.cjs', boot);
   save(seedBoot, boot);
-  fs.appendFileSync(path.join(work, 'base/stage.cjs'), "\nfs.writeFileSync(path.join(launch,'"+marker+"'),'3\\n');\n");
+  fs.appendFileSync(path.join(work, 'base/stage.cjs'), "\nfs.writeFileSync(path.join(launch,'"+marker+"'),'4\\n');\n");
+  const feedProfile = "function officialProfile(){const p=path.join(process.env.APPDATA,'Cindy');return fs.existsSync(p)?p:path.join(process.env.APPDATA,'Cindy-dev2-peach-pencil')}";
+  let updater = read(path.join(work, 'base/update.cjs'));
+  updater = replaceOnce(updater, 'function channel(prof)', feedProfile + '\nfunction channel(prof)');
+  updater = replaceOnce(updater, "options.profile||path.join(process.env.APPDATA,'Cindy-dev2-peach-pencil')", 'options.profile||officialProfile()');
+  updater = replaceOnce(updater, 'module.exports={update,tag,cmp,repoOf,channel,write,json}', 'module.exports={update,tag,cmp,repoOf,channel,write,json,officialProfile}');
+  updater = replaceOnce(updater, '(last.at||0)<3600000', '(last.at||0)<300000');
+  updater = replaceOnce(updater, "if(cmp(v,active.version)<=0){status(", "if(cmp(v,active.version)<=0){write(path.join(root,'available.json'),{version:v,channel:ch});status(");
+  save('base/update.cjs', updater);
+
+  fs.copyFileSync(path.join(__dirname, 'official-release-notice.cjs'), path.join(work, 'base/official-release-notice.cjs'));
+  let notices = read(path.join(work, 'base/notifications.cjs'));
+  notices = replaceOnce(notices, 'let promptOpen=false;', "const announce=require('./official-release-notice.cjs')({app,Notification,BrowserWindow,dialog},u,root,base,name);let promptOpen=false;");
+  const oldToast = notices.match(/  if\(notice&&u\.cmp\(notice\.version,[\s\S]*?\n  }\r?\n/g);
+  if (oldToast?.length !== 1) throw Error('Unexpected notification handler');
+  notices = replaceOnce(notices, oldToast[0], [
+    '  if(!active||u.cmp(active.version,app.getVersion())<=0){',
+    '    if(promptOpen)return;promptOpen=true;',
+    '    try{await announce(notice,active,u.channel(u.officialProfile()))}finally{promptOpen=false}',
+    '    return;',
+    '  }\n',
+  ].join('\n'));
+  save('base/notifications.cjs', notices);
   run(zip, ['u', '-y', '-mx=1', '-mmt=4', '-bsp0', archive, page + '/assets', page + '/index.html',
-    launchMarker, seedBoot, 'base/boot.cjs', 'base/peach.patch', 'base/stage.cjs', ...helpers.map(f => 'base/' + f)]);
+    launchMarker, seedBoot, 'base/boot.cjs', 'base/peach.patch', 'base/stage.cjs', 'base/update.cjs',
+    'base/notifications.cjs', 'base/official-release-notice.cjs', ...helpers.map(f => 'base/' + f)]);
 
   let setup = read(path.join(packaging, 'handdrawn-installer/Setup.template.cs'));
   setup = replaceOnce(setup, '"seed/apps/desktop/.peach-native/launch/handdrawn-startup-r2.ready"',
@@ -72,7 +96,7 @@ try {
   const seven = path.dirname(zip);
   const csc = path.join(process.env.WINDIR, 'Microsoft.NET/Framework64/v4.0.30319/csc.exe');
   run(csc, ['/nologo', '/platform:x64', '/target:winexe', '/optimize+', '/r:System.Windows.Forms.dll', '/r:System.Drawing.dll',
-    '/r:System.Web.Extensions.dll', '/r:Microsoft.CSharp.dll', '/win32icon:base/peach.ico', '/resource:r3.7z,payload',
+    '/r:System.Web.Extensions.dll', '/r:Microsoft.CSharp.dll', '/win32icon:base/peach.ico', '/resource:r4.7z,payload',
     '/resource:' + zip + ',extractor', '/resource:' + path.join(seven, '7z.dll') + ',extractorLib', '/out:Setup.exe', 'Setup.cs']);
   fs.copyFileSync(path.join(work, 'Setup.exe'), output, fs.constants.COPYFILE_EXCL);
   console.log('Built', output, hash(output));
