@@ -23,6 +23,8 @@ import { cn } from '@/lib/utils';
 
 import type { SidebarPeekDrawerProps, SidebarPeekState } from '@/hooks/useSidebarPeek';
 import { useMacFullscreen } from '@/hooks/useMacFullscreen';
+import { watchHanddrawnSessionFrame } from './handdrawnSessionFrame';
+import './handdrawnSessionFrame.css';
 import { useSidebarMaterial } from '@/hooks/useSidebarMaterial';
 import { useFeatureSidebarUpper, useOwnsTopNavScrollableRows } from '@/features/feature-context';
 import { ConversationSearchProvider } from '@/features/cc-agent/sidebar/conversationSearchContext';
@@ -100,6 +102,9 @@ export function Sidebar({
 }: SidebarProps) {
   const sidebarRef = useRef<HTMLElement>(null);
   useSidebarMaterial(sidebarRef);
+  useEffect(() => {
+    if (sidebarRef.current) return watchHanddrawnSessionFrame(sidebarRef.current);
+  }, []);
   const upperContent = useFeatureSidebarUpper();
   // 当前 Feature 是否自行渲染顶部导航的可滚动段(见 feature-context)。
   const ownsTopNavScrollableRows = useOwnsTopNavScrollableRows();
