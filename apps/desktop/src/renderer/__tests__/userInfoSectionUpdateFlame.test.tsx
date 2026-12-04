@@ -5,7 +5,7 @@
  * 展开态才在 banner 被藏起时用这颗涂黑入口。钉住 Greptile 说的「busy 时两颗火焰」。
  */
 
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { UpdateBanner } from '@/components/sidebar/UpdateBanner';
 import {
@@ -33,10 +33,13 @@ vi.mock('@/contexts/AuthContext', () => ({
   }),
 }));
 
-const updateStatus = vi.hoisted(() => ({ version: '1.2.3' }));
+const updateStatus = vi.hoisted(() => ({ version: '1.2.3', waitingForPrimary: false }));
 
 vi.mock('@/hooks/useUpdateStatus', () => ({
-  useUpdateStatus: () => ({ status: 'ready', version: updateStatus.version, errorCode: null }),
+  useUpdateStatus: () => ({
+    status: updateStatus.waitingForPrimary ? 'idle' : 'ready', version: updateStatus.version, errorCode: null,
+    handdrawnNotice: updateStatus.waitingForPrimary ? {version: updateStatus.version, reason: 'primary'} : undefined,
+  }),
 }));
 
 vi.mock('@/hooks/useLocale', () => ({
@@ -66,6 +69,7 @@ import { UserInfoSection } from '@/components/sidebar/UserInfoSection';
 beforeEach(() => {
   resetUpdateBannerDismissStoreForTests();
   updateStatus.version = '1.2.3';
+  updateStatus.waitingForPrimary = false;
   deferUpdateBannerBecauseBusy('ready', updateStatus.version);
   Object.defineProperty(window, 'electronAPI', {
     configurable: true,
@@ -183,4 +187,21 @@ describe('UserInfoSection update flame vs rail', () => {
     expect(screen.getByText('1.0.0')).toBeTruthy();
     expect(screen.queryByText('cindyMake.versions.personal')).toBeNull();
   });
+});
+
+it('opens the standard-app update steps without starting an update', () => {
+  updateStatus.waitingForPrimary = true;
+  const checkForUpdate = vi.fn();
+  Object.assign(window.electronAPI, {checkForUpdate});
+  render(<UserInfoSection isCollapsed={false} />);
+  const summary = screen.getByText('sidebar.user.handdrawnHow').closest('summary')!;
+  const guide = summary.parentElement as HTMLDetailsElement;
+  expect(guide.open).toBe(false);
+  fireEvent.click(summary);
+  expect(guide.open).toBe(true);
+  expect(within(guide).getAllByRole('listitem').map(item => item.textContent)).toEqual([
+    'sidebar.user.handdrawnOpenPrimary', 'sidebar.user.handdrawnCheckPrimary', 'sidebar.user.handdrawnRestartPrimary',
+  ]);
+  expect(within(guide).getByText('sidebar.user.handdrawnFinish')).toBeTruthy();
+  expect(checkForUpdate).not.toHaveBeenCalled();
 });
