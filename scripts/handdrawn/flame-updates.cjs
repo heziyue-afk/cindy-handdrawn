@@ -23,9 +23,16 @@ module.exports = function start(root, base, desktop, launcher, check) {
       if (store.json(path.join(launch, 'package.json'), {}).version === active.version &&
           fs.existsSync(path.join(launch, 'boot.cjs'))) return {status: 'ready', version: active.version};
     }
-    const available = read('available');
-    if (available.channel === channel && available.version && store.cmp(available.version, current) > 0)
-      return {status: 'superseding', version: available.version};
+    // A discoverable release may be waiting for the primary schema or a dependency.
+    // Only show the download spinner while a live updater actually owns the preparation.
+    const attempt = read('update-status');
+    if (attempt.state === 'preparing' && attempt.channel === channel && attempt.target &&
+        store.cmp(attempt.target, current) > 0) {
+      const owner = store.json(path.join(root, 'update.lock/owner.json'), {});
+      if (Number.isSafeInteger(owner.pid) && owner.pid > 0) {
+        try { process.kill(owner.pid, 0); return {status: 'superseding', version: attempt.target}; } catch {}
+      }
+    }
     return {status: 'idle'};
   }
   ipcMain.handle('handdrawn:update-get-status', event => allowed(event) ? status() : {status: 'idle'});
@@ -44,10 +51,20 @@ module.exports = function start(root, base, desktop, launcher, check) {
   });
   ipcMain.handle('handdrawn:update-relaunch-auto', () => ({accepted: false, blockReason: 'manual-restart'}));
   let restarting = false;
-  ipcMain.on('handdrawn:update-relaunch', event => {
+  ipcMain.on('handdrawn:update-relaunch', async event => {
     if (!allowed(event) || restarting || status().status !== 'ready') return;
     restarting = true;
     const node = path.join(path.dirname(base), 'toolchain/node.exe');
+    const before = read('active').repo;
+    // Revalidate off the UI thread: the primary can change schema between staging and the user's click.
+    const valid = await new Promise(resolve => {
+      cp.execFile(node, [path.join(base, 'recover-runtime.cjs'), root],
+        {windowsHide: true, timeout: 60000}, error => resolve(!error));
+    });
+    if (!valid || read('active').repo !== before || status().status !== 'ready') {
+      restarting = false;
+      return;
+    }
     const log = fs.openSync(path.join(root, 'update.log'), 'a');
     let child;
     try {
