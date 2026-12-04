@@ -114,13 +114,6 @@
 
 /* The Peach edition uses pigment and paper sampled from a watercolor study.
    The ink lives on the visible marks; buttons keep the full hit and focus areas. */
-@font-face {
-  font-family: "Usage Journal";
-  src: url("./watercolor/journal-headings.woff2") format("woff2");
-  font-weight: 400;
-  font-display: swap;
-}
-
 @media (forced-colors: none) {
   @scope (html:is([data-theme="d92864b9fa92b515766d7a49ef9844d2-local"], [data-theme="4b7d8f5592caeec44acbf155adabade0-local"])) {
     .usage-history-paper,
@@ -138,19 +131,8 @@
       --surface-chip: light-dark(#e4d9c8, #50463e);
       --engine-badge-cc: var(--usage-model-2);
       --engine-badge-codex: var(--usage-model-5);
-      --journal-ink: light-dark(#4e3830, #f2decb);
       --journal-sheet: light-dark(#fbf3e3, #433b35);
-      --journal-type: "Usage Journal", var(--font-family-ui, sans-serif);
     }
-
-    .usage-history-paper h2,
-    .usage-paper-heading {
-      font-family: var(--journal-type);
-      font-weight: 400;
-      color: var(--journal-ink);
-    }
-    .usage-history-paper h2 { font-size: 1.85rem; line-height: 1.25; }
-    .usage-paper-heading { font-size: 1.3rem; line-height: 1.35; }
 
     .usage-paper-card {
       position: relative;
@@ -198,10 +180,6 @@
     .usage-paper-stat > :first-child {
       align-self: flex-start;
       position: relative;
-      font-size: 1.15rem;
-      font-weight: 500;
-      line-height: 1.5;
-      color: var(--journal-ink);
     }
     .usage-paper-stat > :first-child::before {
       content: "";
