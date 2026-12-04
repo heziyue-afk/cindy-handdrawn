@@ -16379,6 +16379,9 @@
       "requestEnded": "此權柄請求已終或已處理，請以最新之狀為準。"
     },
     "deviceSwitcher": {
+      "handdrawn": "手繪本",
+      "officialLocal": "本機（正式本）",
+      "editionUnavailable": "所擇之本今未可用。請俟復通，或另擇所往。",
       "label": "機",
       "localHint": "行於此機",
       "onlineHint": "已連，可於其上建立",

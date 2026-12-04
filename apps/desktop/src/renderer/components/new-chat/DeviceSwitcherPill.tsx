@@ -17,6 +17,7 @@
  *     少一次换行。只有一台对端时不收(名字短,信息更重要)。
  */
 
+import { isHanddrawnDevice, isPairedEdition } from '../../../shared/handdrawnDevice';
 import { useMemo } from 'react';
 import { Check, ChevronDown, Laptop } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -30,6 +31,7 @@ import type { SelectableDevice } from '@/hooks/useControllableDevices';
 export type DeviceSwitcherValue = string | null;
 
 interface Props {
+  selfDeviceId?: string | null;
   /** 可选的对端设备(含离线)。空数组 = 不渲染整个 pill。 */
   devices: readonly SelectableDevice[];
   /** 各对端设备最近使用时间(unix ms);用于在线优先之后按最近使用倒序排布。 */
@@ -62,16 +64,23 @@ export function resolveDeviceLabel(
 }
 
 export function DeviceSwitcherPill({
-  devices,
+  selfDeviceId,
+  devices: availableDevices,
   lastUsedAtByDeviceId,
   value,
   onChange,
   open,
   onOpenChange,
-  compact = false,
+  compact: compactRequested = false,
   disabled = false,
 }: Props) {
   const { t } = useTranslation();
+  const devices = useMemo(() => {
+    if (value && isPairedEdition(selfDeviceId, value) && !availableDevices.some(d => d.deviceId === value)) {
+      return [...availableDevices, { deviceId: value, name: value, online: false, platform: null }];
+    }
+    return availableDevices;
+  }, [availableDevices, selfDeviceId, value]);
   const sortedDevices = useMemo(
     () => sortDevicesByOnlineAndRecency(devices, lastUsedAtByDeviceId),
     [devices, lastUsedAtByDeviceId],
@@ -80,8 +89,14 @@ export function DeviceSwitcherPill({
   // 没有任何对端设备 → 这个维度不存在,不占位、不渲染。
   if (devices.length === 0) return null;
 
-  const localLabel = t('ccAgent.sidebar.machineSwitcher.localMachine');
-  const label = resolveDeviceLabel(devices, value, localLabel);
+  const editionLabel = (id: string | null | undefined) => isHanddrawnDevice(id)
+    ? t('newChat.deviceSwitcher.handdrawn')
+    : t('newChat.deviceSwitcher.officialLocal');
+  const hasLocalEditions = isHanddrawnDevice(selfDeviceId) || devices.some(d => isPairedEdition(selfDeviceId, d.deviceId));
+  const localLabel = hasLocalEditions ? editionLabel(selfDeviceId) : t('ccAgent.sidebar.machineSwitcher.localMachine');
+  const selectedPeerEdition = isPairedEdition(selfDeviceId, value);
+  const label = selectedPeerEdition ? editionLabel(value) : resolveDeviceLabel(devices, value, localLabel);
+  const compact = compactRequested && !(value == null ? hasLocalEditions : selectedPeerEdition);
   const current = value == null ? null : devices.find((d) => d.deviceId === value);
   // 本机不画状态点(它永远在线,画了只是噪音)。
   const showDot = current != null;
@@ -187,7 +202,7 @@ export function DeviceSwitcherPill({
               icon={
                 <Laptop size={20} strokeWidth={2} className="shrink-0 text-[var(--folder-item-icon)]" />
               }
-              name={device.name}
+              name={isPairedEdition(selfDeviceId, device.deviceId) ? editionLabel(device.deviceId) : device.name}
               hint={
                 device.online
                   ? t('newChat.deviceSwitcher.onlineHint')

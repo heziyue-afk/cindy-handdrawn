@@ -16379,6 +16379,9 @@
       "requestEnded": "이 권한 요청은 종료되었거나 이미 처리되었습니다. 최신 상태를 확인하세요."
     },
     "deviceSwitcher": {
+      "handdrawn": "손그림 버전",
+      "officialLocal": "이 컴퓨터(정식 버전)",
+      "editionUnavailable": "선택한 버전을 사용할 수 없습니다. 다시 연결될 때까지 기다리거나 다른 대상을 선택하세요.",
       "label": "기기",
       "localHint": "이 컴퓨터에서 실행",
       "onlineHint": "연결됨 — 생성 가능",

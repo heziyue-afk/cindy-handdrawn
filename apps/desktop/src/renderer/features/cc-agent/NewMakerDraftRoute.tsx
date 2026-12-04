@@ -121,6 +121,7 @@ import {
   type FolderPickerDeviceScope,
   type FolderPickerSelectSource,
 } from '@/components/new-chat/FolderPickerPopover';
+import { isPairedEdition } from '../../../shared/handdrawnDevice';
 import { DeviceSwitcherPill } from '@/components/new-chat/DeviceSwitcherPill';
 import { WorktreeCreatingOverlay } from '@/components/new-chat/WorktreeCreatingOverlay';
 import {
@@ -865,7 +866,7 @@ export function NewMakerDraftRoute() {
 
 function NewMakerDraftForm({ composerKey: NEW_MAKER_DRAFT_KEY }: { composerKey: string }) {
   const { t, i18n } = useTranslation();
-  const { dataOwnerId, dataOwnerGeneration } = useAuth();
+  const { dataOwnerId, dataOwnerGeneration, deviceId: selfDeviceId } = useAuth();
   const savedDraft = useNewMakerDraft();
   const [alternateModel, setAlternateModel, forgetRemoteAlternateDraftModel, attachAlternateModelGroup] = useAlternateDraftModel(
     NEW_MAKER_DRAFT_KEY, dataOwnerGeneration, !savedDraft.deviceLinkDeviceId && !savedDraft.remoteHostId,
@@ -1192,6 +1193,9 @@ function NewMakerDraftForm({ composerKey: NEW_MAKER_DRAFT_KEY }: { composerKey: 
   // 归一成 string | undefined(能力 hook / getModelById / ChatInput prop 都按此签名;
   // 下面 isDeviceLinkDraft 与 create 分支的真值收窄对 undefined 同样成立)。
   const effectiveDeviceLinkDeviceId = draft.deviceLinkDeviceId ?? undefined;
+  const pairedEditionSelected = isPairedEdition(selfDeviceId, effectiveDeviceLinkDeviceId);
+  const editionUnavailable = pairedEditionSelected &&
+    !selectableDevices.some(d => d.deviceId === effectiveDeviceLinkDeviceId && d.online);
   const composerBotMentions = useTaskBotMentions(
     effectiveDeviceLinkDeviceId ?? null,
     effectiveRemoteHostId,
@@ -4799,6 +4803,8 @@ function NewMakerDraftForm({ composerKey: NEW_MAKER_DRAFT_KEY }: { composerKey: 
    *   - 离线设备仍留在列表里(见 isSelectableDevice),所以单纯掉线不会误触发这条。
    */
   useEffect(() => {
+    // The user chose a specific edition on this computer. Keep that choice across disconnection.
+    if (pairedEditionSelected || !selfDeviceId) return;
     if (!effectiveDeviceLinkDeviceId) return;
     if (!selectableDevicesLoaded) return;
     if (selectableDevices.some((d) => d.deviceId === effectiveDeviceLinkDeviceId)) return;
@@ -4807,7 +4813,7 @@ function NewMakerDraftForm({ composerKey: NEW_MAKER_DRAFT_KEY }: { composerKey: 
     // (chip、附件、worktree 三态都各漏过一次),还隐式依赖 seed effect 的 !isDeviceLinkDraft 分支
     // 去清远程运行配置 —— 能跑,但没人能一眼看出为什么。现在与另三条路径走同一个动作。
     applyDraftTarget({ deviceId: null, deviceName: null, workingDir: null });
-  }, [effectiveDeviceLinkDeviceId, selectableDevices, selectableDevicesLoaded, applyDraftTarget]);
+  }, [effectiveDeviceLinkDeviceId, pairedEditionSelected, selfDeviceId, selectableDevices, selectableDevicesLoaded, applyDraftTarget]);
 
   // 运行 Agent 的电脑同理：被解除配对 / 撤销远程控制后不再可选，回到「Agent 在本机」。
   // 任务本来就在本机，项目、附件与草稿都不用动。
@@ -5912,6 +5918,10 @@ function NewMakerDraftForm({ composerKey: NEW_MAKER_DRAFT_KEY }: { composerKey: 
       },
     ): Promise<boolean | undefined> => {
       if (sendInFlightRef.current || directoryRecoveryRef.current?.isSelecting()) return false;
+      if (editionUnavailable) {
+        toast.warning(t('newChat.deviceSwitcher.editionUnavailable'));
+        return false;
+      }
       if (localModelIssueText) {
         toast.warning(localModelIssueText);
         return false;
@@ -7361,6 +7371,7 @@ function NewMakerDraftForm({ composerKey: NEW_MAKER_DRAFT_KEY }: { composerKey: 
       deviceProvidersLoading,
       effectiveDeviceLinkDeviceId,
       effectiveDeviceLinkDeviceName,
+      editionUnavailable,
       rememberCreatedWorkspace,
       dataOwnerId,
       effectiveExtraDirs,
@@ -7423,6 +7434,7 @@ function NewMakerDraftForm({ composerKey: NEW_MAKER_DRAFT_KEY }: { composerKey: 
       if (sendInFlightRef.current || directoryRecoveryRef.current?.isSelecting()) {
         throw new Error(t('goal.newGoalDialog.busy'));
       }
+      if (editionUnavailable) throw new Error(t('newChat.deviceSwitcher.editionUnavailable'));
       if (localModelIssueText) throw new Error(localModelIssueText);
       if (rememberedPluginEngineDeviceId) {
         throw new Error(t('newChat.pluginEngines.unavailable'));
@@ -8232,6 +8244,7 @@ function NewMakerDraftForm({ composerKey: NEW_MAKER_DRAFT_KEY }: { composerKey: 
       authVendor,
       effectiveDeviceLinkDeviceId,
       effectiveDeviceLinkDeviceName,
+      editionUnavailable,
       rememberCreatedWorkspace,
       effectiveWorkingDir,
       dataOwnerId,
@@ -8664,6 +8677,7 @@ function NewMakerDraftForm({ composerKey: NEW_MAKER_DRAFT_KEY }: { composerKey: 
                 {/* 设备切换器(#807):设备是一级维度,排在 mode pill 左边;没有对端设备时
                     组件自己返回 null —— 只有本机的用户看不到任何新增控件。 */}
                 <DeviceSwitcherPill
+                  selfDeviceId={selfDeviceId}
                   devices={selectableDevices}
                   lastUsedAtByDeviceId={deviceLastUsedAt}
                   value={effectiveDeviceLinkDeviceId ?? null}

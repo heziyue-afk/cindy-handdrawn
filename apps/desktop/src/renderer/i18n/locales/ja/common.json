@@ -16379,6 +16379,9 @@
       "requestEnded": "この権限リクエストは終了したか、すでに処理されています。最新の状態をご確認ください。"
     },
     "deviceSwitcher": {
+      "handdrawn": "手描き版",
+      "officialLocal": "このコンピューター（正式版）",
+      "editionUnavailable": "選択したバージョンは利用できません。再接続を待つか、別の送信先を選んでください。",
       "label": "デバイス",
       "localHint": "このパソコンで実行",
       "onlineHint": "接続済み — 作成できます",
