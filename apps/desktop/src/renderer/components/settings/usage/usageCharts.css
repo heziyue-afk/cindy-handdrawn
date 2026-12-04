@@ -184,17 +184,6 @@
         display: grid;
         grid-template-columns: 1fr 1fr 1.5fr 1.08fr .85fr;
       }
-      .usage-paper-card:has(.usage-paper-stat) { padding-right: 144px; }
-      .usage-paper-card:has(.usage-paper-stat)::after {
-        content: "";
-        position: absolute;
-        right: 12px;
-        top: 6px;
-        bottom: 5px;
-        width: 128px;
-        background: url("./watercolor/peaches.webp") no-repeat center / contain;
-        pointer-events: none;
-      }
     }
 
     .usage-paper-stat {
