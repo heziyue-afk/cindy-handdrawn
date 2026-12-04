@@ -173,6 +173,15 @@ it('restarts the lettering only when the displayed words change', () => {
   expect(screen.getByText('正在生成…')).toBeTruthy();
 });
 
+// Unit: 图 and 片 are outside the stroke alphabet. A mixed label must keep a single font run.
+it('renders the entire translated image status together when some glyphs lack pen paths', () => {
+  const { container } = render(<RunningStatusBar visible status="正在生成图片…" startedAt={1}
+    tokenUsage={0} outputTokens={0} generationDurationMs={0} />);
+  const label = screen.getByText('正在生成图片…');
+  expect(label.classList.contains('handdrawn-status-letter')).toBe(true);
+  expect(container.querySelector('.handdrawn-status-text svg')).toBeNull();
+});
+
 // #11299:队列里还有没派发的消息时,底部状态栏要说明在等什么,并且不能把上一轮
 // 的计时 / token 当成当前这轮的指标显示出来;图标也要与「正在处理」区分开。
 it('shows the queued reason and hides the previous turn metrics while the queue waits', () => {

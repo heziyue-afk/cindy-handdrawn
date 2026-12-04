@@ -1,3 +1,11 @@
+@font-face {
+  font-family: 'Cindy Status Ink';
+  src: url('./status-font/status-ink.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
 .handdrawn-status-mark {
   display: inline-block;
   flex: none;
@@ -28,6 +36,7 @@
   width: 1em;
   height: 1em;
   vertical-align: -.1em;
+  overflow: visible;
   fill: none;
   stroke: currentColor;
   stroke-width: 1.25;
@@ -38,10 +47,7 @@
 .handdrawn-status-letter {
   display: inline-block;
   white-space: pre;
-}
-
-.handdrawn-status-letter::before {
-  content: attr(data-ink);
+  font: 400 1em/1.4 'Cindy Status Ink', 'LXGW WenKai', KaiTi, 'Kaiti SC', 'Segoe Print', cursive;
 }
 
 @media (prefers-reduced-motion: no-preference) {

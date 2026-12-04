@@ -3,7 +3,7 @@
   transition-duration: var(--motion-instant);
 }
 
-/* Transparent 24px target; the visible track stays 36 × 20. */
+/* Transparent 24px target; the visible track stays 36 脳 20. */
 .cindy-switch::after {
   content: '';
   position: absolute;
@@ -36,75 +36,26 @@
   }
 }
 
-@property --peach-switch-progress {
-  syntax: "<number>";
-  inherits: true;
-  initial-value: 0;
-}
-
 @media (forced-colors: none) {
-  html[data-theme="d92864b9fa92b515766d7a49ef9844d2-local"] {
-    --peach-switch-off: #e7e2da;
-    --peach-switch-on: #f2b9ab;
-    --peach-switch-pencil: #785e55;
-  }
-  html[data-theme="4b7d8f5592caeec44acbf155adabade0-local"] {
-    --peach-switch-off: #554e49;
-    --peach-switch-on: #a46460;
-    --peach-switch-pencil: #e5cab7;
-  }
   :is(html[data-theme="d92864b9fa92b515766d7a49ef9844d2-local"], html[data-theme="4b7d8f5592caeec44acbf155adabade0-local"]) .cindy-switch[role="switch"] {
-    background: var(--peach-switch-off);
-    --peach-track-radius: 31% 29% 30% 28% / 53% 48% 52% 46%;
-    border-radius: var(--peach-track-radius);
+    background-color: var(--switch-track-off);
 
-    /* Keep the paper rim above the moving wash and the native ::after hit area intact. */
+    &[data-state='checked'] { --switch-fill: 100%; }
+
+    /* The fill sits behind the thumb. Its rounded clip leaves the focus ring
+       and the larger ::after pointer target outside the track intact. */
     &::before {
-      content: "";
+      content: '';
       position: absolute;
       inset: -2px;
-      z-index: 1;
+      border-radius: inherit;
       pointer-events: none;
-      background: var(--peach-switch-pencil);
-      mask: url("./switch-track.svg") center / 100% 100% no-repeat;
+      background: var(--switch-track-on) url('./switch-fill.svg') center / 100% 100% no-repeat;
+      clip-path: inset(0 calc(100% - var(--switch-drag-fill, var(--switch-fill, 0%))) 0 0);
     }
-    & > .cindy-switch-thumb {
-      position: relative;
-      border-radius: 0;
-      background: transparent;
-      --peach-travel-limit: calc(2rem - var(--switch-thumb-width));
-      --peach-switch-progress: clamp(0, calc(var(--switch-drag-x, 0px) / var(--peach-travel-limit)), 1);
-      transform: translateX(calc(var(--peach-switch-progress) * (2rem - 100%)));
-      &[data-state="checked"] {
-        --peach-switch-progress: clamp(0, calc(var(--switch-drag-x, var(--peach-travel-limit)) / var(--peach-travel-limit)), 1);
-      }
-
-      /* Counter the thumb translation to keep the paper fixed. Reveal the wash
-         using the same travel, including the native pointer position during a drag. */
-      &::before {
-        content: "";
-        position: absolute;
-        left: calc(-2px - var(--peach-switch-progress) * (2rem - 100%));
-        top: 50%;
-        translate: 0 -50%;
-        width: 2.25rem;
-        height: 1.25rem;
-        border-radius: var(--peach-track-radius);
-        background: linear-gradient(var(--peach-switch-on), var(--peach-switch-on)) left center /
-          calc(100% * var(--peach-switch-progress)) 100% no-repeat;
-      }
-      &::after {
-        content: "";
-        position: absolute;
-        inset: 0;
-        background: url("./switch-peach.svg") center / 100% 100% no-repeat;
-      }
-      &[data-state="unchecked"]::after { filter: grayscale(.88); }
-      @media (prefers-reduced-motion: no-preference) {
-        &:not([data-dragging]) {
-          transition-property: --peach-switch-progress, width, height;
-        }
-        &::after { transition: filter var(--motion-fast) var(--motion-ease-out); }
+    @media (prefers-reduced-motion: no-preference) {
+      &:not(:has(> [data-dragging]))::before {
+        transition: clip-path var(--motion-fast) var(--motion-ease-out);
       }
     }
   }
