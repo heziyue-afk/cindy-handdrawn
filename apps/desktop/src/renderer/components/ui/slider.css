@@ -134,14 +134,6 @@
       border-radius: 11px 8px 12px 7px / 8px 12px 9px 13px;
       box-shadow: 0 3px 10px color-mix(in srgb, var(--text-primary) 8%, transparent);
     }
-    .effort-quick-surface::before {
-      content: "";
-      position: absolute;
-      inset: -1px;
-      pointer-events: none;
-      background: var(--peach-pencil-edge);
-      mask: url("./effort-paper-edge.svg") center / 100% 100% no-repeat;
-    }
     [data-effort-quick-menu] {
       --effort-pencil-color: var(--accent-cta-bg);
       [data-effort-quick-value] > [aria-hidden] {
