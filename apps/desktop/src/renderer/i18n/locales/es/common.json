@@ -12564,6 +12564,10 @@
       "canaryBadge": "Usuario de Canary",
       "regionCodeCn": "CN",
       "regionCodeDev": "Dev",
+      "handdrawnNotice": "Nueva versión · {{version}}",
+      "handdrawnWaitPrimary": "Primero actualiza y abre la versión normal de Cindy. La edición dibujada a mano volverá a intentarlo automáticamente.",
+      "handdrawnRetry": "No se pudo preparar la actualización. Puedes seguir usando la versión actual.",
+      "handdrawnPreparing": "Puedes seguir usando esta versión. Te avisaremos cuando la actualización esté lista.",
       "viewReleaseNotes": "Ver notas de la versión",
       "reopenUpdateBanner": "Actualización lista: haz clic para revisarla",
       "downloadMobile": "Descargar Cindy Mobile"

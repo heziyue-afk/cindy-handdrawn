@@ -136,3 +136,46 @@ test('a failed restart preflight keeps the working window open and allows a late
   await click({senderFrame: frame, sender: {mainFrame: frame}});
   assert.deepEqual([quits, starts], [1, 1]);
 });
+
+test('a deferred release is announced once and remains inspectable without a spinner; readiness is a separate notice', t => {
+  const {root, profile} = fixture(t);
+  const Module = require('node:module');
+  const {EventEmitter} = require('node:events');
+  const {pathToFileURL} = require('node:url');
+  t.mock.timers.enable({apis: ['setInterval']});
+  const app = new EventEmitter(), ipc = new EventEmitter(), pushes = [], toasts = [], handlers = new Map();
+  app.getVersion = () => '0.1.1'; app.setAppUserModelId = () => {};
+  ipc.handle = (key, handler) => handlers.set(key, handler);
+  class Toast extends EventEmitter {
+    static isSupported() { return true; }
+    constructor(options) { super(); this.options = options; }
+    show() { toasts.push(this.options); this.emit('show'); }
+  }
+  let windows = [];
+  const url = pathToFileURL(path.join(root, '.peach-native/renderer/main_window/index.html')).href;
+  const frame = {url}, event = {senderFrame: frame, sender: {mainFrame: frame}};
+  const win = {webContents: {getURL: () => url, send: (_key, value) => pushes.push(value)}, isFocused: () => true};
+  function start() {
+    const file = require.resolve('./flame-updates.cjs'), bridge = new Module(file), original = bridge.require.bind(bridge);
+    bridge.require = name => name === 'electron' ? {app, ipcMain: ipc, Notification: Toast, BrowserWindow: {getAllWindows: () => windows}} :
+      name.endsWith('update.cjs') ? {...require('./update.cjs'), officialProfile: () => profile} : original(name);
+    bridge._compile(fs.readFileSync(file, 'utf8'), file); bridge.exports(root, root, root, 'unused', () => {});
+  }
+  t.after(() => app.emit('will-quit'));
+  write(path.join(root, 'available.json'), {version: '0.1.2', channel: 'release'});
+  write(path.join(root, 'update-status.json'), {state: 'deferred', target: '0.1.2', sharedStamp: 'schema'});
+  start(); t.mock.timers.tick(1000); assert.equal(toasts.length, 0);
+  windows = [win]; t.mock.timers.tick(1000);
+  const waiting = {status: 'idle', handdrawnNotice: {version: '0.1.2', channel: 'release', reason: 'primary'}};
+  assert.deepEqual(pushes.at(-1), waiting);
+  assert.deepEqual(handlers.get('handdrawn:update-get-status')(event), waiting);
+  assert.equal(toasts.length, 1); assert.equal(json(path.join(root, 'notified.json')).release, 'release/0.1.2');
+  app.emit('will-quit'); start(); t.mock.timers.tick(1000);
+  assert.equal(toasts.length, 1); assert.deepEqual(pushes.at(-1), waiting);
+  const repo = 'releases/v0.1.2-0123456789ab';
+  const launch = path.join(root, repo, 'apps/desktop/.peach-native/launch');
+  write(path.join(launch, 'package.json'), {version: '0.1.2'}); fs.writeFileSync(path.join(launch, 'boot.cjs'), '');
+  write(path.join(root, 'active.json'), {repo, version: '0.1.2'}); t.mock.timers.tick(1000); t.mock.timers.tick(1000);
+  assert.deepEqual(pushes.at(-1), {status: 'ready', version: '0.1.2'});
+  assert.equal(toasts.length, 2); assert.equal(json(path.join(root, 'notified.json')).ready, '0.1.2');
+});

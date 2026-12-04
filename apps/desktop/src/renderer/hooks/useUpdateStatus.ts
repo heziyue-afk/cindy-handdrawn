@@ -12,6 +12,7 @@ import type { DownloadProgress } from '../../shared/downloadProgress';
 export function useUpdateStatus() {
   const [status, setStatus] = useState<UpdateStatusPayload['status']>('idle');
   const [version, setVersion] = useState<string | undefined>();
+  const [handdrawnNotice, setHanddrawnNotice] = useState<UpdateStatusPayload['handdrawnNotice']>();
   const [errorCode, setErrorCode] = useState<string | undefined>();
   // 下载进度（0-100）。只有 downloading/superseding 的推送带它；invoke 的初始
   // 快照不含 progress，错过的进度由下一条推送补上即可。
@@ -23,37 +24,31 @@ export function useUpdateStatus() {
   useEffect(() => {
     const api = window.electronAPI;
     if (!api?.getUpdateStatus || !api.onUpdateStatus) return undefined;
-    // Query initial status — catches 'ready' set before this hook mounted
-    api.getUpdateStatus().then((initial) => {
-      if (initial && typeof initial.status === 'string') {
-        setStatus(initial.status as UpdateStatusPayload['status']);
-        if (initial.version) setVersion(initial.version);
-        setErrorCode(initial.errorCode);
-      }
+    let disposed = false;
+    let receivedEvent = false;
+    function accept(payload: UpdateStatusPayload) {
+      if (disposed || !payload || typeof payload.status !== 'string') return;
+      setStatus(payload.status);
+      setVersion(payload.version);
+      setHanddrawnNotice(payload.handdrawnNotice);
+      setErrorCode(payload.errorCode);
+      setProgress(typeof payload.progress === 'number' ? payload.progress : undefined);
+      if (payload.status !== 'downloading' && payload.status !== 'superseding') setDownload(undefined);
+    }
+    const unsubscribe = api.onUpdateStatus(payload => { receivedEvent = true; accept(payload); });
+    void api.getUpdateStatus().then(initial => {
+      if (!receivedEvent) accept(initial);
     }).catch(() => {});
-
-    // Subscribe to future status changes
-    const unsubscribe = api.onUpdateStatus((payload) => {
-      if (payload && typeof payload.status === 'string') {
-        setStatus(payload.status);
-        if (payload.version) {
-          setVersion(payload.version);
-        }
-        setErrorCode(payload.errorCode);
-        setProgress(typeof payload.progress === 'number' ? payload.progress : undefined);
-        if (payload.status !== 'downloading' && payload.status !== 'superseding')
-          setDownload(undefined);
-      }
-    });
     const unsubscribeProgress = api.onAppUpdateProgress?.((payload) => {
       if (payload?.download) setDownload(payload.download);
     });
 
     return () => {
+      disposed = true;
       unsubscribe();
       unsubscribeProgress?.();
     };
   }, []);
 
-  return { status, version, errorCode, progress, download };
+  return { status, version, errorCode, progress, download, handdrawnNotice };
 }
