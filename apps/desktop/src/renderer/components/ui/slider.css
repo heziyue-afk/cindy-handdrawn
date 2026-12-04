@@ -128,56 +128,75 @@
     --peach-paper-tab: #5e4541;
   }
   :is(html[data-theme="d92864b9fa92b515766d7a49ef9844d2-local"], html[data-theme="4b7d8f5592caeec44acbf155adabade0-local"]) {
+    .effort-quick-surface {
+      position: relative;
+      border-color: transparent;
+      border-radius: 11px 8px 12px 7px / 8px 12px 9px 13px;
+      box-shadow: 0 3px 10px color-mix(in srgb, var(--text-primary) 8%, transparent);
+    }
+    .effort-quick-surface::before {
+      content: "";
+      position: absolute;
+      inset: -1px;
+      pointer-events: none;
+      background: var(--peach-pencil-edge);
+      mask: url("./effort-paper-edge.svg") center / 100% 100% no-repeat;
+    }
     [data-effort-quick-menu] {
       --effort-pencil-color: var(--accent-cta-bg);
       [data-effort-quick-value] > [aria-hidden] {
-        box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent-pure-cta-fg) 28%, transparent);
+        width: 10px;
+        height: 5px;
+        rotate: -12deg;
+        mask: url("./effort-pencil-stroke.svg") left top / 100% 300% no-repeat;
       }
     }
     [data-effort-quick-menu] .cindy-effort-slider {
-      --effort-stop-ink: color-mix(in srgb, var(--text-primary) 56%, var(--model-dropdown-bg));
+      --effort-stop-ink: var(--peach-pencil-edge);
       --effort-thumb-shadow: none;
+      --effort-thumb-surface: transparent;
 
       [data-effort-track] {
-        height: 2px;
-        border-radius: 45% 3px 35% 2px;
-        background: var(--effort-stop-ink);
+        height: 10px;
+        background: var(--peach-pencil-edge);
+        mask: url("./effort-pencil-trail.svg") center / 100% 100% no-repeat;
       }
       [data-effort-fill] {
-        height: 8px;
-        mask: url("./effort-pencil-stroke.svg") left top / 56px 300% repeat-x;
+        height: 10px;
+        border-radius: 0;
+        mask: url("./effort-pencil-stroke.svg") left top / 100% 300% no-repeat;
       }
-      [data-effort-stop],
-      [data-effort-track]::before,
-      [data-effort-track]::after {
-        width: 1.5px;
-        height: 8px;
-        border-radius: 60% 35% 45% 30%;
-        rotate: 5deg;
+      [data-effort-stop] {
+        width: 3px;
+        height: 2px;
+        margin-top: 13px;
+        rotate: -17deg;
+        border-radius: 70% 35% 60% 40%;
       }
-      [data-effort-track]::before,
-      [data-effort-track]::after {
-        content: "";
-        position: absolute;
-        top: -3px;
-        background: var(--effort-stop-ink);
+      [data-effort-stop]:nth-of-type(even) {
+        width: 2.5px;
+        rotate: 14deg;
       }
-      [data-effort-track]::before { left: 0; }
-      [data-effort-track]::after { right: 0; }
       [data-effort-thumb] {
-        border: 1.5px solid var(--peach-pencil-edge);
-        border-radius: 47% 54% 48% 53% / 55% 46% 54% 45%;
+        border: 0;
+        border-radius: 0;
+        margin-top: -14px;
       }
-      [data-effort-thumb]::before {
+      [data-effort-thumb]::before, [data-effort-thumb]::after {
         content: "";
         position: absolute;
         inset: 0;
-        background: color-mix(in srgb, var(--accent-pure-cta-fg) 64%, transparent);
-        mask: url("./effort-pencil-thumb.svg") left top / 100% 300% no-repeat;
+        background: var(--effort-pencil-color);
+        mask: url("./effort-pencil-thumb.svg") var(--effort-ink-column, 0%) 0% / 200% 300% no-repeat;
+      }
+      [data-effort-thumb]::after {
+        --effort-ink-column: 100%;
+        background: var(--accent-pure-cta-fg);
       }
       @media (prefers-reduced-motion: no-preference) {
         &[data-dragging] [data-effort-fill],
-        &[data-dragging] [data-effort-thumb]::before {
+        &[data-dragging] [data-effort-thumb]::before,
+        &[data-dragging] [data-effort-thumb]::after {
           animation: effort-pencil-redraw 540ms step-end infinite;
         }
       }
@@ -201,7 +220,7 @@
 
 /* Each strip contains three drawings. Only the ink changes frame during a drag. */
 @keyframes effort-pencil-redraw {
-  0%, 100% { mask-position: 0% 0%; }
-  33.333% { mask-position: 0% 50%; }
-  66.667% { mask-position: 0% 100%; }
+  0%, 100% { mask-position: var(--effort-ink-column, 0%) 0%; }
+  33.333% { mask-position: var(--effort-ink-column, 0%) 50%; }
+  66.667% { mask-position: var(--effort-ink-column, 0%) 100%; }
 }

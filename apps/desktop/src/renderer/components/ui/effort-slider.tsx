@@ -247,7 +247,7 @@ export function EffortSlider({
           )}
           style={{
             left: `${percent}%`,
-            backgroundColor: `var(--effort-pencil-color, ${color})`,
+            backgroundColor: `var(--effort-thumb-surface, var(--effort-pencil-color, ${color}))`,
             // 设计稿的滑块「描边环」:2.5px 面板底色描边 + 4px 同色 22% 外晕。
             // 外晕是滑块在深浅两种轨道色上都能被一眼找到的原因,不是装饰。
             boxShadow: `var(--effort-thumb-shadow, 0 0 0 4px color-mix(in srgb, ${color} 22%, transparent))`,

@@ -1,15 +1,20 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 56 24" fill="none" stroke="black" stroke-linecap="round">
-  <path stroke-width="2.6" d="M-2 4.7Q8 4.2 18 4.6T35 4.2T58 4.7"/>
-  <path stroke-width="1.25" opacity=".86" d="M-2 2.7Q7 2.9 14 2.1M16 2.2Q30 1.5 42 2.4T58 2.7"/>
-  <path stroke-width=".9" opacity=".68" d="M-2 6Q8 6.7 15 6M19 6.1L34 5.9M39 5.7Q48 6.5 58 6"/>
-  <g transform="translate(0 8)">
-    <path stroke-width="2.6" d="M-2 4.1Q11 4.8 23 4.1T44 4.5T58 4.1"/>
-    <path stroke-width="1.25" opacity=".86" d="M-2 2.4Q9 1.7 20 2.3M24 2.1Q35 2.8 46 2.2T58 2.4"/>
-    <path stroke-width=".9" opacity=".68" d="M-2 6.2L8 6.5M12 6.2Q22 5.7 31 6.1M35 6.4Q46 5.7 58 6.2"/>
-  </g>
-  <g transform="translate(0 16)">
-    <path stroke-width="2.6" d="M-2 4.5Q12 3.8 25 4.6T44 4.2T58 4.5"/>
-    <path stroke-width="1.25" opacity=".86" d="M-2 2.2Q5 2.5 12 2.1M15 2.1Q26 2.8 40 2.2M43 2Q50 1.8 58 2.2"/>
-    <path stroke-width=".9" opacity=".68" d="M-2 6L12 5.9M16 6.1Q29 6.8 40 5.9M45 6.1L58 6"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 30" preserveAspectRatio="none">
+  <defs>
+    <filter id="grain" x="-3%" y="-5%" width="106%" height="110%" color-interpolation-filters="sRGB">
+      <feTurbulence type="fractalNoise" baseFrequency="1.2 .8" numOctaves="2" seed="8"/>
+      <feColorMatrix type="matrix" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  2.7 0 0 0 -.37"/>
+      <feComposite in="SourceGraphic" operator="in"/>
+    </filter>
+    <path id="streaks" d="M5 6.7l13.7-1-9.9 1.4Zm18.5-2.1 10.8-.7-8.1 1.1Zm17.8 2 18.5-.7-15.4 1.1Zm27.2-2.7 11.3.1-8 .5Zm19.7 2.6 14.4-.8-9.9 1Z"/>
+    <mask id="paper" maskUnits="userSpaceOnUse" x="0" y="0" width="120" height="30">
+      <path fill="white" d="M0 0h120v30H0z"/>
+      <g opacity=".72"><use href="#streaks"/><use href="#streaks" transform="translate(5 10)"/><use href="#streaks" transform="translate(-3 20)"/></g>
+    </mask>
+  </defs>
+  <g mask="url(#paper)" filter="url(#grain)">
+    <path d="M.7 5.6C14 2.2 28 4.2 43 2.7s29.1-.9 43-.6c11.6.3 20.8-.8 32.6.3l-1.5 4.3c-14.8 1.8-27.4.5-40.5 1.1S50 6.9 36.4 7.9C20.7 9.1 9.2 8.2 1.8 8.5L4 7Z"/>
+    <path d="M.5 15.7c12.4-3.1 23-1.4 37.8-2.6 15.7-1.4 32.6-1.5 45.5-.6 13.8.9 24.1-1.6 35.5.2l-1.9 4.3c-15 1-26.8.1-40.7.6-15.5.9-25.5-.4-41.2.9-13.8.8-22.9.2-33.7.1l2.1-1.6Z"/>
+    <path d="M1 26c13.6-3.6 26.2-1.5 40.2-3.1 15.4-1.6 29-.3 44.9-.9 12.5-.5 23.6-.3 33.4.7l-2.7 4.5c-14.5.9-26.2-.4-41.9.7-13.7.6-24.9-1.1-39.2.2-14.1 1.2-24.6.1-34.4.6l3.1-1.8Z"/>
+    <path fill="none" stroke="black" stroke-width=".55" opacity=".6" d="m8 3.8 16.1-.7m39 5.6 20.2-.4M7 13.6l18.8-.8m41.7 6 16.3-.6M11 23.3l15.2-.6m32.3 5.8 18.1-.2"/>
   </g>
 </svg>
