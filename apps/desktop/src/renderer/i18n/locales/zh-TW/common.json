@@ -12424,6 +12424,10 @@
       "canaryBadge": "搶先體驗使用者",
       "regionCodeCn": "CN",
       "regionCodeDev": "Dev",
+      "handdrawnNotice": "發現新版 · {{version}}",
+      "handdrawnWaitPrimary": "請先更新並開啟一般版 Cindy。手繪版會自動重試。",
+      "handdrawnRetry": "這次未能準備好更新，你可以繼續使用目前版本。",
+      "handdrawnPreparing": "你可以繼續使用目前版本。準備好後會再提醒你。",
       "viewReleaseNotes": "檢視版本日誌",
       "reopenUpdateBanner": "有更新待重啟，點選檢視",
       "downloadMobile": "下載 Cindy 行動版"

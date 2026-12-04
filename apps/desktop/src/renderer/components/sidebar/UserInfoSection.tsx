@@ -97,7 +97,7 @@ export function UserInfoSection({ isCollapsed, onOpenUpdateNotice }: UserInfoSec
   // - 正常情况(无 pending update 或 banner 未 dismiss)→ 弹更新历史 Dialog。
   // - 有 pending update 且 banner 已被 dismiss → 涂黑 + 点击唤回 banner
   //   (更新历史入口暂时让位,banner 再次出现后关掉才会回到"历史入口"模式)。
-  const { status } = useUpdateStatus();
+  const { status, handdrawnNotice } = useUpdateStatus();
   const { state: betaChannelState } = useBetaChannelSettings();
   const hasPendingUpdate = status === 'ready' || status === 'superseding';
   const showBetaLabel = !betaChannelState.loading && betaChannelState.enableBeta;
@@ -460,6 +460,16 @@ export function UserInfoSection({ isCollapsed, onOpenUpdateNotice }: UserInfoSec
 
   return (
     <div className="mt-auto px-3 pb-3 pt-2">
+      {handdrawnNotice && (
+        <details key={handdrawnNotice.version} className="mb-1 px-1 text-xs text-muted-foreground">
+          <summary className="cursor-pointer rounded-sm py-1 focus-visible:outline-ring">
+            {t('sidebar.user.handdrawnNotice', { version: handdrawnNotice.version })}
+          </summary>
+          <p className="pb-1 leading-relaxed">{handdrawnNotice.reason === 'primary'
+            ? t('sidebar.user.handdrawnWaitPrimary')
+            : handdrawnNotice.reason === 'retry' ? t('sidebar.user.handdrawnRetry') : t('sidebar.user.handdrawnPreparing')}</p>
+        </details>
+      )}
       {/* 胶囊整体承载 hover(方案 D):玻璃底色加深一档;悬停右侧操作按钮时用
         :has() 把胶囊底色还原,只让当前按钮高亮,避免双层叠色。 */}
       <div

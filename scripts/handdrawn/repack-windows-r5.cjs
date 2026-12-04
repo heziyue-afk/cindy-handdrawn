@@ -57,6 +57,11 @@ try {
     ...['SessionCard.tsx','SessionItem.tsx'].map(f => 'apps/desktop/src/renderer/features/cc-agent/sidebar/' + f)], {cwd:root});
   if (!rows.includes('data-peach-session-outline')) throw Error('Missing persistent selection layer');
   fs.appendFileSync(path.join(work, 'base/peach.patch'), rows);
+  const noticePatch = execFileSync('git', ['diff', '--no-ext-diff', 'e1c563a5', 'HEAD', '--',
+    'apps/desktop/src/renderer/hooks/useUpdateStatus.ts', 'apps/desktop/src/renderer/vite-env.d.ts',
+    'apps/desktop/src/renderer/i18n/locales'], {cwd: root});
+  if (!noticePatch.includes('handdrawnNotice')) throw Error('Missing passive update notice');
+  fs.appendFileSync(path.join(work, 'base/peach.patch'), noticePatch);
   const upgradePage = 'base/renderer-158';
   fs.mkdirSync(path.join(work,upgradePage));
   fs.copyFileSync(path.join(renderer158,'index.html'),path.join(work,upgradePage,'index.html'));

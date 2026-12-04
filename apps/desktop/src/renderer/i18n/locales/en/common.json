@@ -12471,6 +12471,10 @@
       "canaryBadge": "Canary user",
       "regionCodeCn": "CN",
       "regionCodeDev": "Dev",
+      "handdrawnNotice": "Update available · {{version}}",
+      "handdrawnWaitPrimary": "Update and open the regular Cindy app first. The handdrawn edition will retry automatically.",
+      "handdrawnRetry": "The update could not be prepared. The current version is still available.",
+      "handdrawnPreparing": "You can keep using this version. We’ll let you know when the update is ready.",
       "viewReleaseNotes": "View release notes",
       "reopenUpdateBanner": "Update ready — click to review",
       "downloadMobile": "Download Cindy Mobile"

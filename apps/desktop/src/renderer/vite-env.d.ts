@@ -1028,6 +1028,8 @@ interface RewindFilesResultPayload {
 /* ── App Update status ── */
 
 interface UpdateStatusPayload {
+  /** A handdrawn fork release can be announced before it is safe to install. */
+  handdrawnNotice?: {version: string; channel: string; reason: 'primary' | 'retry' | 'available'};
   /**
    * `superseding`: 本地已经下好旧版补丁(banner 已弹出)、后台又发现了更新的版本,
    * 正在静默下载新版本。期间 banner 继续可见,但 relaunch 按钮显示 loading 并禁用,
@@ -4425,7 +4427,7 @@ interface ElectronAPI {
   /** Register an update-status subscriber. Returns an unsubscribe function. */
   onUpdateStatus: (callback: (payload: UpdateStatusPayload) => void) => () => void;
   /** Query current update status (no network, returns in-memory state). */
-  getUpdateStatus: () => Promise<{ status: string; version?: string; errorCode?: string }>;
+  getUpdateStatus: () => Promise<UpdateStatusPayload>;
   /** Query and update auto-apply settings for downloaded app updates. */
   getAutoUpdateSettings: () => Promise<AutoUpdateSettingsPayload>;
   setAutoUpdateSettings: (settings: {

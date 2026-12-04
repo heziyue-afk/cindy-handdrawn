@@ -12471,6 +12471,10 @@
       "canaryBadge": "Pengguna canary",
       "regionCodeCn": "CN",
       "regionCodeDev": "Dev",
+      "handdrawnNotice": "Pembaruan tersedia · {{version}}",
+      "handdrawnWaitPrimary": "Perbarui dan buka aplikasi Cindy biasa terlebih dahulu. Edisi gambar tangan akan mencoba lagi secara otomatis.",
+      "handdrawnRetry": "Pembaruan belum siap. Versi saat ini tetap bisa digunakan.",
+      "handdrawnPreparing": "Anda tetap bisa menggunakan versi ini. Kami akan memberi tahu saat pembaruan siap.",
       "viewReleaseNotes": "Lihat catatan rilis",
       "reopenUpdateBanner": "Ada pembaruan yang perlu mulai ulang; klik untuk melihat",
       "downloadMobile": "Unduh Cindy Mobile"

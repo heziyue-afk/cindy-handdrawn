@@ -12424,6 +12424,10 @@
       "canaryBadge": "Canary 사용자",
       "regionCodeCn": "CN",
       "regionCodeDev": "Dev",
+      "handdrawnNotice": "새 버전 · {{version}}",
+      "handdrawnWaitPrimary": "먼저 일반 Cindy 앱을 업데이트하고 여세요. 손그림 버전이 자동으로 다시 시도합니다.",
+      "handdrawnRetry": "업데이트를 준비하지 못했습니다. 현재 버전은 계속 사용할 수 있습니다.",
+      "handdrawnPreparing": "현재 버전을 계속 사용하세요. 업데이트가 준비되면 알려드립니다.",
       "viewReleaseNotes": "릴리스 노트 보기",
       "reopenUpdateBanner": "업데이트 준비됨 — 클릭하여 확인",
       "downloadMobile": "Cindy 모바일 다운로드"
