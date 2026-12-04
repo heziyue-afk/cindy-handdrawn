@@ -1,0 +1,39 @@
+.handdrawn-status-mark {
+  display: inline-block;
+  flex: none;
+  vertical-align: middle;
+}
+
+.handdrawn-status-mark + span {
+  position: relative;
+  isolation: isolate;
+}
+
+/* A short wash of the user's ink color follows the label's own width. */
+.handdrawn-status-mark + span::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: auto 1% 1px 0;
+  height: 3px;
+  border-radius: 64% 30% 58% 36%;
+  background: currentColor;
+  opacity: .2;
+  transform: rotate(-0.8deg);
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-app-hidden]) .handdrawn-status-mark[data-still="false"] path {
+    stroke-dasharray: 1;
+    animation: handdrawn-status-write var(--motion-enter) var(--motion-ease-move) var(--pen-delay, 0ms) backwards;
+  }
+
+  .handdrawn-status-mark path:nth-child(2) { --pen-delay: var(--motion-fast); }
+  .handdrawn-status-mark path:nth-child(3) { --pen-delay: var(--motion-enter); }
+}
+
+@keyframes handdrawn-status-write {
+  from { stroke-dashoffset: 1; }
+  to { stroke-dashoffset: 0; }
+}

@@ -7,10 +7,15 @@ import type { ChatMessage } from '../../../src/renderer/lib/makerChatStore';
 
 function Subject({ context }: { context: UiPageContext }) {
   const [stopped, setStopped] = React.useState(false);
+  const [inkStatus, setInkStatus] = React.useState('Thinking...');
   const messages: ChatMessage[] = context.data.response
     ? [{ clientId: 'thinking', role: 'thinking', content: 'Considering the request' } as ChatMessage] : [];
   return <div className="flex h-screen items-center bg-[var(--surface)] px-6" data-ui-page-subject data-background-stopped={stopped}>
-    <RunningStatusBar status={remoteResponsePendingStatus('Thinking...', context.data.remote ? 'remote-device' : null, true, messages)}
+    {context.data.ink === true && <div data-ui-page-control className="absolute top-2">
+      {['Generating...', 'Searching web...', 'Done'].map(status =>
+        <button key={status} onClick={() => setInkStatus(status)}>{status}</button>)}
+    </div>}
+    <RunningStatusBar status={context.data.ink ? inkStatus : remoteResponsePendingStatus('Thinking...', context.data.remote ? 'remote-device' : null, true, messages)}
       visible preparing={context.data.preparing === true} tokenUsage={context.data.clock ? 85900 : context.data.preparing ? 1234 : 0}
       backgroundTasksRunning={context.data.background === true} onStopBackgroundTasks={() => setStopped(true)}
       sessionKey={context.data.clock ? 'task' : null} clockDeviceId="remote-device"

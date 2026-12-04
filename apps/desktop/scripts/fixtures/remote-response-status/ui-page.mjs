@@ -8,6 +8,7 @@ export default {
   real: 'RunningStatusBar, remoteResponsePendingStatus, theme and i18n',
   notCovered: 'Remote transport, host startup, complete session view and starting-store lifecycle',
   cases: {
+    'handdrawn-writing': { about: 'Hand-drawn status changes and reduced motion', data: { ink: true }, viewport: { width: 320, height: 120 } },
     default: { about: 'Remote supplier before its first response', data: { remote: true } },
     preparing: { about: 'Remote startup does not display the previous turn metrics', data: { remote: true, preparing: true } },
     background: { about: 'Background tasks can still be stopped during remote preparation', data: { remote: true, preparing: true, background: true } },
@@ -17,6 +18,26 @@ export default {
     responding: { about: 'Remote thinking content restores the original label', data: { remote: true, response: true } },
   },
   async check(page, ui) {
+    if (ui.data.ink) {
+      const mark = page.locator('[data-running-status-label] .handdrawn-status-mark');
+      await mark.locator('g').waitFor();
+      await page.emulateMedia({ reducedMotion: 'no-preference' });
+      await mark.evaluate(el => el.addEventListener('animationstart', event => {
+        if (event.animationName === 'handdrawn-status-write') el.dataset.drew = el.dataset.phase;
+      }));
+      for (const [label, phase] of [['Generating...', 'writing'], ['Searching web...', 'searching'], ['Done', 'done']]) {
+        await page.getByRole('button', { name: label, exact: true }).click();
+        await page.locator(`.handdrawn-status-mark[data-phase="${phase}"][data-drew="${phase}"]`).waitFor();
+      }
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await page.getByRole('button', { name: 'Generating...', exact: true }).click();
+      await page.locator('.handdrawn-status-mark[data-phase="writing"]').waitFor();
+      if (await mark.locator('path').evaluateAll(paths => paths.some(p => getComputedStyle(p).animationName !== 'none'))) {
+        throw new Error('Reduced motion must show the completed strokes immediately');
+      }
+      await page.getByText(await ui.t('ccAgent.agentStatus.generating'), { exact: true }).waitFor();
+      return;
+    }
     if (!ui.data.background) await page.getByText(await ui.t(ui.data.remote && !ui.data.response
       ? 'ccAgent.agentStatus.waitingRemoteResponse' : 'ccAgent.agentStatus.thinking'), { exact: true }).waitFor();
     if (ui.data.preparing && !ui.data.background && await page.locator('[data-running-status-meta]').count()) {

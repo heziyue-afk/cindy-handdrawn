@@ -5883,13 +5883,13 @@
         "hint": "Animasi di samping status di atas kotak input saat Cindy membalas. Animasi berubah di setiap langkah. Gambar diam ditampilkan jika sistem mengurangi animasi.",
         "aria": "Pilih animasi status",
         "options": {
-          "sparkle": "Kilau",
+          "sparkle": "Sketsa tangan",
           "orb": "Bola cahaya",
           "cat": "Kucing piksel"
         }
       },
       "sparkleColor": {
-        "label": "Warna kilau",
+        "label": "Warna tinta",
         "presets": {
           "orange": "Oranye hangat",
           "crimson": "Merah tua",

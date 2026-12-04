@@ -472,6 +472,7 @@ import {
 import { getStartingInputClientId, hasStartingTerminal, useStartingSessionIds } from '@/lib/sessionStartingStore';
 import { resolveRunningIndicatorPhase } from './lib/runningIndicatorPhase';
 import { RunningIndicator } from './RunningIndicator';
+import { HanddrawnStatusMark } from './HanddrawnStatusMark';
 import { RunningText, runningTextClass, useSparkleAccent } from './RunningStatusText';
 import { findActiveReconnect } from '@/lib/autoResumePresentation';
 import { createSessionRefreshSequence } from './lib/sessionRefreshSequence';
@@ -8253,7 +8254,7 @@ export function RunningStatusBar({
   const { t } = useTranslation();
   const reducedMotion = useReducedMotion();
   // 设置 → 外观 → 回复动效 → 状态动画:左侧图标按样式与运行阶段换动作,文字配色见 RunningStatusText。
-  // 文字的 cadenced 呼吸只在闪光下保留;光球 / 像素猫自己的动画已足够醒目。
+  // 文字的 cadenced 呼吸只在手绘样式下保留;光球 / 像素猫自己的动画已足够醒目。
   const { style: indicatorStyle } = useRunningIndicatorPreference();
   const shimmerText = indicatorStyle === 'sparkle';
   const sparkleAccent = useSparkleAccent(indicatorStyle);
@@ -8320,7 +8321,7 @@ export function RunningStatusBar({
   // 只剩长驻服务:任务已经做完,不再呼吸,免得看起来还在干活。
   const backgroundServiceOnly =
     backgroundTasksRunning && backgroundBashOnlyCount > 0 && backgroundBashWorkCount === 0;
-  // 运行中且不是「只剩长驻服务」:文字取强调色,闪光模式下按产出呼吸。
+  // 运行中且不是「只剩长驻服务」:文字取强调色,手绘模式下按产出呼吸。
   // 压缩上下文 / 后台子任务的区分(F-COMPACT-1)由状态动画按阶段换动作表达。
   const statusActive = !isHidden && viewVisible && !isDone && visible && !reconnecting && !queuedWaiting && !backgroundServiceOnly;
   // 完成那一刻(隐藏时一律摘动画类,见左段 className 注释)。
@@ -8467,16 +8468,19 @@ export function RunningStatusBar({
           (reconnecting || statusActive) && 'text-[var(--status-bar-accent)]',
           // 隐藏时一律摘动画类:动画即便 visibility:hidden 不画也照算样式/合成层，
           // 长期累积会复刻 0f8fa84 那次 breathing 在 :root 的内存泄漏。
-          // 完成:闪光整段取强调色,对勾自己淡入;光球 / 猫在自己的动画里收尾。整段不缩放——
+          // 完成:手绘整段取强调色,对勾逐笔画出;光球 / 猫在自己的动画里收尾。整段不缩放——
           // 段落很宽,以中心缩放会让图标往左一跳。
           showDone && shimmerText && 'status-bar-done',
         )}
-        // 闪光颜色改写 --status-bar-accent:星星、呼吸与完成都取这个变量,一处生效。
+        // 笔迹颜色改写 --status-bar-accent:图标、呼吸与完成都取这个变量,一处生效。
         style={textState && sparkleAccent ? { ...fadeStyle, ...sparkleAccent } : fadeStyle}
         aria-hidden={isHidden}
         data-running-status-label
       >
-        {reconnecting ? (
+        {shimmerText && (reconnecting || (queuedWaiting && !isDone)) ? (
+          <HanddrawnStatusMark phase={reconnecting ? 'reconnecting' : 'queued'}
+            still={reducedMotion || isHidden || !viewVisible} />
+        ) : reconnecting ? (
           <Spinner size={14} />
         ) : // 队列里还有没派发的消息:静止虚线环,与「正在处理」区分开 ——
         // 一个在等,一个在干活(#11299)。等待时不放状态动画。
@@ -8484,7 +8488,7 @@ export function RunningStatusBar({
           <CircleDashed size={14} className="shrink-0 -translate-y-px" strokeWidth={1.75} />
         ) : (
           // 状态动画:图标回答「现在在干嘛」,后台子任务优先于残留的 compact 文案(见
-          // resolveRunningIndicatorPhase);完成时由同一个动画收尾(闪光对勾 / 光球提亮后停下 / 猫眯眼)。
+          // resolveRunningIndicatorPhase);完成时由同一个动画收尾(手绘对勾 / 光球提亮后停下 / 猫眯眼)。
           // 只剩长驻服务时停在静态画面(任务已做完,不再像在干活)。
           <RunningIndicator
             variant={indicatorStyle}
@@ -8494,7 +8498,7 @@ export function RunningStatusBar({
         )}
         <span
           // cadenced shimmer 只挂在文字上:key 重挂载 = 重播一次呼吸(见上方 shimmerCycle 说明)。
-          // 图标自己在动,不跟着重挂载,否则星星 / canvas / 猫每次产出都会从头开始。
+          // 图标自己在动,不跟着重挂载,否则笔画 / canvas / 猫每次产出都会从头开始。
           key={shimmerCycle}
           onAnimationEnd={handleShimmerEnd}
           data-running-status-text

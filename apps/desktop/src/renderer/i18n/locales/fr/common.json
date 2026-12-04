@@ -5942,13 +5942,13 @@
         "hint": "L'animation à côté de l'état, au-dessus de la zone de saisie, pendant que Cindy répond. Elle change à chaque étape. Une image fixe s'affiche lorsque votre système réduit les animations.",
         "aria": "Choisir l'animation d'état",
         "options": {
-          "sparkle": "Étincelle",
+          "sparkle": "Croquis",
           "orb": "Orbe",
           "cat": "Chat pixel"
         }
       },
       "sparkleColor": {
-        "label": "Couleur de l'étincelle",
+        "label": "Couleur de l’encre",
         "presets": {
           "orange": "Orange chaud",
           "crimson": "Cramoisi",

@@ -5883,13 +5883,13 @@
         "hint": "The animation beside the status above the composer while Cindy replies. It changes with each step. A still image appears when your system reduces motion.",
         "aria": "Choose status animation",
         "options": {
-          "sparkle": "Sparkle",
+          "sparkle": "Ink sketch",
           "orb": "Orb",
           "cat": "Pixel Cat"
         }
       },
       "sparkleColor": {
-        "label": "Sparkle color",
+        "label": "Ink color",
         "presets": {
           "orange": "Warm orange",
           "crimson": "Crimson",
