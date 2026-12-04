@@ -464,10 +464,23 @@ export function UserInfoSection({ isCollapsed, onOpenUpdateNotice }: UserInfoSec
         <details key={handdrawnNotice.version} className="mb-1 px-1 text-xs text-muted-foreground">
           <summary className="cursor-pointer rounded-sm py-1 focus-visible:outline-ring">
             {t('sidebar.user.handdrawnNotice', { version: handdrawnNotice.version })}
+            {handdrawnNotice.reason === 'primary' && (
+              <span className="ml-1 underline underline-offset-2">{t('sidebar.user.handdrawnHow')}</span>
+            )}
           </summary>
-          <p className="pb-1 leading-relaxed">{handdrawnNotice.reason === 'primary'
-            ? t('sidebar.user.handdrawnWaitPrimary')
-            : handdrawnNotice.reason === 'retry' ? t('sidebar.user.handdrawnRetry') : t('sidebar.user.handdrawnPreparing')}</p>
+          {handdrawnNotice.reason === 'primary' ? (
+            <div className="pb-1 leading-relaxed">
+              <ol className="list-decimal space-y-1 pl-4">
+                <li>{t('sidebar.user.handdrawnOpenPrimary')}</li>
+                <li>{t('sidebar.user.handdrawnCheckPrimary', { check: t('titleBar.menuItems.checkForUpdates') })}</li>
+                <li>{t('sidebar.user.handdrawnRestartPrimary', { restart: t('update.banner.button') })}</li>
+              </ol>
+              <p className="mt-1">{t('sidebar.user.handdrawnFinish', { restart: t('update.banner.button') })}</p>
+            </div>
+          ) : (
+            <p className="pb-1 leading-relaxed">{handdrawnNotice.reason === 'retry'
+              ? t('sidebar.user.handdrawnRetry') : t('sidebar.user.handdrawnPreparing')}</p>
+          )}
         </details>
       )}
       {/* 胶囊整体承载 hover(方案 D):玻璃底色加深一档;悬停右侧操作按钮时用
