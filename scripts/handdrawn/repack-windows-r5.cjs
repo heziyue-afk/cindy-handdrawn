@@ -13,6 +13,7 @@ const root = path.resolve(__dirname, '../..');
 const hash = file => crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
 if (hash(baseline) !== '21309dc9fd680241e7d4b9a2a1590bebee4801922d80dae60ab91768d655ce36') throw Error('Expected the verified r2 payload');
 if (fs.existsSync(output)) throw Error('Choose a new output file');
+for (const page of [renderer, renderer158]) require('./verify-sidebar-renderer.cjs').verifySidebarRenderer(page);
 const work = fs.mkdtempSync(path.join(os.tmpdir(), 'CindyFramePackage-'));
 const zip = path.join(process.env.ProgramFiles, '7-Zip/7z.exe');
 const run = (exe, argv) => execFileSync(exe, argv, { cwd: work, windowsHide: true, stdio: 'inherit' });

@@ -6,11 +6,16 @@ function inkBox(row: HTMLElement) {
   return new DOMRect(box.x + row.clientLeft, box.y + row.clientTop, row.clientWidth, row.clientHeight);
 }
 
-function viewport(row: HTMLElement, pane: HTMLElement) {
+function viewport(row: HTMLElement, pane: HTMLElement, travel = false) {
   const bounds = pane.getBoundingClientRect();
   let top = Math.max(0, bounds.top), bottom = Math.min(innerHeight, bounds.bottom);
   for (let node = row.parentElement; node && node !== pane; node = node.parentElement) {
-    if (getComputedStyle(node).overflowY === 'visible') continue;
+    const overflow = getComputedStyle(node).overflowY;
+    // SectionCollapse clips its own contents, but the travelling sibling is mounted
+    // on the pane. Only the shared scrollport and its ancestors can clip its route.
+    if (travel && !['auto', 'scroll', 'overlay'].includes(overflow)) continue;
+    travel = false;
+    if (overflow === 'visible') continue;
     const y = node.getBoundingClientRect().top + node.clientTop;
     top = Math.max(top, y);
     bottom = Math.min(bottom, y + node.clientHeight);
@@ -67,7 +72,13 @@ export function watchHanddrawnSessionFrame(pane: HTMLElement) {
     flight = undefined;
   }
 
-  function move(next: HTMLElement | null, before: HTMLElement | null, entry?: 'above' | 'below') {
+  function visible(row: HTMLElement, box: DOMRect) {
+    if (!box.width || !box.height || getComputedStyle(row).visibility !== 'visible') return false;
+    const bounds = viewport(row, pane);
+    return bounds.bottom > bounds.top && box.bottom > bounds.top && box.top < bounds.bottom;
+  }
+
+  function move(next: HTMLElement | null, before: HTMLElement | null, entry?: 'above' | 'below', arrival = false) {
     let from: DOMRect | null | undefined = flight?.frame.getBoundingClientRect() ?? inputBox ?? (before && inkBox(before));
     inputBox = undefined;
     if (!from?.width || !from.height) from = lastBox;
@@ -75,8 +86,16 @@ export function watchHanddrawnSessionFrame(pane: HTMLElement) {
     const outline = next?.querySelector<HTMLElement>(':scope > [data-peach-session-outline]');
     if (!next || !outline || !motion.matches || !getComputedStyle(pane).getPropertyValue('--peach-session-ink').trim()) return;
     const to = inkBox(next);
-    const view = viewport(next, pane);
-    if (!to.width || !to.height || view.bottom <= view.top || to.bottom <= view.top || to.top >= view.bottom) return;
+    if (!visible(next, to)) return;
+    const view = viewport(next, pane, true);
+    // A cold window has no previous row. Give the first selection a local arrival
+    // instead of dropping the motion or inventing a route from a previous run.
+    if (arrival || !from?.width || !from.height) {
+      const offset = Math.min(12, to.height / 4);
+      from = new DOMRect(to.x, to.y + (to.y + offset < view.bottom ? offset : -offset), to.width, to.height);
+      entry = undefined;
+      arrival = true;
+    }
     if (!entry && from && from.height) {
       if (from.bottom <= view.top) entry = 'above';
       else if (from.top >= view.bottom) entry = 'below';
@@ -91,7 +110,7 @@ export function watchHanddrawnSessionFrame(pane: HTMLElement) {
 
     const frame = document.createElement('span');
     frame.setAttribute('aria-hidden', 'true');
-    frame.setAttribute('data-peach-session-glider', '');
+    frame.setAttribute('data-peach-session-glider', arrival ? 'cold-arrival' : 'row-travel');
     const verticalTravel = to.y + to.height / 2 - from.y - from.height / 2;
     if (Math.abs(verticalTravel) >= 2.5 * Math.max(32, (from.height + to.height) / 2)) {
       frame.dataset.peachTail = verticalTravel > 0 ? 'top' : 'bottom';
@@ -108,7 +127,8 @@ export function watchHanddrawnSessionFrame(pane: HTMLElement) {
     const origin = frame.getBoundingClientRect();
     frame.style.left = (to.x - origin.x) + 'px';
     frame.style.top = (to.y - origin.y) + 'px';
-    const duration = Math.min(230, 175 + distance * .22);
+    const duration = arrival ? 125 : Math.min(230, 175 + distance * .22);
+    started = true;
     const animation = frame.animate(springFrames(from, to), {
       duration, easing: 'linear', fill: 'both',
     });
@@ -129,6 +149,7 @@ export function watchHanddrawnSessionFrame(pane: HTMLElement) {
         land();
       } else {
         outside = undefined;
+        if (!started) restoreIfReady();
       }
     }
   }, { threshold: [0, .01] });
@@ -142,6 +163,15 @@ export function watchHanddrawnSessionFrame(pane: HTMLElement) {
       outside = undefined;
       visibility.observe(next);
     }
+  }
+
+  // The same conversation can be visible under both Pinned and a project. React's
+  // mutation order is not the user's choice of row.
+  let inputRow: HTMLElement | null = null;
+  function resolveActive(candidate: HTMLElement | null) {
+    if (inputRow?.matches(activeRow) && pane.contains(inputRow) && visible(inputRow, inkBox(inputRow))) return inputRow;
+    if (candidate && visible(candidate, inkBox(candidate))) return candidate;
+    return Array.from(pane.querySelectorAll<HTMLElement>(activeRow)).find(row => visible(row, inkBox(row))) ?? candidate;
   }
 
   const observer = new MutationObserver(records => {
@@ -164,10 +194,11 @@ export function watchHanddrawnSessionFrame(pane: HTMLElement) {
       else if (oldValue === 'page') before = target;
     }
     if (!changed) return;
-    next ??= pane.querySelector<HTMLElement>(activeRow);
+    next = resolveActive(next ?? pane.querySelector<HTMLElement>(activeRow));
     if (next !== previous || next !== before) {
-      if (next && next.dataset.sessionId !== previousId) move(next, before, outside);
-      else if (flight && next && flight.row.dataset.sessionId === next.dataset.sessionId) {
+      if (next && (next.dataset.sessionId !== previousId || (inputRow === next && before !== next && previous !== next))) {
+        move(next, before, outside, !previousId);
+      } else if (flight && next && flight.row.dataset.sessionId === next.dataset.sessionId) {
         // React may replace a selected list row while its contents load. Keep the compositor timeline.
         const outline = next.querySelector<HTMLElement>(':scope > [data-peach-session-outline]');
         if (outline && flight.resting.effect instanceof KeyframeEffect) {
@@ -180,13 +211,29 @@ export function watchHanddrawnSessionFrame(pane: HTMLElement) {
     }
   });
 
+  let restoreFrame = 0;
+  let started = false;
+  function restoreIfReady() {
+    cancelAnimationFrame(restoreFrame);
+    if (started || !motion.matches || document.hidden) return;
+    restoreFrame = requestAnimationFrame(() => {
+      const row = resolveActive(pane.querySelector<HTMLElement>(activeRow));
+      if (started || !row || flight || !visible(row, inkBox(row)) || !getComputedStyle(pane).getPropertyValue('--peach-session-ink').trim()) return;
+      move(row, null, undefined, true);
+    });
+  }
+  const onSheetLoad = (event: Event) => {
+    if (!started && event.target instanceof HTMLLinkElement && event.target.relList.contains('stylesheet')) restoreIfReady();
+  };
+  document.addEventListener('load', onSheetLoad, true);
   function sync() {
     observer.disconnect();
     visibility.disconnect();
     land();
     // The theme CSS supplies the ink only for the two handdrawn palettes.
     if (motion.matches) {
-      observeRow(pane.querySelector<HTMLElement>(activeRow));
+      observeRow(resolveActive(pane.querySelector<HTMLElement>(activeRow)));
+      restoreIfReady();
       observer.observe(pane, { subtree: true, childList: true, attributes: true, attributeOldValue: true, attributeFilter: ['aria-current'] });
     }
   }
@@ -198,14 +245,15 @@ export function watchHanddrawnSessionFrame(pane: HTMLElement) {
   });
   theme.observe(document.documentElement, { attributes: true, attributeOldValue: true, attributeFilter: ['data-theme'] });
   motion.addEventListener('change', sync);
-  function rememberOrigin() {
+  function rememberOrigin(event: Event) {
+    inputRow = event.target instanceof Element ? event.target.closest<HTMLElement>(rowSelector) : null;
     inputBox = previous?.isConnected ? inkBox(previous) : undefined;
   }
   function alignFlight() {
     if (!flight || !flight.row.isConnected) return;
     const { row, clip, frame } = flight;
-    const to = inkBox(row), view = viewport(row, pane), bounds = clip.getBoundingClientRect();
-    if (to.bottom <= view.top || to.top >= view.bottom || view.bottom <= view.top) { land(); return; }
+    const to = inkBox(row), view = viewport(row, pane, true), bounds = clip.getBoundingClientRect();
+    if (!visible(row, to)) { land(); return; }
     clip.style.top = ((parseFloat(clip.style.top) || 0) + view.top - bounds.top) + 'px';
     clip.style.height = (view.bottom - view.top) + 'px';
     frame.style.left = (to.x - bounds.left) + 'px';
@@ -221,10 +269,12 @@ export function watchHanddrawnSessionFrame(pane: HTMLElement) {
   pane.addEventListener('keydown', rememberOrigin, true);
   pane.addEventListener('scroll', onScroll, true);
   window.addEventListener('resize', alignFlight);
-  const onVisibilityChange = () => { if (document.hidden) land(); };
+  const onVisibilityChange = () => { if (document.hidden) land(); else restoreIfReady(); };
   document.addEventListener('visibilitychange', onVisibilityChange);
   sync();
   return () => {
+    cancelAnimationFrame(restoreFrame);
+    document.removeEventListener('load', onSheetLoad, true);
     theme.disconnect();
     visibility.disconnect();
     observer.disconnect();
