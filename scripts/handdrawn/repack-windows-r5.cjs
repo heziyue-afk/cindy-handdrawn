@@ -69,6 +69,11 @@ try {
       .map(file => statusSource + file)], { cwd: root });
   if (!statusPatch.includes('handdrawn-status-write')) throw Error('Missing hand-drawn status animation');
   fs.appendFileSync(path.join(work, 'base/peach.patch'), statusPatch);
+  const usageSource = 'apps/desktop/src/renderer/components/settings/usage/';
+  const usagePatch = execFileSync('git', ['diff', '--no-ext-diff', 'b6b5bedb89', 'HEAD', '--',
+    ...['UsageHistorySection.tsx', 'UsageStatRow.tsx', 'usageCharts.css'].map(file => usageSource + file)], { cwd: root });
+  if (!usagePatch.includes('usage-history-paper') || !usagePatch.includes('--usage-pencil-light')) throw Error('Missing usage history paper styles');
+  fs.appendFileSync(path.join(work, 'base/peach.patch'), usagePatch);
   const upgradePage = 'base/renderer-158';
   fs.mkdirSync(path.join(work,upgradePage));
   fs.copyFileSync(path.join(renderer158,'index.html'),path.join(work,upgradePage,'index.html'));
