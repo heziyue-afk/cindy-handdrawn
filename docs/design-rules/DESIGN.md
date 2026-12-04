@@ -1552,7 +1552,7 @@ and media position (`ui/media-scrubber`, seconds in/out). Native media controls 
 - Media: 4px track, 28px hit height; thumb 10×10 → hover 12×12 → pressed 14×10.
 - Effort: retain tier-colored 21×21 thumb, 2.5px panel-colored border (registered exception to the §7 border rule, owner decision B-10, 2026-11-11) and 4px same-color 22% halo;
   hover 23×23, pressed 27×21. Preserve absolute tier colors, continuous drag and release-to-commit.
-- In the hand-drawn effort quick menu, draw the paper edge and track with gently uneven pencil lines. A pink brushstroke and a small pointed pink marker locate the tier. Keep the stop marks quiet and the tier label readable. During a drag, cycle three drawings of the pencil line and marker outline while the marker follows the pointer continuously. At rest and with reduced motion, show the first drawing.
+- In the hand-drawn effort quick menu, draw the paper edge and track with gently uneven pencil lines. A round pink thumb sits on the track. Its pencil outline varies in weight and fades in places. Keep the stop marks quiet and the tier label readable. During a drag, cycle three drawings of the pencil line and thumb outline while the round fill follows the pointer continuously. At rest and with reduced motion, show the first drawing.
 - Geometry changes actual width/height with full pill radius, never elliptical scale. Hit regions
   stay fixed. Geometry uses motion-fast/ease-out; position follows the pointer immediately;
   reduced motion suppresses deformation and transitions. Enabled pointer cursor is ew-resize.

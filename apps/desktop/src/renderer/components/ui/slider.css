@@ -180,22 +180,24 @@
       [data-effort-thumb] {
         border: 0;
         border-radius: 0;
-        margin-top: -14px;
       }
       [data-effort-thumb]::before, [data-effort-thumb]::after {
         content: "";
         position: absolute;
-        inset: 0;
+        top: 0;
+        left: 50%;
+        translate: -50% 0;
+        height: 100%;
+        aspect-ratio: 1;
         background: var(--effort-pencil-color);
         mask: url("./effort-pencil-thumb.svg") var(--effort-ink-column, 0%) 0% / 200% 300% no-repeat;
       }
       [data-effort-thumb]::after {
         --effort-ink-column: 100%;
-        background: var(--accent-pure-cta-fg);
+        background: color-mix(in srgb, var(--accent-pure-cta-fg) 68%, var(--effort-pencil-color));
       }
       @media (prefers-reduced-motion: no-preference) {
         &[data-dragging] [data-effort-fill],
-        &[data-dragging] [data-effort-thumb]::before,
         &[data-dragging] [data-effort-thumb]::after {
           animation: effort-pencil-redraw 540ms step-end infinite;
         }
