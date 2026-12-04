@@ -212,6 +212,7 @@ import { compactEnglishEffortLabel } from '@cindy/maker-shared/agent-capabilitie
 import type { ModelAccessAccountTier } from '../../../shared/modelAccess';
 import { applyProviderOrder } from '../../../shared/providerOrder';
 import type { ModelPricingCatalog } from '../../../shared/regionalMoney';
+import { afterComposerChoice, modelChoiceKey, useComposerChoice } from './composerChoice';
 import { buildProviderSections, isSelectedSourceDisconnected, withFollowedAccountSource } from './sourceSwitch';
 import type { ModelPickerPreferenceStore } from './modelPickerPreferences';
 import { mergeSshCodexCatalog, type SshCodexCatalog } from '@/lib/sshCodexCatalog';
@@ -782,6 +783,7 @@ export type ModelSelectorSource =
 export type ModelSelectorProps = ModelSelectorBaseProps & ModelSelectorSource;
 
 export interface ModelSelectorBaseProps {
+  choiceScope?: string | null;
   /** 入口用途，必填。见 ModelSelectorPurpose。 */
   purpose: ModelSelectorPurpose;
   /** Nonzero request from a terminal-error recovery action; selection still uses the normal transaction. */
@@ -1054,6 +1056,7 @@ export interface ModelSelectorBaseProps {
 export type ModelSelectorContentProps = ModelSelectorContentBaseProps & ModelSelectorSource;
 
 export interface ModelSelectorContentBaseProps {
+  onConfirmedModel?: (key: string) => void;
   /** 入口用途，必填。见 ModelSelectorPurpose。 */
   purpose: ModelSelectorPurpose;
   /** 新任务的「让插件选」；只有草稿传(已有任务、伙伴对话不传)。 */
@@ -1362,6 +1365,7 @@ export function ModelSelectorContent(props: ModelSelectorContentProps) {
 const NO_MODEL_SELECTION = { providerId: null, modelId: '' } as const;
 
 function ModelSelectorContentView({
+  onConfirmedModel,
   pluginModels,
   modelGroups: modelGroupsProp,
   readModelGroupDevices,
@@ -1588,7 +1592,7 @@ function ModelSelectorContentView({
     // 立即交给调用方同步登记目标 session 的 pending token。真正的顺序由
     // agentSwitchCoordinator 按 session 串行；组件级 Promise 队列会把不同 session
     // 错误地串在一起，并在回调尚未启动时留下可发送窗口。
-    void agentSwitch.onSwitch(targetAgentKind, targetModelId, targetProviderId);
+    return agentSwitch.onSwitch(targetAgentKind, targetModelId, targetProviderId);
   };
   // 同时拉三个 agent —— vendorKey 不传时把三边模型一起展示。hooks 必须按固定顺序调用。
   const cc = useAgentCapabilities('claude-code', catalogDeviceId);
@@ -2838,13 +2842,13 @@ function ModelSelectorContentView({
     // providerId 一起带上:切换后 sessions.provider_id 直接落用户选的来源,
     // trigger 来源 icon / 路由立即正确(null = flat 退化行,交给默认路由)。
     if (browsing && agentSwitch) {
-      enqueueAgentSwitch(
+      const applied = enqueueAgentSwitch(
         browseVendor === 'codex' ? 'codex' : browseVendor === 'pi' ? 'pi' : 'claude-code',
         id,
         providerId,
       );
       dismissAfterSelection();
-      return;
+      return applied;
     }
     const selectedModel = sections
       ? sections
@@ -3544,7 +3548,7 @@ function ModelSelectorContentView({
                 showLockedModel(model);
                 return;
               }
-              handleRowSelect(providerId, model.id);
+              afterComposerChoice(handleRowSelect(providerId, model.id), () => onConfirmedModel?.(modelChoiceKey(providerId, model.id)));
             }}
             onKeyDown={(ev) => {
               if (ev.target !== ev.currentTarget || disabled) return;
@@ -3565,7 +3569,7 @@ function ModelSelectorContentView({
               }
               if (ev.key !== 'Enter' && ev.key !== ' ') return;
               ev.preventDefault();
-              handleRowSelect(providerId, model.id);
+              afterComposerChoice(handleRowSelect(providerId, model.id), () => onConfirmedModel?.(modelChoiceKey(providerId, model.id)));
             }}
             // Shared menu row (DESIGN §4 Composer dropdown rows): the list's glide highlight
             // marks the pointer / keyboard-focused row and the row whose options are open.
@@ -3950,6 +3954,7 @@ function ModelSelectorContentView({
       };
       const dismissIfApplied = (applied: boolean) => {
         if (applied) {
+          onConfirmedModel?.(modelChoiceKey(providerId, id));
           closeOptionsPanel();
           onDismiss?.();
         }
@@ -4018,6 +4023,9 @@ function ModelSelectorContentView({
               ),
           }
         : sessionEngineFilter;
+    const recordPick = (select: UnifiedModelPanelProps['onSelect']): UnifiedModelPanelProps['onSelect'] =>
+      (provider, id, effort, config) => afterComposerChoice(select(provider, id, effort, config),
+        () => onConfirmedModel?.(modelChoiceKey(provider, id)));
     const dismissMergedPick = () => {
       closeOptionsPanel();
       onDismiss?.();
@@ -4357,7 +4365,7 @@ function ModelSelectorContentView({
                 return true;
               },
             } } : {})}
-            onSelect={(providerId, id, rowEffort, rowConfig) => {
+            onSelect={recordPick((providerId, id, rowEffort, rowConfig) => {
               const rowEffortValue = rowEffort === '' ? undefined : rowEffort;
               // 草稿(M5):整行原样直通给调用方 —— 引擎跟着模型一起落，中途不再被单引擎
               // 链路重解析一次(见 onUnifiedSelect 的说明)。
@@ -4413,7 +4421,7 @@ function ModelSelectorContentView({
                 effort: rowEffortValue,
                 config: rowConfig,
               });
-            }}
+            })}
             onConfigure={(providerId, id, rowEffort, rowConfig) => {
               const nextEffort = rowEffort === '' ? undefined : rowEffort;
               if (onUnifiedSelect) {
@@ -4786,6 +4794,7 @@ function useTailCollapse(
 }
 
 export function ModelSelector({
+  choiceScope,
   switchWaitingForCompaction = false,
   openRequest = 0,
   toggleRequest = 0,
@@ -4877,6 +4886,8 @@ export function ModelSelector({
   // 字段形态固定 36px、正文字号；dense 只压工具栏胶囊。
   const dense = denseProp && triggerVariant !== 'field';
   const modelId = draftModelPending ? '' : selectedModelId;
+  const [confirmedModel, confirmModel] = useComposerChoice(choiceScope, 'model');
+  const [confirmedEffort, confirmEffort] = useComposerChoice(choiceScope, 'effort');
   const { t, i18n } = useTranslation();
   // 插件引擎的显示名：在自己另一台电脑上的带电脑名。
   const pluginEngineChoiceLabel = usePluginEngineChoiceLabel();
@@ -5026,6 +5037,7 @@ export function ModelSelector({
       setKeepOpenForAgentSwitch(true);
       try {
         const applied = await onCrossEngineSelect(args);
+        if (!configuring && applied !== false) confirmModel(modelChoiceKey(args.providerId, args.modelId));
         // 配置浮层里的切换保持展开；选中模型行成功后才收起。
         if (dismissGenerationRef.current === dismissGeneration) {
           setOpenWithoutAutoRefresh(configuring || applied === false);
@@ -5045,7 +5057,7 @@ export function ModelSelector({
       onCrossEngineConfigure: (args: Parameters<typeof onCrossEngineSelect>[0]) =>
         switchEngine(args, true),
     };
-  }, [sessionEngineFilter, setOpenWithoutAutoRefresh]);
+  }, [sessionEngineFilter, setOpenWithoutAutoRefresh, confirmModel]);
 
   const agentKind = vendorKeyToAgentKind(agentIdentity?.vendorKey ?? vendorKey);
   const cc = useAgentCapabilities('claude-code', deviceId);
@@ -5999,6 +6011,11 @@ export function ModelSelector({
         : null,
     };
   })();
+  const displayedModelKey = activePluginModel
+    ? modelChoiceKey(activePluginModel.pluginId, activePluginModel.id)
+    : shownModelGroupRow
+      ? modelChoiceKey('route:' + (shownModelGroupRow.selection.deviceId ?? ''), shownModelGroupRow.selection.id)
+      : modelChoiceKey(triggerEngine?.engine?.providerId ?? currentProviderId, triggerEngine?.modelId ?? modelId);
   const splitEffortTrigger = effortShortcut !== null;
   const effortMenuLabel = t('newChat.modelSelector.effortLabel');
   const effortShortcutLabel = effortShortcut?.kind === 'route' && !isManagedCustomRoute
@@ -6057,8 +6074,8 @@ export function ModelSelector({
       id={id}
       data-setting-id={settingId}
       // 界面检查(scripts/ui-page/audit.mjs)按它核对字段最窄宽度(MODEL_FIELD_MIN_WIDTH_PX)。
-      data-composer-mark={isFieldTrigger ? undefined : 'line'}
-      data-composer-choice={!followLabelShown && (modelId || activePluginModel || triggerEngine?.modelId || shownModelGroupRow) ? '' : undefined}
+      data-composer-mark={isFieldTrigger ? undefined : 'frame'}
+      data-composer-choice={!draftModelPending && !followLabelShown && confirmedModel === displayedModelKey ? '' : undefined}
       data-model-field={isFieldTrigger ? '' : undefined}
       type="button"
       disabled={switching || disabled}
@@ -6593,7 +6610,10 @@ export function ModelSelector({
 
   const content = pluginEngineSession && pluginEngineSessionActive ? (
     <PluginEngineSessionPanel
-      picker={pluginEngineSession}
+      picker={{ ...pluginEngineSession,
+        onSelectModel: (id, level) => afterComposerChoice(pluginEngineSession.onSelectModel(id, level),
+          () => confirmModel(modelChoiceKey(pluginEngineSession.engine?.providerId ?? currentProviderId, id))),
+      }}
       disabled={switching || disabled}
       deviceId={deviceId}
       usageScope={!deviceId && providersOverride ? null : { deviceId: deviceId ?? null }}
@@ -6632,6 +6652,7 @@ export function ModelSelector({
       )}
     <ModelSelectorContentView
       purpose={purpose}
+      onConfirmedModel={confirmModel}
       pickerOpen={open || keepOpenForAgentSwitch}
       modelId={modelId}
       effort={effort}
@@ -6671,12 +6692,24 @@ export function ModelSelector({
       selectedFavoriteUid={selectedFavoriteUid}
       onSessionFavoriteAnchorChange={onSessionFavoriteAnchorChange}
       onUnifiedSelect={onUnifiedSelect}
-      {...(pluginModels ? { pluginModels } : {})}
-      {...(modelGroups ? { modelGroups } : {})}
+      pluginModels={pluginModels && {
+        ...pluginModels,
+        onSelect: model => afterComposerChoice(pluginModels.onSelect(model),
+          () => confirmModel(modelChoiceKey(model.pluginId, model.id))),
+      }}
+      modelGroups={modelGroups && {
+        ...modelGroups,
+        onSelect: route => afterComposerChoice(modelGroups.onSelect(route),
+          () => confirmModel(modelChoiceKey('route:' + (route.deviceId ?? ''), route.id))),
+      }}
       pendingSelection={!!selectionPreparation || !!optimisticModelSelection || !!pluginEnginePending}
       activeRouteEffort={activeRouteEffort}
       readModelGroupDevices={readModelGroupDevices}
-      {...(pluginEngines ? { pluginEngines } : {})}
+      pluginEngines={pluginEngines && {
+        ...pluginEngines,
+        onSelect: engine => afterComposerChoice(pluginEngines.onSelect(engine),
+          () => confirmModel(modelChoiceKey(engine.providerId, engine.modelId))),
+      }}
       reselectEmitsChange={reselectEmitsChange}
       pointerRevealRequiresIntent={morphEnabled}
       optionsPanelUsesLayoutPositioning={isCreateAgentVariant}
@@ -6735,8 +6768,8 @@ export function ModelSelector({
                   disabled={switching || disabled}
                   aria-label={effortShortcutLabel}
                   title={effortShortcutLabel}
-                  data-composer-mark="line"
-                  data-composer-choice
+                  data-composer-mark="frame"
+                  data-composer-choice={confirmedEffort === modelChoiceKey(displayedModelKey, effortShortcut.effort) ? '' : undefined}
                   data-composer-effort-trigger
                   className={cn(
                     'flex h-full shrink-0 items-center gap-1 rounded-full pr-2.5 pl-1',
@@ -6772,7 +6805,9 @@ export function ModelSelector({
                   recommended={effortShortcut.recommended}
                   recommendedLabel={effortShortcut.recommendedLabel}
                   labelOf={effortShortcut.labelOf}
-                  onEffortChange={effortShortcut.onEffortChange}
+                  onConfirmCurrent={(value) => confirmEffort(modelChoiceKey(displayedModelKey, value))}
+                  onEffortChange={(value) => afterComposerChoice(effortShortcut.onEffortChange(value),
+                    () => confirmEffort(modelChoiceKey(displayedModelKey, value)))}
                   speed={effortShortcut.speed}
                   hint={effortShortcut.hint ?? null}
                   disabled={switching || disabled}

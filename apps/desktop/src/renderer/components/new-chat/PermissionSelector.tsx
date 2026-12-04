@@ -33,6 +33,7 @@ import { resolvePermissionModeForOptions } from '@cindy/maker-shared/permission-
 import type { PermissionMode } from '@/lib/userPreferences.types';
 
 interface PermissionSelectorProps {
+  confirmedChoice?: boolean;
   /** Optional Host task action, mounted only while the menu is visible. */
   footer?: ReactNode | ((close: () => void) => ReactNode);
   permissionMode: PermissionMode;
@@ -127,6 +128,7 @@ function normalizeMode(mode: PermissionMode, options: PermissionModeDescriptor[]
  *     中性呈现只此一份,设置页不得再私搭一套下拉。
  */
 export function PermissionSelector({
+  confirmedChoice,
   footer,
   permissionMode,
   onPermissionModeChange,
@@ -280,8 +282,8 @@ export function PermissionSelector({
             disabled={disabled}
             // Radix Popover 的开合交给 PopoverTrigger;chip 的 morph 自管点击。
             onClick={anchoredPopover ? undefined : () => setOpen((prev) => (disabled ? false : !prev))}
-            data-composer-mark={isIconOnly ? 'circle' : 'line'}
-            data-composer-choice={permissionMode && !followingLast ? '' : undefined}
+            data-composer-mark={isIconOnly ? 'circle' : 'frame'}
+            data-composer-choice={confirmedChoice ? '' : undefined}
             aria-expanded={open && !disabled}
             aria-haspopup="listbox"
             className={cn(

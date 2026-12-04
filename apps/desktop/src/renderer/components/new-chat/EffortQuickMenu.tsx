@@ -39,6 +39,7 @@ export function EffortQuickMenu({
   recommendedLabel,
   labelOf,
   onEffortChange,
+  onConfirmCurrent,
   speed,
   hint = null,
   disabled = false,
@@ -52,6 +53,7 @@ export function EffortQuickMenu({
   recommendedLabel?: string;
   labelOf: (effort: Effort) => string;
   onEffortChange: (effort: Effort) => WriteResult;
+  onConfirmCurrent?: (effort: Effort) => void;
   /** null = 不支持调速,整行不画。 */
   speed: EffortQuickMenuSpeed | null;
   /** 可选底部轻量说明（例如自定义智能路由提示「只对当前任务生效，路由默认不变」）。 */
@@ -130,6 +132,7 @@ export function EffortQuickMenu({
             labelOf={labelOf}
             showBubble={false}
             endLabels="always"
+            onConfirmCurrent={onConfirmCurrent}
             onPreviewChange={setPreview}
             onChange={(next) => {
               const pending = { base: effort, next };
