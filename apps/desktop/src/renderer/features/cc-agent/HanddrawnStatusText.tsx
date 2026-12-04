@@ -55,7 +55,18 @@ export const HanddrawnStatusText = memo(function HanddrawnStatusText({ text, sti
 }) {
   // Preserve shaping and bidi for joined scripts, and bound the work for arbitrary tool messages.
   const separate = text.length <= 64 && /^[\p{Script=Han}\p{Script=Latin}\p{Mark}\p{Number}\p{Punctuation}\s]+$/u.test(text);
-  const units = separate ? Array.from(segmenter.segment(text), item => item.segment) : [text];
+  const units = separate ? Array.from(segmenter.segment(text), item => item.segment) : [];
+  // A label uses one lettering style throughout. Keep shaping and kerning for
+  // translations, tool names and other text outside the pen-stroke alphabet.
+  if (!units.length || !units.every(unit => Object.hasOwn(letters, unit))) {
+    return (
+      <span className="handdrawn-status-text" data-still={still}>
+        <span className="handdrawn-status-letter" style={penTiming(done ? 95 : 160, done ? 640 : 850)}>
+          {text}
+        </span>
+      </span>
+    );
+  }
   const budget = done ? 640 : Math.min(1700, 290 * units.length);
   const step = budget / units.length;
   return (
@@ -63,11 +74,9 @@ export const HanddrawnStatusText = memo(function HanddrawnStatusText({ text, sti
       <span className="sr-only">{text}</span>
       <span aria-hidden="true">
         {units.map((unit, index) => {
-          const paths = letters[unit]?.match(/M[^M]+/g);
-          const duration = separate ? Math.min(270, step * .92) : 850;
+          const paths = letters[unit].split(/(?=M)/);
+          const duration = Math.min(270, step * .92);
           const start = (done ? 95 : 160) + index * step;
-          if (!paths) return <span key={index} className="handdrawn-status-letter" data-ink={unit}
-            style={penTiming(start, duration)} />;
           const strokeTime = duration / paths.length;
           const width = /^[A-Za-z]$/.test(unit) ? (latinWidths[unit] ?? 10) : 16;
           return <svg key={index} className="handdrawn-status-glyph" viewBox={`0 0 ${width} 16`}
