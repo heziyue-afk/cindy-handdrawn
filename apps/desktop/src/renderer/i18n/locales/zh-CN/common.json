@@ -16379,6 +16379,9 @@
       "requestEnded": "这条权限请求已结束或已被处理，请以最新状态为准。"
     },
     "deviceSwitcher": {
+      "handdrawn": "手绘版",
+      "officialLocal": "本机（正式版）",
+      "editionUnavailable": "所选版本暂不可用。请等它重新连接，或选择其他发送目标。",
       "label": "设备",
       "localHint": "在这台电脑上运行",
       "onlineHint": "已连接，可在其上创建",

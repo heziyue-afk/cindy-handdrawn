@@ -7,12 +7,16 @@ vi.mock('node:util', () => ({ promisify: () => query }));
 vi.mock('node:os', () => ({ default: { hostname: vi.fn() } }));
 
 beforeEach(() => {
+  vi.stubEnv('XDT_DEVICE_ID_OVERRIDE', undefined);
   vi.resetModules();
   vi.resetAllMocks();
   vi.spyOn(process, 'platform', 'get').mockReturnValue('darwin');
   vi.mocked(os.hostname).mockReturnValue('DashdeMacBook-Pro.local');
 });
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.restoreAllMocks();
+});
 
 describe('deviceName', () => {
   it('shares the pending lookup and reuses its result across reads and initialization', async () => {
@@ -38,6 +42,12 @@ describe('deviceName', () => {
       maxBuffer: 16 * 1024,
       killSignal: 'SIGKILL',
     });
+  });
+
+  it('advertises the handdrawn edition to clients with the original picker', async () => {
+    vi.stubEnv('XDT_DEVICE_ID_OVERRIDE', 'dev-peach-pencil-' + 'a'.repeat(47));
+    const { deviceName } = await import('../deviceName');
+    expect(deviceName()).toBe('手绘版 · DashdeMacBook-Pro');
   });
 
   it.each(['throw', 'reject'])('caches fallback when the OS lookup fails via %s', async (mode) => {

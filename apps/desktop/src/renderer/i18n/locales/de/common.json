@@ -16438,6 +16438,9 @@
       "requestEnded": "Diese Berechtigungsanfrage ist beendet oder wurde bereits bearbeitet. Prüfe den aktuellen Status."
     },
     "deviceSwitcher": {
+      "handdrawn": "Handgezeichnete Edition",
+      "officialLocal": "Dieser Computer (offizielle Version)",
+      "editionUnavailable": "Die gewählte Version ist nicht verfügbar. Warte, bis sie wieder verbunden ist, oder wähle ein anderes Ziel.",
       "label": "Gerät",
       "localHint": "Läuft auf diesem Computer",
       "onlineHint": "Verbunden — verfügbar",

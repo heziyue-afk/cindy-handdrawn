@@ -1,3 +1,4 @@
+import { isHanddrawnDevice } from '../../shared/handdrawnDevice.js';
 import { getInstanceConfig } from '../instance-runtime/config.js';
 import { execFile } from 'node:child_process';
 import os from 'node:os';
@@ -15,9 +16,13 @@ export function initializeDeviceName(): Promise<void> {
   return initialization;
 }
 
+function reportedName(name: string): string {
+  return isHanddrawnDevice(process.env.XDT_DEVICE_ID_OVERRIDE) ? `手绘版 · ${name}` : name;
+}
+
 /** Default name reported to the relay; user-assigned names are handled by the server. */
 export function deviceName(): string {
-  return getInstanceConfig()?.deviceName ?? resolvedName ?? hostnameFallback();
+  return getInstanceConfig()?.deviceName ?? reportedName(resolvedName ?? hostnameFallback());
 }
 
 /**
@@ -26,7 +31,7 @@ export function deviceName(): string {
  * report apart from another computer's.
  */
 export function localDeviceNameCandidates(): string[] {
-  return [...new Set([deviceName(), hostnameFallback()])];
+  return [...new Set([deviceName(), reportedName(hostnameFallback()), hostnameFallback()])];
 }
 
 async function readDeviceName(): Promise<string> {
