@@ -79,6 +79,8 @@ import {
   useMachineSwitcher,
   useRemoteSessionBootstrapLoading,
 } from '@/features/device-link/useMachineSwitcher';
+import { useOptionalAuthDeviceId } from '@/contexts/AuthContext';
+import { isPairedEdition, sidebarEditionLabelKey } from '../../../../shared/handdrawnDevice';
 import { MENU_ITEM_CLASS, MENU_ROW_CLASS } from './menuStyles';
 
 /** 段头标题共用样式:与原「全部任务」标题一致(淡灰、hover 加深)。 */
@@ -89,6 +91,12 @@ export function MachineSwitcherMenu(): ReactNode {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { devices, selectedDeviceId, select, toggle } = useMachineSwitcher();
+  const self = useOptionalAuthDeviceId();
+  const paired = devices.some(device => isPairedEdition(self, device.deviceId));
+  const label = (id: string | null, fallback: string) => {
+    const key = sidebarEditionLabelKey(self, id, paired);
+    return key ? t(key) : fallback;
+  };
   const desktopTargets=(useDeviceLinkDeviceList()??[]).filter(device=>!device.isSelf&&!isMobilePlatform(device.platform));
   // 设备列表只看当前是否真有可展示的远程设备。hasRemote 还会把「目录已空、
   // raw 仍记着远端」算进去——那是旧逃生口,标题恒在后会误画出「所有 / 本机」。
@@ -153,8 +161,8 @@ export function MachineSwitcherMenu(): ReactNode {
       const only = selectedDeviceId[0];
       triggerText =
         only === MACHINE_LOCAL
-          ? t('ccAgent.sidebar.scopeLocalSessions')
-          : (devices.find((device) => device.deviceId === only)?.name ?? triggerLabel);
+          ? label(null, t('ccAgent.sidebar.scopeLocalSessions'))
+          : label(only, devices.find((device) => device.deviceId === only)?.name ?? triggerLabel);
     } else {
       triggerText = t('ccAgent.sidebar.machineSwitcher.selectedCount', {
         count: selectedDeviceId.length,
@@ -207,7 +215,7 @@ export function MachineSwitcherMenu(): ReactNode {
             />
             <MachineMenuItem
               icon={<Monitor size={14} strokeWidth={2} />}
-              label={t('ccAgent.sidebar.machineSwitcher.localMachine')}
+              label={label(null, t('ccAgent.sidebar.machineSwitcher.localMachine'))}
               selected={isMachineSelected(selectedDeviceId, MACHINE_LOCAL)}
               onSelect={() => applySelect([MACHINE_LOCAL])}
               onToggle={() => applyToggle(MACHINE_LOCAL)}
@@ -219,7 +227,7 @@ export function MachineSwitcherMenu(): ReactNode {
                 <MachineMenuItem
                   key={device.deviceId}
                   icon={<MonitorSmartphone size={14} strokeWidth={2} />}
-                  label={device.name}
+                  label={label(device.deviceId, device.name)}
                   selected={isMachineSelected(selectedDeviceId, device.deviceId)}
                   shimmer={connecting}
                   rejected={rejected}

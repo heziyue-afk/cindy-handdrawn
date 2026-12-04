@@ -327,7 +327,7 @@ export interface SessionClickModifiers {
   button?: number;
 }
 
-export type SessionClickHandler = (id: string, modifiers?: SessionClickModifiers) => void;
+export type SessionClickHandler = (id: string, modifiers?: SessionClickModifiers, session?: Session) => void;
 
 export function hasSessionSelectionModifier(modifiers?: SessionClickModifiers): boolean {
   return modifiers?.shiftKey === true || modifiers?.metaKey === true || modifiers?.ctrlKey === true;
@@ -668,9 +668,9 @@ export const SessionItem = withSidebarNavigation<SessionItemProps>(function Sess
         ctrlKey: e.ctrlKey,
         altKey: e.altKey,
         button: e.button,
-      });
+      }, session);
     },
-    [isEditing, onClick, session.id],
+    [isEditing, onClick, session],
   );
 
   const handleAuxClick = useCallback(
@@ -684,9 +684,9 @@ export const SessionItem = withSidebarNavigation<SessionItemProps>(function Sess
         ctrlKey: e.ctrlKey,
         altKey: e.altKey,
         button: e.button,
-      });
+      }, session);
     },
-    [isEditing, onClick, session.id],
+    [isEditing, onClick, session],
   );
 
   const handleDoubleClick = useCallback(
@@ -857,7 +857,7 @@ export const SessionItem = withSidebarNavigation<SessionItemProps>(function Sess
       toast.warning(t('ccAgent.remoteSession.actionsUnavailable'));
       return;
     }
-    void window.electronAPI.maker.openSessionInNewWindow(session.id, session.deviceLinkDeviceId);
+    void window.electronAPI.maker.openSessionInNewWindow(session.id, session.deviceLinkDeviceId ?? 'local');
   }, [remoteWritesBlocked, session.deviceLinkDeviceId, session.id, t]);
 
   // 复制 cindy://session/<id> 深度链接到剪贴板。三个变体(标准/Pinned/Archived/Draft)
@@ -1067,7 +1067,7 @@ export const SessionItem = withSidebarNavigation<SessionItemProps>(function Sess
             metaKey: e.metaKey,
             ctrlKey: e.ctrlKey,
             altKey: e.altKey,
-          });
+          }, session);
         }
       }}
       onContextMenu={(e) => {

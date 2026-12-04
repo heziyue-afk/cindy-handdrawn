@@ -524,6 +524,7 @@ describe('SessionItem — 父层与 urgency 隔离', () => {
       expect(onClick).toHaveBeenCalledWith(
         'session-a',
         expect.objectContaining({ button: 1 }),
+        expect.objectContaining({ id: 'session-a', deviceLinkDeviceId: null }),
       );
       fireEvent.doubleClick(row, { metaKey: true });
       expect(row.querySelector('input')).toBeNull();

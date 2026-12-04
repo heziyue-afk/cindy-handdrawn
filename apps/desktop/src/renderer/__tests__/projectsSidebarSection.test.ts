@@ -163,7 +163,7 @@ describe('Projects sidebar section', () => {
 
   it('device grouping can stay on with custom project order', () => {
     expect(projectsSectionSource).toContain(
-      'const deviceGroupingActive = deviceGroupingAvailable && filter.groupDevice;',
+      'const deviceGroupingActive = deviceGroupingAvailable && (pairedEditions || filter.groupDevice);',
     );
     expect(projectsSectionSource).not.toContain("filter.sortBy !== 'manual'");
   });

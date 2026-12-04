@@ -59,6 +59,7 @@ export interface RailNavProps {
   /** 全量可见 sessions(本地 + 远程镜像合并)——置顶/对话段数据源。 */
   sessions: Session[];
   activeSessionId: string | undefined;
+  activeDeviceId?: string | null;
   /** 与展开态共用的置顶顺序(平铺瓷砖同序)。 */
   manualPinnedOrder: readonly string[];
   pinnedSortBy: PinnedSortBy;
@@ -168,6 +169,7 @@ export function RailNav({
   navigate,
   sessions,
   activeSessionId,
+  activeDeviceId,
   manualPinnedOrder,
   pinnedSortBy,
   runningSessionIds,
@@ -262,22 +264,22 @@ export function RailNav({
   const [preview, setPreview] = useState<PreviewState | null>(null);
 
   const handlePinnedClick = useCallback(
-    async (id: string, modifiers?: SidebarClickModifiers) => {
+    async (target: Session, modifiers?: SidebarClickModifiers) => {
       setPreview(null);
       railPanelStore.closeAll();
-      const target = sessions.find((s) => s.id === id);
+      const id = target.id;
       if (modifiers && isSidebarNewWindowActivation(modifiers)) {
-        if (target && isRemoteSessionWriteBlocked(target)) {
+        if (isRemoteSessionWriteBlocked(target)) {
           toast.warning(t('ccAgent.remoteSession.actionsUnavailable'));
           return;
         }
-        void openTargetInNewWindow(id, target?.deviceLinkDeviceId);
+        void openTargetInNewWindow(id, target.deviceLinkDeviceId ?? 'local');
         return;
       }
-      if (id === activeSessionId) return;
-      navigate(await resolveSessionRoute(id, target));
+      if (id === activeSessionId && (target.deviceLinkDeviceId ?? 'local') === activeDeviceId) return;
+      navigate(await resolveSessionRoute(id, target, { deviceId: target.deviceLinkDeviceId ?? null }));
     },
-    [activeSessionId, navigate, sessions, t],
+    [activeSessionId, activeDeviceId, navigate, t],
   );
 
   const openSectionAt = useCallback(
@@ -324,12 +326,12 @@ export function RailNav({
             aria-label={displayTitle}
             aria-current={isActive ? 'page' : undefined}
             onMouseDown={preventMiddleClickAutoscroll}
-            onClick={(e) => void handlePinnedClick(session.id, e)}
+            onClick={(e) => void handlePinnedClick(session, e)}
             onAuxClick={(e) => {
               if (e.button !== 1) return;
               e.preventDefault();
               e.stopPropagation();
-              void handlePinnedClick(session.id, e);
+              void handlePinnedClick(session, e);
             }}
             onMouseEnter={(e) => {
               const rect = e.currentTarget.getBoundingClientRect();

@@ -1,3 +1,4 @@
+import { sidebarEditionLabelKey } from '../../../../../shared/handdrawnDevice';
 import { deviceDisplayName } from '@/lib/deviceName';
 import { isCindyMakeFamilySource } from '../../../../../shared/cindyMakeMerge';
 /**
@@ -295,6 +296,8 @@ export interface ProjectsSectionProps {
    * E 期「按设备分组」:远程设备的展示顺序与名称/在线状态(设备切换栏同源)。
    * 含断线缓存设备；null / 空 map = 没有可选远程设备 → 设备分组选项隐藏、不切段。
    */
+  selfDeviceId?: string | null;
+  pairedEditions?: boolean;
   remoteDeviceIndex?: ReadonlyMap<string, { name: string; online: boolean }> | null;
   /**
    * 「对话」组行右侧的新建入口(与项目行 SquarePen 等位):新建不绑项目的对话任务。
@@ -359,6 +362,8 @@ export function ProjectsSection({
   onArchiveAll,
   onSearchDialogues,
   onArchiveAllDialogues,
+  selfDeviceId = null,
+  pairedEditions = false,
   remoteDeviceIndex = null,
   onCreateDialogue,
   isCreateDialogueDisabled = false,
@@ -692,7 +697,7 @@ export function ProjectsSection({
   const hasRemoteDevices = (remoteDeviceIndex?.size ?? 0) > 0;
   const selectedMachineId = useEffectiveSelectedMachineId();
   const deviceGroupingAvailable = hasRemoteDevices;
-  const deviceGroupingActive = deviceGroupingAvailable && filter.groupDevice;
+  const deviceGroupingActive = deviceGroupingAvailable && (pairedEditions || filter.groupDevice);
   // F-PJ-10：未分类区在 projects 为具体多选状态时不渲染（spec 验收第 14 条）
   const unclassifiedHidden = filter.projects !== 'all';
 
@@ -1218,7 +1223,7 @@ export function ProjectsSection({
         allKnownProjects={allKnownProjects}
         dialogueCount={dialogueCount}
         pluginHarnesses={pluginHarnesses}
-        hasRemoteDevices={deviceGroupingAvailable}
+        hasRemoteDevices={deviceGroupingAvailable && !pairedEditions}
         fold={
           taskListMode === 'tasks' && hasMainListContent && foldState !== null
             ? {
@@ -1298,7 +1303,8 @@ export function ProjectsSection({
                 const device = section.deviceId
                   ? remoteDeviceIndex?.get(section.deviceId)
                   : undefined;
-                const name = section.deviceId
+                const editionKey = sidebarEditionLabelKey(selfDeviceId, section.deviceId, pairedEditions);
+                const name = editionKey ? t(editionKey) : section.deviceId
                   ? deviceDisplayName(section.deviceId, device?.name ?? cachedDeviceNames.get(section.deviceId), deviceNameSources)
                   : t('ccAgent.sidebar.deviceGroup.local');
                 const online = section.deviceId ? (device?.online ?? false) : true;

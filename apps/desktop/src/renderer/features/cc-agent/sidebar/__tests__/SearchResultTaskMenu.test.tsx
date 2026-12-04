@@ -363,7 +363,7 @@ describe('SearchResultTaskMenu', () => {
 
     fireEvent.contextMenu(activeRow, { clientX: 40, clientY: 40 });
     fireEvent.click(await screen.findByRole('menuitem', { name: 'openInNewWindow' }));
-    expect(mocks.openSessionInNewWindow).toHaveBeenCalledWith('task-active', undefined);
+    expect(mocks.openSessionInNewWindow).toHaveBeenCalledWith('task-active', 'local');
 
     fireEvent.contextMenu(activeRow, { clientX: 40, clientY: 40 });
     fireEvent.click(await screen.findByRole('menuitem', { name: 'copySessionLink' }));
@@ -804,14 +804,14 @@ describe('SearchResultTaskMenu', () => {
     // macOS Cmd+Click on row header opens latest chat (no content hit anchor) and does not navigate
     fireEvent.click(localRowButton, { metaKey: true });
     await waitFor(() =>
-      expect(mocks.openSessionInNewWindow).toHaveBeenLastCalledWith('task-jump', undefined, null),
+      expect(mocks.openSessionInNewWindow).toHaveBeenLastCalledWith('task-jump', 'local', null),
     );
     expect(navigate).not.toHaveBeenCalled();
 
     // macOS Cmd+Click on nested hit #2 preserves hit #2's messageClientId
     fireEvent.click(hit2Button, { metaKey: true });
     await waitFor(() =>
-      expect(mocks.openSessionInNewWindow).toHaveBeenLastCalledWith('task-jump', undefined, 'client-2'),
+      expect(mocks.openSessionInNewWindow).toHaveBeenLastCalledWith('task-jump', 'local', 'client-2'),
     );
     expect(navigate).not.toHaveBeenCalled();
 
@@ -823,7 +823,7 @@ describe('SearchResultTaskMenu', () => {
     // macOS Ctrl+Click stays normal navigation to latest chat (does not open in new window)
     fireEvent.click(localRowButton, { ctrlKey: true });
     await waitFor(() =>
-      expect(navigate).toHaveBeenCalledWith('/cc-agent/task-jump', { state: undefined }),
+      expect(navigate).toHaveBeenCalledWith('/cc-agent/task-jump?device=local', { state: undefined }),
     );
     expect(mocks.openSessionInNewWindow).toHaveBeenCalledTimes(3);
 
@@ -862,12 +862,12 @@ describe('SearchResultTaskMenu', () => {
     navigate.mockClear();
     fireEvent.click(localRowButton, { ctrlKey: true });
     await waitFor(() =>
-      expect(mocks.openSessionInNewWindow).toHaveBeenLastCalledWith('task-jump', undefined, null),
+      expect(mocks.openSessionInNewWindow).toHaveBeenLastCalledWith('task-jump', 'local', null),
     );
     const hit1Button = screen.getByRole('button', { name: /First matching snippet/ });
     fireEvent.click(hit1Button, { ctrlKey: true });
     await waitFor(() =>
-      expect(mocks.openSessionInNewWindow).toHaveBeenLastCalledWith('task-jump', undefined, 'client-1'),
+      expect(mocks.openSessionInNewWindow).toHaveBeenLastCalledWith('task-jump', 'local', 'client-1'),
     );
     expect(navigate).not.toHaveBeenCalled();
   });

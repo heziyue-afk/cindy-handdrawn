@@ -654,7 +654,7 @@ export function useConversationSearch({
           try {
             await openTargetInNewWindow(
               item.session.id,
-              remoteDeviceId,
+              remoteDeviceId ?? 'local',
               hit?.messageClientId || null,
             );
           } catch {
@@ -662,7 +662,7 @@ export function useConversationSearch({
           }
           return;
         }
-        const baseRoute = standardSessionRoute(item.session.id, remoteDeviceId);
+        const baseRoute = standardSessionRoute(item.session.id, remoteDeviceId ?? 'local');
         if (!hit) {
           resetSessionScrollToLatest(sessionScrollKey(item.session.id, remoteDeviceId));
           requestFollowLatest(item.session.id);

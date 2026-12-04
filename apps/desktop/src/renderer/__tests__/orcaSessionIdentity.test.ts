@@ -110,6 +110,13 @@ describe('orcaSessionIdentity', () => {
     expect(api.localDb.orcaWorkflows.getByWorkerSession).toHaveBeenCalledWith('worker-1');
   });
 
+  // Unit: sidebar entries with the same ID must retain the clicked installation on reload.
+  it('keeps the clicked edition for two rows with the same task ID', async () => {
+    const row = { orcaRole: null };
+    await expect(resolveSessionRoute('same', row, { deviceId: null })).resolves.toBe('/cc-agent/same?device=local');
+    await expect(resolveSessionRoute('same', row, { deviceId: 'peer' })).resolves.toBe('/cc-agent/same?device=peer');
+  });
+
   it('fetches the session row when a generic entry point only has an id', async () => {
     const api = electronApiMock();
     api.localDb.sessions.get.mockResolvedValue({ orcaRole: 'lead' });

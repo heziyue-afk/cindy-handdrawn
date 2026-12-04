@@ -37,6 +37,7 @@ export default {
     },
   },
   cases: {
+    editions: { about: 'Paired editions retain distinct headers with device grouping switched off' },
     default: { about: 'Text mode: top nav, collapsed groups, project, automation group and task dots share one vertical column and swap on hover' },
     list: { about: 'List mode: collapsed groups, project, automation group and list task card dots share one vertical column' },
     devices: { about: 'Device grouping (text mode): local and remote collapsed device dots align with nested group/project/task dots and swap on hover' },
@@ -46,6 +47,12 @@ export default {
     await page.locator('[data-sidebar-right-status="done"]').first().waitFor();
   },
   async check(page, ui) {
+    if (ui.case === 'editions') {
+      await page.getByText(await ui.t('newChat.deviceSwitcher.handdrawn'), { exact: true }).first().waitFor();
+      await page.getByText(await ui.t('newChat.deviceSwitcher.officialLocal'), { exact: true }).first().waitFor();
+      await ui.capture('edition-sections');
+      return;
+    }
     // Move pointer to neutral area so no row starts hovered.
     await page.mouse.move(4, 4);
 

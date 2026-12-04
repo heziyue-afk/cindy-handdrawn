@@ -34,13 +34,17 @@ const sidebarSettingsSnapshot = {
   hiddenMainViewGhostIds: [],
 };
 const isList = ctx.case === 'list' || ctx.case === 'devices-list';
-const isDevices = ctx.case === 'devices' || ctx.case === 'devices-list';
+const isEditions = ctx.case === 'editions';
+const officialDeviceId = 'a'.repeat(64);
+const handdrawnDeviceId = ('dev-peach-pencil-' + officialDeviceId).slice(0, 64);
+const openDeviceId = isEditions ? officialDeviceId : 'remote-open';
+const isDevices = isEditions || ctx.case === 'devices' || ctx.case === 'devices-list';
 
 function seedSidebarStorage() {
   localStorage.setItem('sidebar.mainListMode', isList ? 'list' : 'text');
   localStorage.setItem(GROUP_DIALOGUE_KEY, 'true');
   localStorage.setItem(GROUP_AUTOMATION_KEY, String(!isDevices));
-  localStorage.setItem(GROUP_DEVICE_KEY, String(isDevices));
+  localStorage.setItem(GROUP_DEVICE_KEY, String(isDevices && !isEditions));
 
   // Seed collapsed state for automations, dialogue, and Cindy Make groups before render.
   const scopeKey = isDevices ? 'local' : DIALOGUE_GROUP_ALL_KEY;
@@ -49,8 +53,8 @@ function seedSidebarStorage() {
       scopeKey,
       `${AUTOMATIONS_GROUP_KEY}:${scopeKey}`,
       `${CINDY_MAKE_GROUP_KEY}:${scopeKey}`,
-      'remote-open',
-      `${AUTOMATIONS_GROUP_KEY}:remote-open`,
+      openDeviceId,
+      `${AUTOMATIONS_GROUP_KEY}:${openDeviceId}`,
     ]),
   );
   persistDeviceGroupCollapsedKeys(new Set(isDevices ? ['local', 'remote-collapsed'] : []));
@@ -143,14 +147,14 @@ const remoteSessions = isDevices
         updatedAt: new Date(now - 8_000).toISOString(),
       }),
       makeSession('remote-open-dialogue', '远端展开设备的对话', {
-        deviceLinkDeviceId: 'remote-open',
+        deviceLinkDeviceId: openDeviceId,
         deviceLinkDeviceName: 'Workstation',
         workspaceKind: 'dialogue',
         workingDir: '/Remote/Dialogues',
         updatedAt: new Date(now - 12_000).toISOString(),
       }),
       makeSession('remote-open-proj', '远端项目任务', {
-        deviceLinkDeviceId: 'remote-open',
+        deviceLinkDeviceId: openDeviceId,
         deviceLinkDeviceName: 'Workstation',
         workingDir: '/Remote/Repo',
         updatedAt: new Date(now - 14_000).toISOString(),
@@ -188,14 +192,14 @@ const scheduleSessionIndex = new Map<string, AutomationScheduleSessionInfo>([
 const remoteDeviceIndex = isDevices
   ? new Map([
       ['remote-collapsed', { name: 'Studio', online: true }],
-      ['remote-open', { name: 'Workstation', online: true }],
+      [openDeviceId, { name: 'Workstation', online: true }],
     ])
   : null;
 
 function SidebarSpecimen() {
   const filter = useSidebarFilter(hiddenProjectKeys, sidebarSettingsSnapshot);
   const [collapsed, setCollapsed] = useState<Set<string>>(
-    () => new Set(['local:/Projects/Cindy', 'device-link:remote-open:/Remote/Repo']),
+    () => new Set(['local:/Projects/Cindy', `device-link:${openDeviceId}:/Remote/Repo`]),
   );
   const grouped = useMemo(() => groupSessions(allSessions), []);
   const projects = grouped.projects;
@@ -207,7 +211,7 @@ function SidebarSpecimen() {
       className="flex h-screen flex-col gap-2 overflow-y-auto bg-sidebar pt-2 pb-4 text-foreground"
       style={{ scrollbarGutter: 'stable' }}
     >
-      <SidebarTopNav section="scrollable" />
+      {!isEditions && <SidebarTopNav section="scrollable" />}
       <ProjectsSection
         unclassified={[]}
         projects={projects}
@@ -222,6 +226,8 @@ function SidebarSpecimen() {
         attachedSessionIds={new Set()}
         notifications={notifications}
         scheduleSessionIndex={scheduleSessionIndex}
+        selfDeviceId={isEditions ? handdrawnDeviceId : null}
+        pairedEditions={isEditions}
         remoteDeviceIndex={remoteDeviceIndex}
         onSessionClick={noop}
         onAction={noop}

@@ -1,3 +1,4 @@
+import { isPairedEdition } from '../../../shared/handdrawnDevice';
 import { projectKeyForDeepLink } from '../../../shared/projectKeys';
 import { useOptionalAuthDeviceId } from '@/contexts/AuthContext';
 import { useHeaderProjectMenu, useProjectSettings, setProjectSettings } from '@/state/headerProjectMenu';
@@ -2445,6 +2446,7 @@ function ExpandedView({
   // 与 ProjectsSection.deviceGroupingAvailable 同一门控:有远程设备即可用,
   // 范围收窄到单台机器时也保留。占位分支也要挂范围标题,不能各写一份。
   const deviceGroupingAvailable = (remoteDeviceIndex?.size ?? 0) > 0;
+  const pairedEditions = switcherDevices.some(device => device.status !== 'rejected' && isPairedEdition(selfDeviceId, device.deviceId));
 
   const unsettledRemoteDeviceIds = new Set(
     [...remoteSessionBootstrapLoadingDevices, ...remoteSessionBootstrapFailures].map(
@@ -2453,7 +2455,7 @@ function ExpandedView({
   );
   const hasTaskListContent =
     (deviceGroupingAvailable &&
-      filter.groupDevice &&
+      (pairedEditions || filter.groupDevice) &&
       hasSettledOnlineDeviceSection(
         remoteDeviceIndex,
         selectedMachineId,
@@ -2475,6 +2477,8 @@ function ExpandedView({
   // 那一下就会换掉整表 onClick,把「切任务」变成「全表重画」。
   const activeSessionIdRef = useRef(activeSessionId);
   activeSessionIdRef.current = activeSessionId;
+  const activeDeviceRef = useRef<string | null>(null);
+  activeDeviceRef.current = new URLSearchParams(location.search).get('device');
   const urgentSetRef = useRef(urgentSet);
   urgentSetRef.current = urgentSet;
   const attentionKindsRef = useRef(attentionKinds);
@@ -2814,7 +2818,7 @@ function ExpandedView({
   }, [viewedSessionId, viewingOrdinarySession]);
 
   const handleSessionClick = useCallback(
-    async (id: string, modifiers?: SessionClickModifiers) => {
+    async (id: string, modifiers?: SessionClickModifiers, clickedSession?: Session) => {
       const action = resolveSidebarSessionClickAction({
         id,
         modifiers,
@@ -2827,13 +2831,13 @@ function ExpandedView({
         setSelectionAnchorSessionId(action.anchorId);
         return;
       }
-      const target = sessionsByIdRef.current.get(id);
+      const target = clickedSession ?? sessionsByIdRef.current.get(id);
       if (action.kind === 'open-new-window') {
         if (target && isRemoteSessionWriteBlocked(target)) {
           toast.warning(t('ccAgent.remoteSession.actionsUnavailable'));
           return;
         }
-        void openTargetInNewWindow(id, target?.deviceLinkDeviceId);
+        void openTargetInNewWindow(id, target ? target.deviceLinkDeviceId ?? 'local' : undefined);
         return;
       }
       if (action.clearSelection) {
@@ -2869,7 +2873,7 @@ function ExpandedView({
         const worker = pendingOrcaWorkerQuestion(id);
         if (worker) {
           makerChatStore.setAskUserViewerState(worker.chatSessionId, 'expanded');
-          const search = target.deviceLinkDeviceId ? new URLSearchParams({ device: target.deviceLinkDeviceId }).toString() : '';
+          const search = new URLSearchParams({ device: target.deviceLinkDeviceId ?? 'local' }).toString();
           navigate(orcaWorkerSessionRoute(id, worker.workerSessionId, search));
           return;
         }
@@ -2877,9 +2881,10 @@ function ExpandedView({
           makerChatStore.setAskUserViewerState(id, 'expanded');
         }
       }
-      if (id === activeSessionIdRef.current) return; // No duplicate navigate.
+      const host = target?.deviceLinkDeviceId ?? 'local';
+      if (id === activeSessionIdRef.current && host === activeDeviceRef.current) return;
       if (import.meta.env.DEV) perfLog.debug(`sidebar:click sid=${id}`); // 纯诊断,生产剔除
-      navigate(await resolveSessionRoute(id, target));
+      navigate(await resolveSessionRoute(id, target, target ? { deviceId: target.deviceLinkDeviceId ?? null } : undefined));
     },
     [navigate, clearNotification, markAutomationSessionRunsRead, t],
   );
@@ -4162,7 +4167,7 @@ function ExpandedView({
                   allKnownProjects={visibleProjectUniverse}
                   dialogueCount={dialogueFilterCount}
                   pluginHarnesses={pluginHarnessOptions}
-                  hasRemoteDevices={deviceGroupingAvailable}
+                  hasRemoteDevices={deviceGroupingAvailable && !pairedEditions}
                 />
                 <RemoteSidebarLoadNotice
                   kind="tasks"
@@ -4178,7 +4183,7 @@ function ExpandedView({
                   allKnownProjects={visibleProjectUniverse}
                   dialogueCount={dialogueFilterCount}
                   pluginHarnesses={pluginHarnessOptions}
-                  hasRemoteDevices={deviceGroupingAvailable}
+                  hasRemoteDevices={deviceGroupingAvailable && !pairedEditions}
                 />
                 <RemoteSidebarLoadNotice kind="devices" status="loading" partial={false} />
               </>
@@ -4189,7 +4194,7 @@ function ExpandedView({
                   allKnownProjects={visibleProjectUniverse}
                   dialogueCount={dialogueFilterCount}
                   pluginHarnesses={pluginHarnessOptions}
-                  hasRemoteDevices={deviceGroupingAvailable}
+                  hasRemoteDevices={deviceGroupingAvailable && !pairedEditions}
                 />
                 <RemoteSidebarLoadNotice
                   kind="tasks"
@@ -4206,7 +4211,7 @@ function ExpandedView({
                   allKnownProjects={visibleProjectUniverse}
                   dialogueCount={dialogueFilterCount}
                   pluginHarnesses={pluginHarnessOptions}
-                  hasRemoteDevices={deviceGroupingAvailable}
+                  hasRemoteDevices={deviceGroupingAvailable && !pairedEditions}
                 />
                 <div className="flex flex-col items-center justify-center px-3 py-12 text-center">
                   {selectedMachinePlaceholder === 'offline' ? (
@@ -4359,6 +4364,8 @@ function ExpandedView({
                   onArchiveAll={handleArchiveAllInProject}
                   onSearchDialogues={handleSearchDialogues}
                   onArchiveAllDialogues={handleArchiveAllDialogues}
+                  selfDeviceId={selfDeviceId}
+                  pairedEditions={pairedEditions}
                   remoteDeviceIndex={remoteDeviceIndex}
                   onCreateDialogue={handleCreateDialogue}
                   isCreateDialogueDisabled={dialogueCreatePending}
@@ -4377,7 +4384,7 @@ function ExpandedView({
         dialogueCount={dialogueFilterCount}
         pluginHarnesses={pluginHarnessOptions}
         // 与段头实例同一门控(详见 ProjectsSection.deviceGroupingAvailable)。
-        hasRemoteDevices={deviceGroupingAvailable}
+        hasRemoteDevices={deviceGroupingAvailable && !pairedEditions}
         contextMenuPos={organizeMenuPos}
         onContextMenuOpenChange={(open) => {
           if (!open) setOrganizeMenuPos(null);
@@ -4639,6 +4646,7 @@ function CollapsedView({
         navigate={navigate}
         sessions={sessions}
         activeSessionId={activeSessionId}
+        activeDeviceId={new URLSearchParams(location.search).get('device')}
         manualPinnedOrder={manualPinnedOrder}
         pinnedSortBy={pinnedSortBy}
         runningSessionIds={railRunningIds}
@@ -4992,8 +5000,8 @@ function RailPanels({
   // 重命名永远进不去(codex review);面板由指针离开的 hover 宽限 / Esc / 外点
   // 自然收回,与展开态「点击不收侧栏」同语义。
   const handlePanelSessionClick = useCallback<NonNullable<RailPanelsProps['onSessionClick']>>(
-    (id, modifiers) => {
-      onSessionClick(id, resolveRailPanelClickModifiers(modifiers));
+    (id, modifiers, session) => {
+      onSessionClick(id, resolveRailPanelClickModifiers(modifiers), session);
     },
     [onSessionClick],
   );

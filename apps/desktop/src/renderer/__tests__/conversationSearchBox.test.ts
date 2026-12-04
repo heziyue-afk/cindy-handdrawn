@@ -1043,7 +1043,7 @@ it.each(['canonical', 'history', 'channel'] as const)('opens %s companion search
   expect(result.textContent).toContain('Melody');
   fireEvent.click(result);
   await waitFor(() => expect(navigate).toHaveBeenCalledWith(
-    '/cc-agent/chat',
+    '/cc-agent/chat?device=local',
     { state: undefined },
   ));
 
@@ -1051,7 +1051,7 @@ it.each(['canonical', 'history', 'channel'] as const)('opens %s companion search
   const hitButton = await screen.findByRole('button', { name: /needle reply/ });
   fireEvent.click(hitButton);
   await waitFor(() => expect(navigate).toHaveBeenLastCalledWith(
-    '/cc-agent/chat',
+    '/cc-agent/chat?device=local',
     { state: { searchJump: { kind: 'conversation-search', sessionId: 'chat', messageId: 'message', messageClientId: 'client' } } },
   ));
 });
@@ -1130,7 +1130,7 @@ it('opens latest chat when clicking the title card and jumps to a matched messag
     const hitRow = await screen.findByRole('button', { name: /CarPlay USB connected/ });
     fireEvent.click(hitRow);
     await waitFor(() =>
-      expect(navigate).toHaveBeenLastCalledWith(`/cc-agent/${sessionId}`, {
+      expect(navigate).toHaveBeenLastCalledWith(`/cc-agent/${sessionId}?device=local`, {
         state: {
           searchJump: {
             kind: 'conversation-search',
@@ -1148,7 +1148,7 @@ it('opens latest chat when clicking the title card and jumps to a matched messag
     const titleCard = await screen.findByRole('button', { name: /#14088 CarPlay 实时语音通话/ });
     fireEvent.click(titleCard);
     await waitFor(() =>
-      expect(navigate).toHaveBeenLastCalledWith(`/cc-agent/${sessionId}`, { state: undefined }),
+      expect(navigate).toHaveBeenLastCalledWith(`/cc-agent/${sessionId}?device=local`, { state: undefined }),
     );
     expect(readSessionScroll(sessionId)).toBeUndefined();
     expect(readFollowLatestRequestKey(sessionId)).toBe(followBefore + 1);

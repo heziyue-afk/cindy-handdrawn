@@ -1,5 +1,6 @@
 import type { OrcaRole, Session } from '@/lib/ccAgent.types';
-import { getSessionFor, orcaWorkflowsFor } from '@/lib/makerTransport';
+import * as sessionService from '@/lib/sessionService';
+import { getSessionFor, getSessionOnDevice, orcaWorkflowsFor, orcaWorkflowsForDevice } from '@/lib/makerTransport';
 import { CINDY_MAKE_ENABLED, isCindyMakeSource } from '@cindy/maker-shared/cindy-make-feature';
 import { botRouteForOwnedSession, readLoadedBotProfiles } from '@/features/bots/botSessionOwners';
 
@@ -61,27 +62,35 @@ function loadedBotChatRoute(sessionId: string): string | null {
 export async function resolveSessionRoute(
   sessionId: string,
   session?: Pick<Session, 'orcaRole'> & Partial<Pick<Session, 'source'>> | null,
-  options?: { remote?: boolean },
+  options?: { remote?: boolean; deviceId?: string | null },
 ): Promise<string> {
-  const targetSession = session ?? (await getSessionFor(sessionId).catch(() => null));
+  const device = options?.deviceId;
+  const targetSession = session ?? await (
+    device === null ? sessionService.get(sessionId)
+      : device ? getSessionOnDevice(sessionId, device) : getSessionFor(sessionId)
+  ).catch(() => null);
   if (!CINDY_MAKE_ENABLED && isCindyMakeSource(targetSession?.source)) return '/cc-agent';
 
+  // A sidebar row carries its owner. Preserve it through navigation and reload.
+  const host = device === null ? 'local' : device;
   if (targetSession && isOrcaLeadSession(targetSession)) {
-    return `/cc-agent/${sessionId}`;
+    return standardSessionRoute(sessionId, host);
   }
 
   if (targetSession && isOrcaWorkerSession(targetSession)) {
-    const workflow = await orcaWorkflowsFor(sessionId)
+    const workflows = device ? orcaWorkflowsForDevice(device)
+      : device === null ? window.electronAPI.localDb.orcaWorkflows : orcaWorkflowsFor(sessionId);
+    const workflow = await workflows
       .getByWorkerSession(sessionId)
       .catch(() => null);
-    return workflow ? orcaWorkerSessionRoute(workflow.leadSessionId, sessionId) : '/cc-agent';
+    return workflow ? orcaWorkerSessionRoute(workflow.leadSessionId, sessionId, host ? new URLSearchParams({ device: host }).toString() : '') : '/cc-agent';
   }
 
   // Notifications, task cards and the main sidebar agree on one page per task.
-  const botRoute = options?.remote ? null : loadedBotChatRoute(sessionId);
+  const botRoute = device || options?.remote ? null : loadedBotChatRoute(sessionId);
   if (botRoute) return botRoute;
 
-  return `/cc-agent/${sessionId}`;
+  return standardSessionRoute(sessionId, host);
 }
 
 /** Open the exact task with the ordinary UI, without resolving its parent or companion. */

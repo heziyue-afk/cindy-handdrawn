@@ -368,7 +368,7 @@ export const AutomationSessionGroupItem = withSidebarNavigation<AutomationSessio
     const hasSelectionRef = useRef(false);
     hasSelectionRef.current = (selectedSessionIds?.size ?? 0) > 0;
     const handleChildSessionClick = useCallback<SessionClickHandler>(
-      (id, modifiers) => {
+      (id, modifiers, session) => {
         const willNavigate =
           !modifiers ||
           (!modifiers.shiftKey &&
@@ -377,7 +377,7 @@ export const AutomationSessionGroupItem = withSidebarNavigation<AutomationSessio
         if (!collapsedRef.current && !showAllRef.current && willNavigate) {
           freezeCurrentLayoutRef.current(id);
         }
-        onSessionClick(id, modifiers);
+        onSessionClick(id, modifiers, session);
       },
       [onSessionClick],
     );
@@ -508,7 +508,7 @@ export const AutomationSessionGroupItem = withSidebarNavigation<AutomationSessio
       if (!collapsed && !showAll && willNavigate) {
         freezeCurrentLayout(targetId);
       }
-      onSessionClick(targetId, modifiers);
+      onSessionClick(targetId, modifiers, group.sessions.find(session => session.id === targetId));
     };
 
     return (

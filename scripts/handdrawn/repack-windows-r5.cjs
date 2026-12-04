@@ -103,7 +103,7 @@ try {
   save(seedBoot, boot);
   fs.appendFileSync(path.join(work, 'base/stage.cjs'), "\nfs.writeFileSync(path.join(launch,'"+marker+"'),'5\\n');\n");
   // Ship the maintained updater verbatim; do not reconstruct it by editing an old binary payload.
-  const bridge = ['flame-preload.cjs', 'flame-updates.cjs', 'restart-handdrawn.cjs', 'stage-vector-extension.cjs',
+  const bridge = ['profile.cjs', 'flame-preload.cjs', 'flame-updates.cjs', 'restart-handdrawn.cjs', 'stage-vector-extension.cjs',
     'refresh-158.cjs', 'update.cjs', 'update-runtime.cjs', 'recover-runtime.cjs'];
   for (const file of bridge) fs.copyFileSync(path.join(__dirname,file), path.join(work,'base',file));
   run(zip, ['u', '-y', '-mx=1', '-mmt=4', '-bsp0', archive, page + '/assets', page + '/index.html',

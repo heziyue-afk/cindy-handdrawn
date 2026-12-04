@@ -49,7 +49,7 @@ vi.mock('../SessionItem', () => ({
     onClick,
   }: {
     session: { id: string };
-    onClick?: (id: string, modifiers?: Record<string, unknown>) => void;
+    onClick?: (id: string, modifiers: Record<string, unknown>, row: { id: string }) => void;
   }) =>
     createElement('div', {
       'data-child-run': session.id,
@@ -60,7 +60,7 @@ vi.mock('../SessionItem', () => ({
           ctrlKey: event.ctrlKey,
           altKey: event.altKey,
           button: event.button,
-        }),
+        }, session),
     }),
   hasSessionSelectionModifier: () => false,
 }));
@@ -454,13 +454,15 @@ describe('AutomationSessionGroupItem — 收起态的未处理告警', () => {
     expect(onSessionClick).toHaveBeenCalledWith(
       'run-3',
       expect.objectContaining({ shiftKey: false, metaKey: false, ctrlKey: false, button: 0 }),
+      expect.objectContaining({ id: 'run-3' }),
     );
-    expect(onSessionClick).not.toHaveBeenCalledWith('run-0', expect.anything());
+    expect(onSessionClick).not.toHaveBeenCalledWith('run-0', expect.anything(), expect.anything());
 
     fireEvent.click(screen.getByText('产品决策巡检'), { metaKey: true });
     expect(onSessionClick).toHaveBeenLastCalledWith(
       'run-3',
       expect.objectContaining({ metaKey: true }),
+      expect.objectContaining({ id: 'run-3' }),
     );
   });
 
@@ -480,11 +482,13 @@ describe('AutomationSessionGroupItem — 收起态的未处理告警', () => {
     expect(onSessionClick).toHaveBeenLastCalledWith(
       'run-0',
       expect.objectContaining({ shiftKey: false, metaKey: false, ctrlKey: false, button: 0 }),
+      expect.objectContaining({ id: 'run-0' }),
     );
     fireEvent.click(container.querySelector('[data-child-run="run-2"]')!);
     expect(onSessionClick).toHaveBeenLastCalledWith(
       'run-2',
       expect.objectContaining({ shiftKey: false, metaKey: false, ctrlKey: false, button: 0 }),
+      expect.objectContaining({ id: 'run-2' }),
     );
 
     // 未导航因此未冻结：清除 run-7 未读后列表立刻收回至前 5 条。
@@ -513,6 +517,7 @@ describe('AutomationSessionGroupItem — 收起态的未处理告警', () => {
     expect(onSessionClick).toHaveBeenLastCalledWith(
       'run-0',
       expect.objectContaining({ shiftKey: false, metaKey: false, ctrlKey: false, button: 0 }),
+      expect.objectContaining({ id: 'run-0' }),
     );
     fireEvent.click(screen.getByLabelText('ccAgent.sidebar.automationGroup.expand'));
     expect(childRunIds(container)).toEqual(['run-0', 'run-1', 'run-2', 'run-3', 'run-4', 'run-7']);

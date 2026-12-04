@@ -482,9 +482,9 @@ export const SessionCard = withSidebarNavigation<SessionCardProps>(function Sess
         ctrlKey: e.ctrlKey,
         altKey: e.altKey,
         button: e.button,
-      });
+      }, session);
     },
-    [isEditing, onClick, session.id],
+    [isEditing, onClick, session],
   );
 
   const handleAuxClick = useCallback(
@@ -498,9 +498,9 @@ export const SessionCard = withSidebarNavigation<SessionCardProps>(function Sess
         ctrlKey: e.ctrlKey,
         altKey: e.altKey,
         button: e.button,
-      });
+      }, session);
     },
-    [isEditing, onClick, session.id],
+    [isEditing, onClick, session],
   );
 
   const handleDoubleClick = useCallback(
@@ -602,7 +602,7 @@ export const SessionCard = withSidebarNavigation<SessionCardProps>(function Sess
       toast.warning(t('ccAgent.remoteSession.actionsUnavailable'));
       return;
     }
-    void window.electronAPI.maker.openSessionInNewWindow(session.id, session.deviceLinkDeviceId);
+    void window.electronAPI.maker.openSessionInNewWindow(session.id, session.deviceLinkDeviceId ?? 'local');
   }, [remoteWritesBlocked, session.deviceLinkDeviceId, session.id, t]);
 
   // 「导出会话…」——打成 .cshare 分享给同事。空草稿、remote / orca / device-link 会话不显示此入口
@@ -789,7 +789,7 @@ export const SessionCard = withSidebarNavigation<SessionCardProps>(function Sess
             metaKey: e.metaKey,
             ctrlKey: e.ctrlKey,
             altKey: e.altKey,
-          });
+          }, session);
         }
       }}
       onContextMenu={(e) => {

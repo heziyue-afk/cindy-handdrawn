@@ -250,7 +250,7 @@ describe('SecondaryWindowBootGate', () => {
     );
     expect(mocks.addSessionDetail).toHaveBeenCalledWith('device-remote', workerSession);
     expect(mocks.getSessionFor).toHaveBeenCalledWith('worker-remote', 'device-remote');
-    expect(mocks.resolveSessionRoute).toHaveBeenCalledWith('worker-remote', workerSession, { remote: true });
+    expect(mocks.resolveSessionRoute).toHaveBeenCalledWith('worker-remote', workerSession, { deviceId: 'device-remote' });
     expect(mocks.addSessionDetail.mock.invocationCallOrder[0]).toBeGreaterThan(
       mocks.getSessionFor.mock.invocationCallOrder[0],
     );

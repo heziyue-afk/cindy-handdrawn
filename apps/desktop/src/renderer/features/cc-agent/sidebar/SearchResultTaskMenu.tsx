@@ -152,7 +152,7 @@ export function SearchResultTaskMenu({
       toast.warning(t('ccAgent.remoteSession.actionsUnavailable'));
       return;
     }
-    void window.electronAPI.maker.openSessionInNewWindow(session.id, session.deviceLinkDeviceId);
+    void window.electronAPI.maker.openSessionInNewWindow(session.id, session.deviceLinkDeviceId ?? 'local');
   }, [hydrationBlocked, remoteWritesBlocked, session.deviceLinkDeviceId, session.id, t]);
 
   const handleCopyDeepLinkSelect = useCallback(async () => {

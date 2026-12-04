@@ -118,9 +118,10 @@ export function SecondaryWindowBootGate() {
     void (async () => {
       if (companionRoute) return companionRoute;
       if (!bootDeviceId) return resolveSessionRoute(bootSessionId);
+      if (bootDeviceId === 'local') return resolveSessionRoute(bootSessionId, null, { deviceId: null });
 
       const remoteSession = await confirmSessionOrigin(bootSessionId, bootDeviceId, active);
-      return resolveSessionRoute(bootSessionId, remoteSession, { remote: true });
+      return resolveSessionRoute(bootSessionId, remoteSession, { deviceId: bootDeviceId });
     })()
       .then((target) => {
         if (!active()) return;

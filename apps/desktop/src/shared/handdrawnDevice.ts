@@ -13,3 +13,9 @@ export function isPairedEdition(self: string | null | undefined, peer: string | 
   const [official, handdrawn] = isHanddrawnDevice(self) ? [peer, self] : [self, peer];
   return machineHash.test(official) && handdrawn === (handdrawnPrefix + official).slice(0, 64);
 }
+
+/** Translate a sidebar device only when the edition is known for this computer. */
+export function sidebarEditionLabelKey(self: string | null, device: string | null, paired: boolean) {
+  if (device ? !isPairedEdition(self, device) : !paired && !isHanddrawnDevice(self)) return null;
+  return isHanddrawnDevice(device ?? self) ? 'newChat.deviceSwitcher.handdrawn' : 'newChat.deviceSwitcher.officialLocal';
+}
