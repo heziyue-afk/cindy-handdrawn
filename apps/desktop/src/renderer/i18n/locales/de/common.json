@@ -5884,13 +5884,13 @@
         "hint": "Die Animation neben dem Status über dem Eingabefeld, während Cindy antwortet. Sie wechselt mit jedem Schritt. Wenn dein System Bewegungen reduziert, wird ein Standbild angezeigt.",
         "aria": "Statusanimation auswählen",
         "options": {
-          "sparkle": "Funkeln",
+          "sparkle": "Handzeichnung",
           "orb": "Kugel",
           "cat": "Pixelkatze"
         }
       },
       "sparkleColor": {
-        "label": "Farbe des Funkelns",
+        "label": "Stiftfarbe",
         "presets": {
           "orange": "Warmes Orange",
           "crimson": "Karmesin",

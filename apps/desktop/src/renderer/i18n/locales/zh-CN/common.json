@@ -5806,13 +5806,13 @@
         "hint": "回复过程中，输入框上方状态旁的动画，会随当前步骤换动作；系统开启减少动效时显示静态画面。",
         "aria": "选择状态动画",
         "options": {
-          "sparkle": "闪光",
+          "sparkle": "手绘",
           "orb": "光球",
           "cat": "像素猫"
         }
       },
       "sparkleColor": {
-        "label": "闪光颜色",
+        "label": "笔迹颜色",
         "presets": {
           "orange": "暖橙",
           "crimson": "绯红",

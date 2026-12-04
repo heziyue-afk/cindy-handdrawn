@@ -5942,13 +5942,13 @@
         "hint": "A animação junto ao estado, acima da caixa de entrada, enquanto a Cindy responde. Muda a cada passo. É apresentada uma imagem estática se o sistema reduzir o movimento.",
         "aria": "Escolher a animação de estado",
         "options": {
-          "sparkle": "Brilho",
+          "sparkle": "Desenho à mão",
           "orb": "Orbe",
           "cat": "Gato pixelizado"
         }
       },
       "sparkleColor": {
-        "label": "Cor do brilho",
+        "label": "Cor da tinta",
         "presets": {
           "orange": "Laranja quente",
           "crimson": "Carmesim",

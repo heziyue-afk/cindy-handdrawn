@@ -5942,13 +5942,13 @@
         "hint": "La animación junto al estado, sobre el cuadro de entrada, mientras Cindy responde. Cambia en cada paso. Se muestra una imagen fija cuando el sistema tiene activada la reducción de movimiento.",
         "aria": "Elegir la animación de estado",
         "options": {
-          "sparkle": "Destello",
+          "sparkle": "Dibujo a mano",
           "orb": "Orbe",
           "cat": "Gato pixelado"
         }
       },
       "sparkleColor": {
-        "label": "Color del destello",
+        "label": "Color de tinta",
         "presets": {
           "orange": "Naranja cálido",
           "crimson": "Carmesí",

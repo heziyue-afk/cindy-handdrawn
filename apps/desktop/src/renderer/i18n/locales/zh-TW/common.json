@@ -5806,13 +5806,13 @@
         "hint": "回覆過程中，輸入框上方狀態旁的動畫，會隨目前步驟變換動作；系統開啟減少動態效果時顯示靜態畫面。",
         "aria": "選擇狀態動畫",
         "options": {
-          "sparkle": "閃光",
+          "sparkle": "手繪",
           "orb": "光球",
           "cat": "像素貓"
         }
       },
       "sparkleColor": {
-        "label": "閃光顏色",
+        "label": "筆跡顏色",
         "presets": {
           "orange": "暖橙",
           "crimson": "緋紅",

@@ -1,11 +1,9 @@
 /**
- * RunningIndicator — 运行状态栏左侧的状态动画(闪光 / 光球 / 像素猫),设置在 外观 → 回复动效。
+ * RunningIndicator — 运行状态栏左侧的状态动画(手绘 / 光球 / 像素猫),设置在 外观 → 回复动效。
  * 三种样式都按运行阶段换动作,完成时各自收尾;登记见 exceptions/motion.md Running indicator styles。
  * 只在状态栏运行期挂载,减少动效时停在静态画面,窗口隐藏时暂停。
  *
- * - 闪光:RunningSparkle 拆成大星与两颗小星,各包两层 HTML span(外层主运动、内层叠加运动),
- *   只动 transform / opacity。四种循环动作共用一个周期、首尾回到原位,换动作时等大星这一圈播完;
- *   完成时收在淡入的对勾上。颜色取 --status-bar-accent(可换色,见 RunningStatusText)。
+ * - 手绘：阶段切换时依次绘制轮廓和细节，保留原闪光配色偏好。
  * - 光球:自绘的立体点阵球(7 圈纬线点阵 + 正交投影 + 纵深明暗),沿缓慢摆动的斜向渐变取色,
  *   球外一圈柔光(颜色见 runningIndicatorPalette)。各阶段只改参数,参数逐帧逼近目标,阶段之间
  *   连续过渡。canvas 逐帧重绘不是 compositor-only,窗口隐藏时必须显式暂停(任务运行期间 main
@@ -16,12 +14,10 @@
  */
 
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { Check } from 'lucide-react';
 
-import { cn } from '@/lib/utils';
 import { useIsDarkMode } from '@/components/markdown/useIsDarkMode';
 import { HIDDEN_ANIMATION_ATTR, isWindowHidden } from '@/lib/hiddenAnimationGate';
-import { RunningSparklePart } from '@/components/icons/RunningSparkle';
+import { HanddrawnStatusMark } from './HanddrawnStatusMark';
 import { orbColorRamp, orbGlow, resolveOrbStops } from './lib/runningIndicatorPalette';
 import { useOrbColorPreference, type RunningIndicatorStyle } from '@/hooks/useRunningIndicatorPreference';
 import type { RunningIndicatorPhase } from './lib/runningIndicatorPhase';
@@ -75,69 +71,6 @@ function useAppHidden(): boolean {
     return () => observer.disconnect();
   }, []);
   return hidden;
-}
-
-// ---------------------------------------------------------------------------
-// 闪光:四种星星动作(样式在 globals.css 的 .star-*)
-// ---------------------------------------------------------------------------
-
-type StarMotion = 'twinkle' | 'spin' | 'burst' | 'orbit';
-
-const STAR_MOTION: Record<Exclude<RunningIndicatorPhase, 'done'>, StarMotion> = {
-  thinking: 'twinkle',
-  waiting: 'twinkle',
-  writing: 'spin',
-  tool: 'burst',
-  searching: 'burst',
-  editing: 'burst',
-  image: 'burst',
-  delegating: 'burst',
-  compacting: 'orbit',
-  background: 'orbit',
-};
-
-const STAR_PART_CLASS = { main: 'star-main', sparkA: 'star-spark-a', sparkB: 'star-spark-b' } as const;
-
-function StarPart({ part }: { part: keyof typeof STAR_PART_CLASS }) {
-  return (
-    <span className={`star-part ${STAR_PART_CLASS[part]}`}>
-      <span className="star-inner">
-        <RunningSparklePart part={part} size={14} />
-      </span>
-    </span>
-  );
-}
-
-/** 闪光的完成:对勾在自己中心淡入放大,不过冲(负责人:原来整段弹跳太大太硬)。 */
-function SparkleDone({ still }: { still: boolean }) {
-  return <Check size={14} strokeWidth={2.5} aria-hidden className={cn('shrink-0', !still && 'status-done-check')} />;
-}
-
-function SparkleIndicator({ phase, still }: { phase: Exclude<RunningIndicatorPhase, 'done'>; still: boolean }) {
-  const target = STAR_MOTION[phase];
-  const [motion, setMotion] = useState(target);
-  // 静止时没有 animationiteration 可等,直接换;动起来后由大星每圈结束时换。
-  useEffect(() => {
-    if (still) setMotion(target);
-  }, [still, target]);
-  const handleIteration = () => {
-    if (motion !== target) setMotion(target);
-  };
-
-  return (
-    <span
-      aria-hidden
-      className={cn('relative inline-block h-[14px] w-[14px] shrink-0', !still && `star-${motion}`)}
-      // 只认大星外层的 animationiteration:内层与小星的循环冒泡上来也会触发,要按 target 过滤。
-      onAnimationIteration={(event) => {
-        if ((event.target as HTMLElement).classList.contains('star-main')) handleIteration();
-      }}
-    >
-      <StarPart part="main" />
-      <StarPart part="sparkA" />
-      <StarPart part="sparkB" />
-    </span>
-  );
 }
 
 // ---------------------------------------------------------------------------
@@ -621,7 +554,5 @@ export function RunningIndicator({
   const still = reducedMotion || appHidden;
   if (variant === 'orb') return <OrbIndicator phase={heldPhase} still={still} />;
   if (variant === 'cat') return <CatIndicator phase={heldPhase} still={still} />;
-  // 闪光的循环是 CSS 动画,窗口隐藏由 globals.css 冻结清单暂停,保留进度;这里只看减少动效。
-  if (heldPhase === 'done') return <SparkleDone still={reducedMotion} />;
-  return <SparkleIndicator phase={heldPhase} still={reducedMotion} />;
+  return <HanddrawnStatusMark phase={heldPhase} still={still} />;
 }

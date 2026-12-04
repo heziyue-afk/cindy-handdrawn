@@ -8,6 +8,7 @@ import type { TokenSpeedSnapshot } from '@cindy/maker-shared/usage-format';
 import { afterEach, expect, it, vi } from 'vitest';
 import { formatSessionDuration } from '@/lib/sessionDurationFormat';
 import { useInViewport } from '@/hooks/useInViewport';
+import { HanddrawnStatusMark } from '@/features/cc-agent/HanddrawnStatusMark';
 import { RunningTokenCount } from '@/features/cc-agent/RunningTokenCount';
 import {
   RunningTokenRatePopover,
@@ -59,6 +60,7 @@ const deps = {
   // 默认闪光样式:这里的用例只关心文案、计数与隐藏时序,与可选动画无关。
   useRunningIndicatorPreference: () => ({ style: 'sparkle', setStyle: () => {} }),
   RunningIndicator: ({ reducedMotion }: { reducedMotion: boolean }) => <i data-indicator-still={String(reducedMotion)} />,
+  HanddrawnStatusMark,
   useSparkleAccent: () => undefined,
   runningTextClass: () => undefined,
   RunningText: ({ text }: { text: string }) => text,
@@ -199,7 +201,7 @@ it('shows the queued reason and hides the previous turn metrics while the queue 
   const { container } = render(<RunningStatusBar {...props} />);
   expect(screen.getByText('排队中')).toBeTruthy();
   expect(container.querySelector('[data-running-status-meta]')).toBeNull();
-  expect(screen.getByTestId('status-queued-icon')).toBeTruthy();
+  expect(container.querySelector('.handdrawn-status-mark[data-phase="queued"]')).toBeTruthy();
   expect(screen.queryByTestId('status-working-icon')).toBeNull();
 });
 
@@ -257,6 +259,7 @@ it.each([false, true])('reconnect hides stale speed and pinned history, then wai
 
   rerender(<RunningStatusBar {...measured} reconnectStatus="Reconnecting 1/5" />);
   expect(screen.getByText('Reconnecting 1/5')).toBeTruthy();
+  expect(container.querySelector('.handdrawn-status-mark[data-phase="reconnecting"]')).toBeTruthy();
   expect(screen.queryByText('Generating...')).toBeNull();
   expect(trigger()).toBeNull();
   expect(container.querySelector('[data-running-status-meta]')?.textContent).not.toContain('token');
