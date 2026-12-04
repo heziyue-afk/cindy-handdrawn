@@ -71,6 +71,7 @@ import {
   type NavRailEntry,
 } from './messageNavRailModel';
 import { forwardNavRailWheel } from './messageNavRailWheel';
+import './messageNavRailInk.css';
 
 // 乐观 pending 态的安全兜底时长,对齐 MessageStream 的 CHIP_JUMP_SAFETY_MS。
 const PENDING_SAFETY_MS = 3000;
