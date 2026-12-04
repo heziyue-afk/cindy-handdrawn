@@ -1,0 +1,3 @@
+The fruit, pigment masks and paper grain are crops and tonal adaptations of Deborah Griscom Passmore’s watercolor of the Berry peach, USDA Pomological Watercolor Collection, National Agricultural Library, POM00005183. The original is in the public domain in the United States. [Collection record and scan](https://commons.wikimedia.org/wiki/File:Pomological_Watercolor_POM00005183.jpg).
+
+The heading font is a subset of Ma Shan Zheng, copyright 2018 The Ma Shan Zheng Project Authors, distributed under the SIL Open Font License 1.1. [Original font](https://github.com/google/fonts/tree/main/ofl/mashanzheng) · [License](./OFL.txt).

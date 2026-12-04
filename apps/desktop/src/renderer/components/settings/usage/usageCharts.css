@@ -112,108 +112,141 @@
   }
 }
 
-/* The settings page owns the paper treatment. The home and sharing charts use
-   the same data marks but live outside this surface. */
-@media (forced-colors: none) {
-  :is(html[data-theme="d92864b9fa92b515766d7a49ef9844d2-local"],
-      html[data-theme="4b7d8f5592caeec44acbf155adabade0-local"]) .usage-history-paper {
-    --usage-pencil: color-mix(in srgb, var(--text-primary) 42%, var(--surface-elevated));
-    --usage-pencil-light: color-mix(in srgb, var(--text-primary) 15%, transparent);
-    --usage-wash: color-mix(in srgb, var(--usage-heatmap-high) 18%, transparent);
-
-    & .usage-paper-card {
-      position: relative;
-      border-color: color-mix(in srgb, var(--usage-pencil) 42%, transparent);
-      border-radius: 15px 10px 17px 9px / 9px 15px 10px 16px;
-      box-shadow: 1px 2px 0 var(--usage-pencil-light);
-      background-image: linear-gradient(115deg, color-mix(in srgb, var(--usage-model-2) 4%, transparent), transparent 60%);
-    }
-
-    & .usage-paper-card::before {
-      content: '';
-      position: absolute;
-      inset: -1px;
-      border: 0 solid transparent;
-      border-image: var(--peach-session-ink) 9 / 8px / 0 stretch;
-      opacity: .85;
-      pointer-events: none;
-    }
-
-    & .usage-paper-heading {
-      position: relative;
-      isolation: isolate;
-    }
-
-    & .usage-paper-heading::after {
-      content: '';
-      position: absolute;
-      z-index: -1;
-      inset: auto -2px 0;
-      height: .38em;
-      border-radius: 56% 29% 43% 24%;
-      background: var(--usage-wash);
-      transform: rotate(-1deg);
-      pointer-events: none;
-    }
-
-    & .usage-paper-stat {
-      border-radius: 9px 6px 8px 5px / 5px 8px 6px 9px;
-      box-shadow: inset 0 0 0 1px var(--usage-pencil-light);
-      background-image: linear-gradient(120deg, var(--usage-wash), transparent 80%);
-    }
-
-    & .usage-paper-stat:nth-child(even) {
-      background-image: linear-gradient(120deg, color-mix(in srgb, var(--usage-model-2) 12%, transparent), transparent 80%);
-    }
-
-    & [data-usage-mark='usage-heatmap-day'] {
-      box-shadow: inset 0 0 0 1px var(--usage-pencil-light);
-    }
-
-    & [data-usage-mark='usage-token-bar']:not(:empty) {
-      position: relative;
-    }
-
-    /* Lay the pencil strokes over the stacked fills without altering their heights. */
-    & [data-usage-mark='usage-token-bar']:not(:empty)::after {
-      content: '';
-      position: absolute;
-      inset: 0;
-      border-radius: inherit;
-      box-shadow: inset 0 0 0 1px var(--usage-pencil-light);
-      background-image: repeating-linear-gradient(125deg, transparent 0 4px, var(--usage-pencil-light) 4px 5px);
-    }
-
-    & td {
-      border-bottom-style: dashed;
-    }
-  }
+/* The Peach edition uses pigment and paper sampled from a watercolor study.
+   The ink lives on the visible marks; buttons keep the full hit and focus areas. */
+@font-face {
+  font-family: "Usage Journal";
+  src: url("./watercolor/journal-headings.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
 }
 
-/* Keep the settings plot, its model table and its portaled legend on the same pencils. */
 @media (forced-colors: none) {
   @scope (html:is([data-theme="d92864b9fa92b515766d7a49ef9844d2-local"], [data-theme="4b7d8f5592caeec44acbf155adabade0-local"])) {
     .usage-history-paper,
     body:has(.usage-history-paper) > .usage-bars-tooltip {
-      --usage-model-1: light-dark(#698d81, #90b4a4);
-      --usage-model-2: light-dark(#c87e69, #e2a18b);
-      --usage-model-3: light-dark(#b18c4f, #d1b274);
-      --usage-model-4: light-dark(#8981a6, #b3a9cc);
-      --usage-model-5: light-dark(#6485a0, #9ab6cc);
+      --usage-model-1: light-dark(#496f66, #97bcaa);
+      --usage-model-2: light-dark(#b46551, #e4a68e);
+      --usage-model-3: light-dark(#a57938, #dac087);
+      --usage-model-4: light-dark(#81759a, #bbafc9);
+      --usage-model-5: light-dark(#547792, #aac4d4);
     }
 
     .usage-history-paper {
-      --usage-heatmap-accent: light-dark(#ac6158, #e3a292);
-      --usage-heatmap-high: var(--usage-heatmap-accent);
-      --surface-chip: light-dark(#eee4d9, #423a38);
+      container: usage-journal / inline-size;
+      --usage-heatmap-accent: light-dark(#a84d43, #ec9d84);
+      --surface-chip: light-dark(#e4d9c8, #50463e);
+      --engine-badge-cc: var(--usage-model-2);
+      --engine-badge-codex: var(--usage-model-5);
+      --journal-ink: light-dark(#4e3830, #f2decb);
+      --journal-sheet: light-dark(#fbf3e3, #433b35);
+      --journal-type: "Usage Journal", var(--font-family-ui, sans-serif);
+    }
+
+    .usage-history-paper h2,
+    .usage-paper-heading {
+      font-family: var(--journal-type);
+      font-weight: 400;
+      color: var(--journal-ink);
+    }
+    .usage-history-paper h2 { font-size: 1.85rem; line-height: 1.25; }
+    .usage-paper-heading { font-size: 1.3rem; line-height: 1.35; }
+
+    .usage-paper-card {
+      position: relative;
+      border: 0;
+      border-radius: 0;
+      background: transparent;
+      padding-block: 9px 15px;
+    }
+
+    /* One sheet for the summary. Darken its fibers independently of the text. */
+    .usage-paper-card:has(.usage-paper-stat) {
+      isolation: isolate;
+      padding: 17px 20px 21px;
+      margin-block: 8px 24px;
+      background-color: var(--journal-sheet);
+      border-radius: 1.4% 1% 1.7% .9% / 4% 5% 5% 6%;
+      box-shadow: 0 2px 4px light-dark(#6a50321c, #17110e30);
+    }
+    .usage-paper-card:has(.usage-paper-stat)::before {
+      content: "";
+      position: absolute;
+      z-index: -1;
+      inset: 0;
+      border-radius: inherit;
+      background: url("./watercolor/paper.webp") repeat 0 0 / 152px 150px;
+      opacity: .24;
+      pointer-events: none;
+    }
+    @container usage-journal (min-width: 730px) {
+      .usage-paper-card:has(.usage-paper-stat) > :has(> .usage-paper-stat) {
+        display: grid;
+        grid-template-columns: 1fr 1fr 1.5fr 1.08fr .85fr;
+      }
+      .usage-paper-card:has(.usage-paper-stat) { padding-right: 144px; }
+      .usage-paper-card:has(.usage-paper-stat)::after {
+        content: "";
+        position: absolute;
+        right: 12px;
+        top: 6px;
+        bottom: 5px;
+        width: 128px;
+        background: url("./watercolor/peaches.webp") no-repeat center / contain;
+        pointer-events: none;
+      }
     }
 
     .usage-paper-stat {
       --wash: var(--usage-model-2);
-      background-color: color-mix(in srgb, var(--wash) 10%, var(--surface-elevated));
+      position: relative;
+      isolation: isolate;
+      padding: 5px 4px;
+      background: transparent;
     }
-
     .usage-paper-stat:nth-child(3n + 2) { --wash: var(--usage-model-3); }
     .usage-paper-stat:nth-child(3n) { --wash: var(--usage-model-1); }
+    .usage-paper-stat > :first-child {
+      align-self: flex-start;
+      position: relative;
+      font-size: 1.15rem;
+      font-weight: 500;
+      line-height: 1.5;
+      color: var(--journal-ink);
+    }
+    .usage-paper-stat > :first-child::before {
+      content: "";
+      position: absolute;
+      z-index: -1;
+      inset: auto -5px 0;
+      height: .52em;
+      min-width: 1.5em;
+      background: var(--wash);
+      opacity: .48;
+      mask: url("./watercolor/wash.png") center / 100% 100% no-repeat;
+      pointer-events: none;
+    }
+
+    /* Four samples from different parts of the painting share one alpha atlas per mark. */
+    .usage-history-paper [data-usage-mark="usage-heatmap-day"],
+    .usage-history-paper [data-usage-mark="usage-token-bar"]:not(:empty) {
+      mask: var(--pigment) var(--sample, 0%) center / 400% 100% no-repeat;
+    }
+    .usage-heatmap-target { --pigment: url("./watercolor/day.png"); }
+    .usage-token-plot { --pigment: url("./watercolor/pigment.png"); }
+    .usage-heatmap-target:nth-child(even), .usage-token-plot button:nth-child(even) { --sample: 33.3333%; }
+    :nth-child(3n) > .usage-heatmap-target, .usage-token-plot button:nth-child(3n) { --sample: 66.6667%; }
+    :nth-child(5n) > .usage-heatmap-target:nth-child(odd), .usage-token-plot button:nth-child(5n) { --sample: 100%; }
+
+    /* The edition also decorates generic buttons. Plot targets already have their own marks. */
+    .usage-history-paper .usage-chart-target::before,
+    .usage-history-paper .usage-chart-target::after { content: none; }
+
+    @container usage-journal (max-width: 550px) {
+      .usage-paper-card:has(.usage-paper-stat) > :has(> .usage-paper-stat) {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(110px, 100%), 1fr));
+      }
+    }
   }
 }
