@@ -278,6 +278,7 @@ async function submit(options: {
   /** 被控端 create-session 回包里没有会话 id。 */
   remoteCreateEmpty?: boolean;
   localModelIssueText?: string;
+  editionUnavailable?: boolean;
   activeModelGroup?: { type: 'route'; id: string; deviceId?: string } | null;
   activePluginEngine?: ActivePluginEngine | null;
   dlPluginEngine?: PluginEngineSelection | null;
@@ -446,6 +447,7 @@ async function submit(options: {
     hasAcknowledgedRemoteSessionSubscription: async () => true,
     setAlternateModel: vi.fn(),
     localModelIssueText: options.localModelIssueText ?? null,
+    editionUnavailable: options.editionUnavailable ?? false,
     rememberedPluginEngineDeviceId: runInNewContext(pluginEngineSelectionCode, {
       applyAlternateDraftModel,
       isDeviceLinkDraft: !!options.deviceId,
@@ -621,6 +623,15 @@ async function submit(options: {
 }
 
 describe('homepage submission to Main admission and first-message handoff', () => {
+  it.each(['send', 'goal'] as const)('keeps the draft when the chosen edition is unavailable on %s', async entry => {
+    const result = await submit({ entry, deviceId: 'dev-peach-pencil-' + 'a'.repeat(47), editionUnavailable: true });
+    expect(result.createSession).not.toHaveBeenCalled();
+    expect(result.invokeRemote).not.toHaveBeenCalled();
+    expect(result.clearDraft).not.toHaveBeenCalled();
+    if (entry === 'send') expect(result.toastWarning).toHaveBeenCalledWith('newChat.deviceSwitcher.editionUnavailable');
+    else expect(String(result.errors[0])).toContain('newChat.deviceSwitcher.editionUnavailable');
+  });
+
   // #14211, unit: exercise the real ordinary/goal submit callbacks after a confirmed
   // deletion, even if a catalog later offers the exact same source ID again.
   // The existing unavailable-source cases only covered missing catalog entries.

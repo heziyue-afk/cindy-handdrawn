@@ -16379,6 +16379,9 @@
       "requestEnded": "這則權限請求已結束或已被處理，請以最新狀態為準。"
     },
     "deviceSwitcher": {
+      "handdrawn": "手繪版",
+      "officialLocal": "本機（正式版）",
+      "editionUnavailable": "所選版本暫時無法使用。請等候重新連線，或選擇其他傳送目標。",
       "label": "裝置",
       "localHint": "在這臺電腦上執行",
       "onlineHint": "已連線，可在其上建立",

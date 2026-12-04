@@ -16565,6 +16565,9 @@
       "requestEnded": "Esta solicitação de permissão terminou ou já foi processada. Verifique o status mais recente."
     },
     "deviceSwitcher": {
+      "handdrawn": "Edição desenhada à mão",
+      "officialLocal": "Este computador (edição oficial)",
+      "editionUnavailable": "A edição selecionada está indisponível. Aguarde a reconexão ou escolha outro destino.",
       "label": "Dispositivo",
       "localHint": "Executado neste computador",
       "onlineHint": "Conectado — disponível",

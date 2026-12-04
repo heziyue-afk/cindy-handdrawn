@@ -16436,6 +16436,9 @@
       "requestEnded": "This permission request has ended or was already handled. Check the latest status."
     },
     "deviceSwitcher": {
+      "handdrawn": "Hand-drawn edition",
+      "officialLocal": "This computer (official edition)",
+      "editionUnavailable": "The selected edition is unavailable. Wait for it to reconnect or choose another destination.",
       "label": "Device",
       "localHint": "Runs on this computer",
       "onlineHint": "Connected — available",

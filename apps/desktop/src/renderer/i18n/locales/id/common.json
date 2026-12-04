@@ -16436,6 +16436,9 @@
       "requestEnded": "Permintaan izin ini sudah berakhir atau sudah ditangani. Ikuti status terbaru."
     },
     "deviceSwitcher": {
+      "handdrawn": "Edisi gambar tangan",
+      "officialLocal": "Komputer ini (edisi resmi)",
+      "editionUnavailable": "Edisi yang dipilih tidak tersedia. Tunggu hingga tersambung kembali atau pilih tujuan lain.",
       "label": "Perangkat",
       "localHint": "Berjalan di komputer ini",
       "onlineHint": "Terhubung — bisa membuat di perangkat ini",

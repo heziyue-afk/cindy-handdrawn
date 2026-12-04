@@ -16565,6 +16565,9 @@
       "requestEnded": "Cette demande d'autorisation est terminée ou a déjà été traitée. Vérifiez le dernier statut."
     },
     "deviceSwitcher": {
+      "handdrawn": "Édition dessinée à la main",
+      "officialLocal": "Cet ordinateur (édition officielle)",
+      "editionUnavailable": "L’édition sélectionnée est indisponible. Attendez sa reconnexion ou choisissez une autre destination.",
       "label": "Appareil",
       "localHint": "S'exécute sur cet ordinateur",
       "onlineHint": "Connecté : disponible",

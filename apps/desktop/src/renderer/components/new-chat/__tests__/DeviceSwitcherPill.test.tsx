@@ -53,6 +53,35 @@ describe('DeviceSwitcherPill', () => {
     expect((options[5] as HTMLButtonElement).disabled).toBe(true);
   });
 
+  const official = 'a'.repeat(64);
+  const handdrawn = 'dev-peach-pencil-' + official.slice(0, 47);
+  it.each([
+    [official, handdrawn, 'officialLocal', 'handdrawn'],
+    [handdrawn, official, 'handdrawn', 'officialLocal'],
+  ])('keeps each edition label attached to its destination from %s', (self, peer, localKey, peerKey) => {
+    const onChange = vi.fn();
+    const devices = [peer, 'b'.repeat(64)].map((deviceId) => ({
+      deviceId, name: 'Same computer name', platform: 'win32', online: true,
+    }));
+    render(<DeviceSwitcherPill selfDeviceId={self} devices={devices} value={peer} compact
+      onChange={onChange} open onOpenChange={vi.fn()} />);
+    expect(screen.getByTestId('create-agent-device-pill').textContent).toBe('newChat.deviceSwitcher.' + peerKey);
+    fireEvent.click(screen.getByRole('button', { name: new RegExp('^newChat.deviceSwitcher.' + peerKey) }));
+    expect(onChange).toHaveBeenLastCalledWith(peer, 'Same computer name');
+    fireEvent.click(screen.getByRole('button', { name: new RegExp('^newChat.deviceSwitcher.' + localKey) }));
+    expect(onChange).toHaveBeenLastCalledWith(null, null);
+    expect(screen.getByText('Same computer name')).toBeDefined();
+  });
+
+  it('keeps a missing edition visible so the user can explicitly switch or reconnect', () => {
+    render(<DeviceSwitcherPill selfDeviceId={official} devices={[]} value={handdrawn}
+      onChange={vi.fn()} open onOpenChange={vi.fn()} />);
+    const rows = screen.getAllByTestId('create-agent-device-option') as HTMLButtonElement[];
+    expect(rows[0].disabled).toBe(false);
+    expect(rows[1].disabled).toBe(true);
+    expect(rows[1].textContent).toContain('newChat.deviceSwitcher.handdrawn');
+  });
+
   it('places newly online device ahead of offline peers without explicit recency data', () => {
     render(
       <DeviceSwitcherPill
