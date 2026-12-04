@@ -8,6 +8,7 @@ import type { TokenSpeedSnapshot } from '@cindy/maker-shared/usage-format';
 import { afterEach, expect, it, vi } from 'vitest';
 import { formatSessionDuration } from '@/lib/sessionDurationFormat';
 import { useInViewport } from '@/hooks/useInViewport';
+import { RunningText } from '@/features/cc-agent/RunningStatusText';
 import { HanddrawnStatusMark } from '@/features/cc-agent/HanddrawnStatusMark';
 import { RunningTokenCount } from '@/features/cc-agent/RunningTokenCount';
 import {
@@ -63,7 +64,7 @@ const deps = {
   HanddrawnStatusMark,
   useSparkleAccent: () => undefined,
   runningTextClass: () => undefined,
-  RunningText: ({ text }: { text: string }) => text,
+  RunningText,
   resolveRunningIndicatorPhase: () => 'thinking',
   RunningTokenCount,
   localizeAgentStatus: (status: string) => status,
@@ -109,7 +110,10 @@ const RunningStatusBar = new Function(
   tokenSpeed?: TokenSpeedSnapshot;
 }>;
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  deps.useReducedMotion.mockReturnValue(true);
+});
 
 // 文件页收起聊天 rail 时组件仍挂载、任务仍在跑:图标要停在静态帧、文字动画也要摘掉,不能继续逐帧绘制。
 it('keeps the running icon still while the session view is not visible', () => {
@@ -120,12 +124,12 @@ it('keeps the running icon still while the session view is not visible', () => {
   };
   const { container, rerender } = render(<RunningStatusBar {...props} />);
   const still = () => container.querySelector('[data-indicator-still]')!.getAttribute('data-indicator-still');
-  const textClass = () => container.querySelector('[data-running-status-text]')!.className;
+  const textStill = () => container.querySelector('.handdrawn-status-text')!.getAttribute('data-still');
   expect(still()).toBe('false');
-  expect(textClass()).toContain('status-bar-shimmer');
+  expect(textStill()).toBe('false');
   rerender(<RunningStatusBar {...props} viewVisible={false} />);
   expect(still()).toBe('true');
-  expect(textClass()).not.toContain('status-bar-shimmer');
+  expect(textStill()).toBe('true');
 });
 
 // 面板撑满等入口没有上报 viewVisible:状态栏自己落在视口外(IntersectionObserver)时也要停。
@@ -154,42 +158,20 @@ it('keeps the running icon still when the status row leaves the viewport', () =>
   }
 });
 
-// Unit, DESIGN.md §14.4 and #11299: interrupt an active shimmer with another
-// cycle pending. The old source check missed the rendered restart and replay.
-it.each(['reduced motion', 'reconnect', 'queued input'] as const)(
-  'restarts the status shimmer without replaying an old cycle after %s',
-  (interruption) => {
-    deps.useReducedMotion.mockReturnValue(false);
-    try {
-      const props = {
-        visible: true, status: 'Thinking', startedAt: 1, tokenUsage: 1,
-        outputTokens: 0, generationDurationMs: 0,
-      };
-      const { container, rerender } = render(<RunningStatusBar {...props} />);
-      // 呼吸的重挂载在状态文字上(图标自己在动,不跟着重挂载),所以看文字元素是否被替换。
-      const statusLabel = () => container.querySelector('[data-running-status-text]')!;
-      const playing = statusLabel();
-      const updated = { ...props, tokenUsage: 2 };
-      rerender(<RunningStatusBar {...updated} />);
-      expect(statusLabel()).toBe(playing);
-
-      deps.useReducedMotion.mockReturnValue(interruption === 'reduced motion');
-      rerender(<RunningStatusBar {...updated}
-        reconnectStatus={interruption === 'reconnect' ? 'Reconnecting' : null}
-        queuedWaiting={interruption === 'queued input'} />);
-      expect(statusLabel()).toBe(playing);
-
-      deps.useReducedMotion.mockReturnValue(false);
-      rerender(<RunningStatusBar {...updated} />);
-      const restarted = statusLabel();
-      expect(restarted).not.toBe(playing);
-      fireEvent.animationEnd(restarted);
-      expect(statusLabel()).toBe(restarted);
-    } finally {
-      deps.useReducedMotion.mockReturnValue(true);
-    }
-  },
-);
+// Unit: a counter tick during a handwritten label must not lift the pen or restart its strokes.
+it('restarts the lettering only when the displayed words change', () => {
+  const props = { visible: true, status: '正在思考…', startedAt: 1, tokenUsage: 1,
+    outputTokens: 0, generationDurationMs: 0 };
+  const { container, rerender } = render(<RunningStatusBar {...props} />);
+  const stroke = () => container.querySelector('.handdrawn-status-glyph path');
+  const first = stroke();
+  expect(first).toBeTruthy();
+  rerender(<RunningStatusBar {...props} tokenUsage={2} />);
+  expect(stroke()).toBe(first);
+  rerender(<RunningStatusBar {...props} status="正在生成…" />);
+  expect(stroke()).not.toBe(first);
+  expect(screen.getByText('正在生成…')).toBeTruthy();
+});
 
 // #11299:队列里还有没派发的消息时,底部状态栏要说明在等什么,并且不能把上一轮
 // 的计时 / token 当成当前这轮的指标显示出来;图标也要与「正在处理」区分开。
@@ -406,6 +388,7 @@ it.each([
   ['only long-lived services left', 2, 0, false, 'chat.backgroundActivity.bashServiceStatus', false],
   ['a plugin engine still working after its answer', 0, 0, true, 'chat.backgroundActivity.pluginEngineStatus', true],
 ] as const)('background commands: %s', (_label, total, working, pluginEngine, statusKey, shimmers) => {
+  deps.useReducedMotion.mockReturnValue(false);
   const Bar = RunningStatusBar as React.ComponentType<Record<string, unknown>>;
   const { container } = render(<Bar
     visible status="Done" startedAt={1} tokenUsage={0} outputTokens={0} generationDurationMs={0}
@@ -413,7 +396,7 @@ it.each([
     backgroundPluginEngine={pluginEngine}
   />);
   expect(screen.getByText(statusKey)).toBeTruthy();
-  expect(container.querySelector('.status-bar-shimmer') !== null).toBe(shimmers);
+  expect(container.querySelector('.handdrawn-status-text')?.getAttribute('data-still')).toBe(String(!shimmers));
 });
 
 it('shows streamed token count while tokenSpeed is warming up with rate 0', () => {
