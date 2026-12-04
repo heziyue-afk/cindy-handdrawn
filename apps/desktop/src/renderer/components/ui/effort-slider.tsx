@@ -218,23 +218,24 @@ export function EffortSlider({
           'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]',
         )}
       >
-        <div className="absolute inset-x-0 h-3 rounded-full bg-[var(--slider-track)]" />
+        <div data-effort-track className="absolute inset-x-0 h-3 rounded-full bg-[var(--slider-track)]" />
         <div
           data-effort-fill
           className="absolute left-0 z-[1] h-3 rounded-full"
-          style={{ width: `${percent}%`, backgroundColor: color, transition }}
+          style={{ width: `${percent}%`, backgroundColor: `var(--effort-pencil-color, ${color})`, transition }}
         />
         {stops.map((stop, index) =>
           index === 0 || index === lastIndex ? null : (
             <div
               key={stop}
+              data-effort-stop
               aria-hidden
               // 档位停点:设计稿是「用面板底色打孔」的实心点(color-mix(card 65%)),
               // 之前用 opacity 让它糊在轨道色里,拖动时几乎看不见档位在哪。
               className="absolute z-[2] h-[5px] w-[5px] -translate-x-1/2 rounded-full"
               style={{
                 left: `${(index / lastIndex) * 100}%`,
-                backgroundColor: 'color-mix(in srgb, var(--model-dropdown-bg) 65%, transparent)',
+                backgroundColor: 'var(--effort-stop-ink, color-mix(in srgb, var(--model-dropdown-bg) 65%, transparent))',
               }}
             />
           ),
@@ -246,10 +247,10 @@ export function EffortSlider({
           )}
           style={{
             left: `${percent}%`,
-            backgroundColor: color,
+            backgroundColor: `var(--effort-pencil-color, ${color})`,
             // 设计稿的滑块「描边环」:2.5px 面板底色描边 + 4px 同色 22% 外晕。
             // 外晕是滑块在深浅两种轨道色上都能被一眼找到的原因,不是装饰。
-            boxShadow: `0 0 0 4px color-mix(in srgb, ${color} 22%, transparent)`,
+            boxShadow: `var(--effort-thumb-shadow, 0 0 0 4px color-mix(in srgb, ${color} 22%, transparent))`,
             transition: `${live ? '' : 'left var(--motion-base) var(--motion-ease-out), background-color var(--motion-base) var(--motion-ease-out), '}width var(--motion-fast) var(--motion-ease-out), height var(--motion-fast) var(--motion-ease-out), box-shadow var(--motion-fast) var(--motion-ease-out)`,
           }}
         >

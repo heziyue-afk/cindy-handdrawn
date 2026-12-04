@@ -113,7 +113,7 @@ export function EffortQuickMenu({
                 <span
                   aria-hidden
                   className="h-1.5 w-1.5 shrink-0 rounded-full transition-colors duration-[var(--motion-fast)] ease-[var(--motion-ease-out)]"
-                  style={{ backgroundColor: effortTierColor(labelEffort) }}
+                  style={{ backgroundColor: `var(--effort-pencil-color, ${effortTierColor(labelEffort)})` }}
                 />
                 <span className="truncate">{labelOf(labelEffort)}</span>
                 {recommended === labelEffort && (

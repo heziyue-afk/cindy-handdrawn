@@ -128,6 +128,60 @@
     --peach-paper-tab: #5e4541;
   }
   :is(html[data-theme="d92864b9fa92b515766d7a49ef9844d2-local"], html[data-theme="4b7d8f5592caeec44acbf155adabade0-local"]) {
+    [data-effort-quick-menu] {
+      --effort-pencil-color: var(--accent-cta-bg);
+      [data-effort-quick-value] > [aria-hidden] {
+        box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent-pure-cta-fg) 28%, transparent);
+      }
+    }
+    [data-effort-quick-menu] .cindy-effort-slider {
+      --effort-stop-ink: color-mix(in srgb, var(--text-primary) 56%, var(--model-dropdown-bg));
+      --effort-thumb-shadow: none;
+
+      [data-effort-track] {
+        height: 2px;
+        border-radius: 45% 3px 35% 2px;
+        background: var(--effort-stop-ink);
+      }
+      [data-effort-fill] {
+        height: 8px;
+        mask: url("./effort-pencil-stroke.svg") left top / 56px 300% repeat-x;
+      }
+      [data-effort-stop],
+      [data-effort-track]::before,
+      [data-effort-track]::after {
+        width: 1.5px;
+        height: 8px;
+        border-radius: 60% 35% 45% 30%;
+        rotate: 5deg;
+      }
+      [data-effort-track]::before,
+      [data-effort-track]::after {
+        content: "";
+        position: absolute;
+        top: -3px;
+        background: var(--effort-stop-ink);
+      }
+      [data-effort-track]::before { left: 0; }
+      [data-effort-track]::after { right: 0; }
+      [data-effort-thumb] {
+        border: 1.5px solid var(--peach-pencil-edge);
+        border-radius: 47% 54% 48% 53% / 55% 46% 54% 45%;
+      }
+      [data-effort-thumb]::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        background: color-mix(in srgb, var(--accent-pure-cta-fg) 64%, transparent);
+        mask: url("./effort-pencil-thumb.svg") left top / 100% 300% no-repeat;
+      }
+      @media (prefers-reduced-motion: no-preference) {
+        &[data-dragging] [data-effort-fill],
+        &[data-dragging] [data-effort-thumb]::before {
+          animation: effort-pencil-redraw 540ms step-end infinite;
+        }
+      }
+    }
     .cindy-slider[data-setting-id]:not(.cindy-slider-media) {
       &[data-orientation="horizontal"] .cindy-slider-track { height: 4px; }
       & .cindy-slider-track {
@@ -143,4 +197,11 @@
       }
     }
   }
+}
+
+/* Each strip contains three drawings. Only the ink changes frame during a drag. */
+@keyframes effort-pencil-redraw {
+  0%, 100% { mask-position: 0% 0%; }
+  33.333% { mask-position: 0% 50%; }
+  66.667% { mask-position: 0% 100%; }
 }
