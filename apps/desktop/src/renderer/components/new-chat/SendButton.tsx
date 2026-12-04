@@ -157,7 +157,7 @@ export const SendButton = forwardRef<HTMLButtonElement, SendButtonProps>(functio
           <span
             aria-hidden
             className={cn(
-              'pointer-events-none absolute inset-0 rounded-full bg-[var(--send-btn-bg)]',
+              'composer-send-companion-fill pointer-events-none absolute inset-0 rounded-full bg-[var(--send-btn-bg)]',
               'transition-opacity duration-[var(--motion-enter)] ease-[var(--motion-ease-move)]',
               !disabled &&
                 'group-hover/composer-action:bg-[var(--send-btn-hover-bg)] group-active/composer-action:bg-[var(--send-btn-pressed-bg)]',
