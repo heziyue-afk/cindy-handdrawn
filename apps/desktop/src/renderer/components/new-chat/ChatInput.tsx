@@ -1,5 +1,6 @@
 import '@/styles/chatContentDirection.css';
 import './composerButtonMarks.css';
+import { useComposerChoice } from './composerChoice';
 import {
   useCallback,
   useEffect,
@@ -1482,6 +1483,8 @@ export function ChatInput({
   // call sites keep working unchanged; NewMakerDraftRoute passes an explicit
   // sentinel to keep the transient draft alive across sidebar switches.
   const storageKey = draftKey ?? sessionId;
+  const [confirmedDirectory, confirmDirectory] = useComposerChoice(storageKey ?? null, 'directory');
+  const [confirmedPermission, confirmPermission] = useComposerChoice(storageKey ?? null, 'permission');
   const composerActionSessionId = sessionId && storageKey === sessionId && deviceLinkDeviceId === null &&
     !remoteHostId && !effectiveAgentDeviceId && !sharedGuest && !getSessionDeviceId(sessionId) ? sessionId : null;
   const pluginUiCandidates = usePluginUiComposerCandidates(composerActionSessionId !== null);
@@ -5779,6 +5782,12 @@ export function ChatInput({
     handleComposerSuggestionOpenChange(true);
     setAddDirViewOpen(true);
   };
+  const applyDirectoryChoice = useCallback(async (next: string[]) => {
+    if (!onWritableDirsChange) return;
+    await onWritableDirsChange(next);
+    const added = next.find(dir => !writableDirs?.includes(dir));
+    if (added) confirmDirectory(added);
+  }, [onWritableDirsChange, writableDirs, confirmDirectory]);
   const handleAddRecentDir = useCallback(
     async (option: FolderPickerOption) => {
       if (!onWritableDirsChange || !writableGrantScope) return;
@@ -5787,11 +5796,11 @@ export function ChatInput({
         writableDirs: writableDirs ?? [],
         otherDirs: extraDirs ?? [],
         writableGrantScope,
-        onChange: onWritableDirsChange,
+        onChange: applyDirectoryChoice,
       });
       closeComposerSuggestionPanel();
     },
-    [closeComposerSuggestionPanel, extraDirs, onWritableDirsChange, writableDirs, writableGrantScope],
+    [applyDirectoryChoice, closeComposerSuggestionPanel, extraDirs, onWritableDirsChange, writableDirs, writableGrantScope],
   );
   const handleBrowseExtraDir = useCallback(async () => {
     if (!onWritableDirsChange || !writableGrantScope) return;
@@ -5800,7 +5809,7 @@ export function ChatInput({
       otherDirs: extraDirs ?? [],
       workingDir,
       writableGrantScope,
-      onChange: onWritableDirsChange,
+      onChange: applyDirectoryChoice,
       confirm: confirmDialog,
       parentDirectoryConfirm: {
         title: t('extraDirs.writableParentConfirmTitle'),
@@ -5812,6 +5821,7 @@ export function ChatInput({
     // 取消或未加入时留在二级页，用户可以改选最近目录。
     if (added) closeComposerSuggestionPanel();
   }, [
+    applyDirectoryChoice,
     closeComposerSuggestionPanel,
     confirmDialog,
     extraDirs,
@@ -9407,12 +9417,13 @@ export function ChatInput({
         }
         // SSoT: notify parent so it refreshes `session.permissionMode` → props update.
         onPermissionModeDidChange?.(newMode);
+        confirmPermission(newMode);
       } catch (err) {
         log.warn('permission change failed:', err);
         toast.error(t('newChat.chatInput.permissionSwitchFailed'));
       }
     },
-    [sessionId, onPermissionModeDidChange, t, confirmDialog, settingsLocked],
+    [sessionId, onPermissionModeDidChange, confirmPermission, t, confirmDialog, settingsLocked],
   );
   useEffect(() => {
     handlePermissionModeChangeRef.current = handlePermissionModeChange;
@@ -10207,6 +10218,7 @@ export function ChatInput({
                 )}
                 {/* 「+」只负责合成打开统一建议面板；内容与输入 @ 完全共用。 */}
                 <ExtraDirsButton
+                  confirmedChoice={!!confirmedDirectory && !!writableDirs?.includes(confirmedDirectory)}
                   extraDirsCount={
                     countUserExtraDirs(extraDirs ?? []) + countUserExtraDirs(writableDirs ?? [])
                   }
@@ -10279,6 +10291,7 @@ export function ChatInput({
                 <div className={cn('min-w-0 shrink', sessionId && '-ml-1')}>
                   <PermissionSelector
                     footer={sessionId && !getSessionDeviceId(sessionId) && !deviceLinkDeviceId && !sharedGuest ? <PluginWriteAccessRecovery key={sessionId} sessionId={sessionId} onGranted={onPermissionModeDidChange} /> : undefined}
+                    confirmedChoice={confirmedPermission === activePermissionMode}
                     permissionMode={activePermissionMode}
                     onPermissionModeChange={handlePermissionModeChange}
                     vendorKey={vendorKey}
@@ -10355,6 +10368,7 @@ export function ChatInput({
                 >
                   {!sessionModelLoading && <ModelSelector
                     purpose="chat"
+                    choiceScope={storageKey ?? null}
                     draftModelPending={draftModelPending}
                     openRequest={modelPickerRequest}
                     toggleRequest={shortcutModelPickerToggleRequest}

@@ -34,6 +34,7 @@ export function EffortSlider({
   recommended,
   labelOf,
   onChange,
+  onConfirmCurrent,
   disabled = false,
   showBubble = true,
   endLabels = 'dragging',
@@ -49,6 +50,7 @@ export function EffortSlider({
   /** 档位 → 显示文案(i18n,绝不入库)。 */
   labelOf: (effort: Effort) => string;
   onChange: (effort: Effort) => void;
+  onConfirmCurrent?: (effort: Effort) => void;
   disabled?: boolean;
   /** false = 不画滑块上方的档位气泡(调用方自己在别处写当前档名,配合 onPreviewChange)。 */
   showBubble?: boolean;
@@ -103,8 +105,9 @@ export function EffortSlider({
     (index: number) => {
       const next = stops[Math.min(lastIndex, Math.max(0, index))];
       if (next && next !== value) onChange(next);
+      else if (next) onConfirmCurrent?.(next);
     },
-    [lastIndex, onChange, stops, value],
+    [lastIndex, onChange, onConfirmCurrent, stops, value],
   );
 
   // pointerup 挂在 document 上:拖出滑杆范围松手也要收尾,否则 dragging 态卡住、

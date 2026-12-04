@@ -23,6 +23,7 @@ export interface CollaborationMenuConfig {
 }
 
 export interface ExtraDirsButtonProps {
+  confirmedChoice?: boolean;
   extraDirsCount: number;
   hasReferenceDirs: boolean;
   open: boolean;
@@ -40,6 +41,7 @@ export interface ExtraDirsButtonProps {
  * 共用 AtMentionPanel，避免再次维护独立菜单实现。
  */
 export function ExtraDirsButton({
+  confirmedChoice,
   extraDirsCount,
   hasReferenceDirs,
   open,
@@ -78,9 +80,8 @@ export function ExtraDirsButton({
             onMouseDown={(event) => event.preventDefault()}
             onClick={() => onOpenChange(!open)}
             aria-expanded={open}
-            aria-pressed={open}
-            data-composer-mark={count > 0 && hasReferenceDirs ? 'line' : 'circle'}
-            data-composer-choice={count > 0 && hasReferenceDirs ? '' : undefined}
+            data-composer-mark={count > 0 && hasReferenceDirs ? 'frame' : 'circle'}
+            data-composer-choice={confirmedChoice ? '' : undefined}
             data-composer-suggestion-trigger
             className={cn(
               'flex h-[30px] shrink-0 items-center rounded-full border border-transparent',
