@@ -113,7 +113,7 @@ export function EffortQuickMenu({
                 <span
                   aria-hidden
                   className="h-1.5 w-1.5 shrink-0 rounded-full transition-colors duration-[var(--motion-fast)] ease-[var(--motion-ease-out)]"
-                  style={{ backgroundColor: effortTierColor(labelEffort) }}
+                  style={{ backgroundColor: `var(--effort-pencil-color, ${effortTierColor(labelEffort)})` }}
                 />
                 <span className="truncate">{labelOf(labelEffort)}</span>
                 {recommended === labelEffort && (
@@ -187,7 +187,7 @@ export function EffortQuickMenu({
 
 /** 浮层卡片的材质:与模型配置浮层同一套(12px 容器、菜单阴影、共享菜单面板底色)。 */
 export const EFFORT_QUICK_MENU_SURFACE_CLASS = cn(
-  'w-auto rounded-xl border p-3 shadow-[shadow:var(--shadow-menu)]',
+  'effort-quick-surface w-auto rounded-xl border p-3 shadow-[shadow:var(--shadow-menu)]',
   'border-[var(--cmd-palette-border)] bg-[var(--cmd-palette-bg)]',
 );
 
