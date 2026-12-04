@@ -189,3 +189,31 @@
     }
   }
 }
+
+/* Keep the settings plot, its model table and its portaled legend on the same pencils. */
+@media (forced-colors: none) {
+  @scope (html:is([data-theme="d92864b9fa92b515766d7a49ef9844d2-local"], [data-theme="4b7d8f5592caeec44acbf155adabade0-local"])) {
+    .usage-history-paper,
+    body:has(.usage-history-paper) > .usage-bars-tooltip {
+      --usage-model-1: light-dark(#698d81, #90b4a4);
+      --usage-model-2: light-dark(#c87e69, #e2a18b);
+      --usage-model-3: light-dark(#b18c4f, #d1b274);
+      --usage-model-4: light-dark(#8981a6, #b3a9cc);
+      --usage-model-5: light-dark(#6485a0, #9ab6cc);
+    }
+
+    .usage-history-paper {
+      --usage-heatmap-accent: light-dark(#ac6158, #e3a292);
+      --usage-heatmap-high: var(--usage-heatmap-accent);
+      --surface-chip: light-dark(#eee4d9, #423a38);
+    }
+
+    .usage-paper-stat {
+      --wash: var(--usage-model-2);
+      background-color: color-mix(in srgb, var(--wash) 10%, var(--surface-elevated));
+    }
+
+    .usage-paper-stat:nth-child(3n + 2) { --wash: var(--usage-model-3); }
+    .usage-paper-stat:nth-child(3n) { --wash: var(--usage-model-1); }
+  }
+}
