@@ -42,6 +42,10 @@
 
     &[data-state='checked'] { --switch-fill: 100%; }
 
+    & > .cindy-switch-thumb[data-state='unchecked'] {
+      background-color: var(--switch-thumb-on);
+    }
+
     /* The fill sits behind the thumb. Its rounded clip leaves the focus ring
        and the larger ::after pointer target outside the track intact. */
     &::before {
