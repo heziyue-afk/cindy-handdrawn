@@ -54,13 +54,29 @@
       inset: -2px;
       border-radius: inherit;
       pointer-events: none;
-      background: var(--switch-track-on) url('./switch-fill.svg') center / 100% 100% no-repeat;
+      background: var(--switch-track-on) url('./switch-fill.svg') left center / 300% 100% no-repeat;
       clip-path: inset(0 calc(100% - var(--switch-drag-fill, var(--switch-fill, 0%))) 0 0);
     }
     @media (prefers-reduced-motion: no-preference) {
+      &[data-pencil-hover]:hover:not(:disabled)::before {
+        animation: switch-pencil-frames 720ms steps(3, jump-none) infinite;
+      }
+
+      /* The empty half of an off switch is on the right. Keep the track neutral. */
+      &[data-pencil-hover]:hover:not(:disabled)[data-state='unchecked']::before {
+        background-color: transparent;
+        clip-path: none;
+        transform: rotate(180deg);
+      }
+
       &:not(:has(> [data-dragging]))::before {
         transition: clip-path var(--motion-fast) var(--motion-ease-out);
       }
     }
   }
+}
+
+@keyframes switch-pencil-frames {
+  from { background-position-x: 0%; }
+  to { background-position-x: 100%; }
 }
