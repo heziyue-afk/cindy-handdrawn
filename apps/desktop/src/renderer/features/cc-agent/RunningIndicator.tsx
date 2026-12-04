@@ -550,9 +550,15 @@ export function RunningIndicator({
   reducedMotion: boolean;
 }) {
   const appHidden = useAppHidden();
-  const heldPhase = useHeldPhase(phase);
   const still = reducedMotion || appHidden;
-  if (variant === 'orb') return <OrbIndicator phase={heldPhase} still={still} />;
-  if (variant === 'cat') return <CatIndicator phase={heldPhase} still={still} />;
-  return <HanddrawnStatusMark phase={heldPhase} still={still} />;
+  if (variant === 'sparkle') return <HanddrawnStatusMark phase={phase} still={still} />;
+  return <HeldIndicator variant={variant} phase={phase} still={still} />;
+}
+
+function HeldIndicator({ variant, phase, still }: {
+  variant: 'orb' | 'cat'; phase: RunningIndicatorPhase; still: boolean;
+}) {
+  const heldPhase = useHeldPhase(phase);
+  return variant === 'orb' ? <OrbIndicator phase={heldPhase} still={still} />
+    : <CatIndicator phase={heldPhase} still={still} />;
 }

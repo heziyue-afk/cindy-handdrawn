@@ -100,7 +100,7 @@ function RunningIndicatorPreview({ style }: { style: RunningIndicatorStyle }) {
     >
       <RunningIndicator variant={style} phase={current.phase} reducedMotion={reducedMotion || !inViewport} />
       <span className={cn('truncate', inViewport && runningTextClass(style, textState))}>
-        <RunningText style={style} state={textState} text={t(current.labelKey)} />
+        <RunningText style={style} state={textState} text={t(current.labelKey)} still={reducedMotion || !inViewport} />
       </span>
     </div>
   );

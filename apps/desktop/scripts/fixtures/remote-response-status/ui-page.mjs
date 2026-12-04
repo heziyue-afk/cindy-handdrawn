@@ -28,11 +28,30 @@ export default {
       for (const [label, phase] of [['Generating...', 'writing'], ['Searching web...', 'searching'], ['Done', 'done']]) {
         await page.getByRole('button', { name: label, exact: true }).click();
         await page.locator(`.handdrawn-status-mark[data-phase="${phase}"][data-drew="${phase}"]`).waitFor();
+        const lettering = page.locator('.handdrawn-status-text');
+        const strokeCount = await lettering.locator('path, .handdrawn-status-letter').count();
+        if (strokeCount < 1) throw new Error('Missing handwritten status label');
+        if (phase === 'writing') {
+          // Freeze the real CSS timelines mid-word so both themes show actual pen progress.
+          const frame = await page.locator('[data-running-status-label]').evaluate(el => {
+            const animations = el.getAnimations({ subtree: true });
+            for (const animation of animations) {
+              animation.pause();
+              animation.currentTime = 640;
+            }
+            const strokes = [...el.querySelectorAll('.handdrawn-status-text path')];
+            return strokes.map(path => parseFloat(getComputedStyle(path).strokeDashoffset));
+          });
+          if (ui.locale === 'zh-CN' && !(frame.some(value => value === 0) && frame.some(value => value === 1))) {
+            throw new Error('Expected earlier glyph strokes in ink and later strokes still unwritten');
+          }
+          await ui.capture('mid-word');
+        }
       }
       await page.emulateMedia({ reducedMotion: 'reduce' });
       await page.getByRole('button', { name: 'Generating...', exact: true }).click();
       await page.locator('.handdrawn-status-mark[data-phase="writing"]').waitFor();
-      if (await mark.locator('path').evaluateAll(paths => paths.some(p => getComputedStyle(p).animationName !== 'none'))) {
+      if (await page.locator('[data-running-status-label]').evaluate(el => el.getAnimations({ subtree: true }).length > 0)) {
         throw new Error('Reduced motion must show the completed strokes immediately');
       }
       await page.getByText(await ui.t('ccAgent.agentStatus.generating'), { exact: true }).waitFor();

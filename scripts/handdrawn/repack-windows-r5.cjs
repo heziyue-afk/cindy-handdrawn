@@ -65,7 +65,8 @@ try {
   fs.appendFileSync(path.join(work, 'base/peach.patch'), noticePatch);
   const statusSource = 'apps/desktop/src/renderer/features/cc-agent/';
   const statusPatch = execFileSync('git', ['diff', '--no-ext-diff', '9ff67ad0', 'HEAD', '--',
-    ...['RunningIndicator.tsx', 'CCAgentSessionView.tsx', 'HanddrawnStatusMark.tsx', 'handdrawnStatus.css']
+    'apps/desktop/src/renderer/components/settings/StreamFadeSection.tsx',
+    ...['RunningIndicator.tsx', 'RunningStatusText.tsx', 'CCAgentSessionView.tsx', 'HanddrawnStatusMark.tsx', 'HanddrawnStatusText.tsx', 'handdrawnStatus.css']
       .map(file => statusSource + file)], { cwd: root });
   if (!statusPatch.includes('handdrawn-status-write')) throw Error('Missing hand-drawn status animation');
   fs.appendFileSync(path.join(work, 'base/peach.patch'), statusPatch);

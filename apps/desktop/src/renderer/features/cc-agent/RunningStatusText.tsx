@@ -8,6 +8,7 @@
  * - 像素猫:奶油琥珀(.status-text-cat);运行中末尾省略号拆成三个依次小跳的点。
  */
 
+import { HanddrawnStatusText } from './HanddrawnStatusText';
 import { useMemo, type CSSProperties, type ReactNode } from 'react';
 
 import { useIsDarkMode } from '@/components/markdown/useIsDarkMode';
@@ -37,11 +38,14 @@ export function RunningText({
   style,
   state,
   text,
+  still,
 }: {
   style: RunningIndicatorStyle;
   state: RunningTextState | null;
   text: string;
+  still: boolean;
 }): ReactNode {
+  if (style === 'sparkle') return <HanddrawnStatusText key={text} text={text} done={state === 'done'} still={still} />;
   const ellipsis = style === 'cat' && state === 'active' ? /(?:\.{3}|…)$/.exec(text) : null;
   if (!ellipsis) return text;
   return (

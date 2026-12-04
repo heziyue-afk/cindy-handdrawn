@@ -8254,9 +8254,8 @@ export function RunningStatusBar({
   const { t } = useTranslation();
   const reducedMotion = useReducedMotion();
   // 设置 → 外观 → 回复动效 → 状态动画:左侧图标按样式与运行阶段换动作,文字配色见 RunningStatusText。
-  // 文字的 cadenced 呼吸只在手绘样式下保留;光球 / 像素猫自己的动画已足够醒目。
   const { style: indicatorStyle } = useRunningIndicatorPreference();
-  const shimmerText = indicatorStyle === 'sparkle';
+  const handdrawn = indicatorStyle === 'sparkle';
   const sparkleAccent = useSparkleAccent(indicatorStyle);
   // `showContent` controls whether real content is rendered. During the short
   // linger/fade window we keep the row's height stable; once it is fully idle the
@@ -8321,7 +8320,7 @@ export function RunningStatusBar({
   // 只剩长驻服务:任务已经做完,不再呼吸,免得看起来还在干活。
   const backgroundServiceOnly =
     backgroundTasksRunning && backgroundBashOnlyCount > 0 && backgroundBashWorkCount === 0;
-  // 运行中且不是「只剩长驻服务」:文字取强调色,手绘模式下按产出呼吸。
+  // 运行中且不是「只剩长驻服务」:文字取强调色,手绘模式随文案换笔迹。
   // 压缩上下文 / 后台子任务的区分(F-COMPACT-1)由状态动画按阶段换动作表达。
   const statusActive = !isHidden && viewVisible && !isDone && visible && !reconnecting && !queuedWaiting && !backgroundServiceOnly;
   // 完成那一刻(隐藏时一律摘动画类,见左段 className 注释)。
@@ -8332,53 +8331,6 @@ export function RunningStatusBar({
     minimumSeconds: 0,
     alwaysShowRemainder: true,
   });
-
-  // Cadenced shimmer(DESIGN.md §14.4):status-shimmer 已是一次性动画,这里在
-  // 每次真实动静(状态文案变化 / token 计数推进)时通过 key 重挂载触发一次呼吸。
-  // 播放期间到达的动静只置 pending,onAnimationEnd 再连播一次 —— 产出密集时是
-  // 连续呼吸(节奏 = 动画时长),静默期(长 thinking / 等待工具)常亮不动。
-  // 视觉语义从「固定心跳 = 在运行」变为「呼吸 = 正在产出」;也让运行指示
-  // 不再依赖 infinite 循环。
-  const [shimmerCycle, setShimmerCycle] = useState(0);
-  const shimmerPlayingRef = useRef(false);
-  const shimmerPendingRef = useRef(false);
-  const handleShimmerEnd = useCallback(() => {
-    shimmerPlayingRef.current = false;
-    if (shimmerPendingRef.current) {
-      shimmerPendingRef.current = false;
-      shimmerPlayingRef.current = true;
-      setShimmerCycle((n) => n + 1);
-    }
-  }, []);
-  useEffect(() => {
-    // suppressContent、会话视图不可见或 reduced-motion 期间 shimmer 类/动画被摘，
-    // onAnimationEnd 不会到来。立即清零播放态，确保运行期关闭减弱动效后
-    // 下一次真实动静能重新触发呼吸，不必等 visible 先变 false。
-    if (!visible || !viewVisible || suppressContent || reducedMotion || reconnecting || queuedWaiting || !shimmerText) {
-      // 运行结束把播放态清零,下一轮 turn 的首次动静立即触发而不是误判在播。
-      shimmerPlayingRef.current = false;
-      shimmerPendingRef.current = false;
-      return;
-    }
-    if (shimmerPlayingRef.current) {
-      shimmerPendingRef.current = true;
-      return;
-    }
-    shimmerPlayingRef.current = true;
-    setShimmerCycle((n) => n + 1);
-  }, [
-    visible,
-    viewVisible,
-    suppressContent,
-    reducedMotion,
-    reconnecting,
-    queuedWaiting,
-    shimmerText,
-    status,
-    tokenUsage,
-    outputTokens,
-    generationDurationMs,
-  ]);
 
   // Host speed counts and times generation itself; usage counters stay the fallback.
   const rateOutputTokens = tokenSpeed?.tokens ?? outputTokens;
@@ -8470,14 +8422,14 @@ export function RunningStatusBar({
           // 长期累积会复刻 0f8fa84 那次 breathing 在 :root 的内存泄漏。
           // 完成:手绘整段取强调色,对勾逐笔画出;光球 / 猫在自己的动画里收尾。整段不缩放——
           // 段落很宽,以中心缩放会让图标往左一跳。
-          showDone && shimmerText && 'status-bar-done',
+          showDone && handdrawn && 'status-bar-done',
         )}
         // 笔迹颜色改写 --status-bar-accent:图标、呼吸与完成都取这个变量,一处生效。
         style={textState && sparkleAccent ? { ...fadeStyle, ...sparkleAccent } : fadeStyle}
         aria-hidden={isHidden}
         data-running-status-label
       >
-        {shimmerText && (reconnecting || (queuedWaiting && !isDone)) ? (
+        {handdrawn && (reconnecting || (queuedWaiting && !isDone)) ? (
           <HanddrawnStatusMark phase={reconnecting ? 'reconnecting' : 'queued'}
             still={reducedMotion || isHidden || !viewVisible} />
         ) : reconnecting ? (
@@ -8497,18 +8449,14 @@ export function RunningStatusBar({
           />
         )}
         <span
-          // cadenced shimmer 只挂在文字上:key 重挂载 = 重播一次呼吸(见上方 shimmerCycle 说明)。
-          // 图标自己在动,不跟着重挂载,否则笔画 / canvas / 猫每次产出都会从头开始。
-          key={shimmerCycle}
-          onAnimationEnd={handleShimmerEnd}
           data-running-status-text
           className={cn(
             'truncate text-13 font-medium',
-            statusActive && shimmerText && 'status-bar-shimmer',
             textState && runningTextClass(indicatorStyle, textState),
           )}
         >
-          <RunningText style={indicatorStyle} state={textState} text={displayStatus} />
+          <RunningText style={indicatorStyle} state={textState} text={displayStatus}
+            still={reducedMotion || isHidden || !viewVisible || backgroundServiceOnly} />
         </span>
       </div>}
       {centeredSlot && <ComposerCenterGroup>{centeredSlot}</ComposerCenterGroup>}
