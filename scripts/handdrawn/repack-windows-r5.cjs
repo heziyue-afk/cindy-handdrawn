@@ -84,24 +84,12 @@ try {
   save('base/boot.cjs', boot);
   save(seedBoot, boot);
   fs.appendFileSync(path.join(work, 'base/stage.cjs'), "\nfs.writeFileSync(path.join(launch,'"+marker+"'),'5\\n');\n");
-  const feedProfile = "function officialProfile(){const p=path.join(process.env.APPDATA,'Cindy');return fs.existsSync(p)?p:path.join(process.env.APPDATA,'Cindy-dev2-peach-pencil')}";
-  let updater = read(path.join(work, 'base/update.cjs'));
-  updater = replaceOnce(updater, 'function channel(prof)', feedProfile + '\nfunction channel(prof)');
-  updater = replaceOnce(updater, "options.profile||path.join(process.env.APPDATA,'Cindy-dev2-peach-pencil')", 'options.profile||officialProfile()');
-  updater = replaceOnce(updater, 'module.exports={update,tag,cmp,repoOf,channel,write,json}', 'module.exports={update,tag,cmp,repoOf,channel,write,json,officialProfile}');
-  updater = replaceOnce(updater, '(last.at||0)<3600000', '(last.at||0)<300000');
-  updater = replaceOnce(updater, "if(cmp(v,active.version)<=0){status(", "if(cmp(v,active.version)<=0){write(path.join(root,'available.json'),{version:v,channel:ch});status(");
-  updater = replaceOnce(updater, 'if(Date.now()-(last.at||0)<300000)', "if(!process.argv.includes('--manual')&&Date.now()-(last.at||0)<300000)");
-  updater = replaceOnce(updater, '!options.prepare&&previousFailure', '!options.manual&&!options.prepare&&previousFailure');
-  updater = replaceOnce(updater, 'await update(root,__dirname);', "await update(root,__dirname,{manual:process.argv.includes('--manual')});");
-  updater = replaceOnce(updater, "const pat=path.join(base,'peach.patch');",
-    "await require('./stage-vector-extension.cjs')(candidate,repo,ref.sha);\n const pat=path.join(base,'peach.patch');");
-  save('base/update.cjs', updater);
-
-  const bridge = ['flame-preload.cjs', 'flame-updates.cjs', 'restart-handdrawn.cjs', 'stage-vector-extension.cjs','refresh-158.cjs'];
+  // Ship the maintained updater verbatim; do not reconstruct it by editing an old binary payload.
+  const bridge = ['flame-preload.cjs', 'flame-updates.cjs', 'restart-handdrawn.cjs', 'stage-vector-extension.cjs',
+    'refresh-158.cjs', 'update.cjs', 'update-runtime.cjs', 'recover-runtime.cjs'];
   for (const file of bridge) fs.copyFileSync(path.join(__dirname,file), path.join(work,'base',file));
   run(zip, ['u', '-y', '-mx=1', '-mmt=4', '-bsp0', archive, page + '/assets', page + '/index.html',
-    launchMarker, seedBoot, 'base/boot.cjs', 'base/peach.patch', 'base/stage.cjs', 'base/update.cjs',
+    launchMarker, seedBoot, 'base/boot.cjs', 'base/peach.patch', 'base/stage.cjs',
     preload, upgradePage, ...bridge.map(f => 'base/' + f), ...helpers.map(f => 'base/' + f)]);
 
   let setup = read(path.join(packaging, 'handdrawn-installer/Setup.template.cs'));

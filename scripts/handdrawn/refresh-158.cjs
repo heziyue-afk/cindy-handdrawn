@@ -5,6 +5,7 @@ const crypto = require('node:crypto');
 const base = __dirname;
 const root = path.resolve(process.argv[2]);
 const store = require('./update.cjs');
+require('./recover-runtime.cjs').recover(root, base);
 const active = store.json(path.join(root, 'active.json'), {});
 const commit = 'd36917142b32eb1275d11982125f014371971431';
 function atomic(file, bytes) {
