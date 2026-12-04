@@ -1049,60 +1049,54 @@ html:lang(ko) {
     transform: rotate(360deg);
   }
 }
-/* Peach themes: watercolor on the button face and dry-brush marks on the working rotor. */
+/* Peach composer controls use the same uneven pencil contour as the toolbar. */
 @media (forced-colors: none) {
   @scope (html:is([data-theme='d92864b9fa92b515766d7a49ef9844d2-local'], [data-theme='4b7d8f5592caeec44acbf155adabade0-local'])) {
     .composer-send {
-      --send-pigment: url('../components/settings/usage/watercolor/pigment.png');
+      --send-contour: url('./composer-pencil-contour.svg') center / contain no-repeat;
+      --send-ink: light-dark(#985e60, #e6b5ad);
     }
 
     :is(.composer-send-face, .composer-send-companion-fill) {
-      border-radius: 47% 53% 49% 51% / 53% 47% 52% 48%;
+      border-radius: 48% 52% 55% 45% / 54% 43% 57% 46%;
     }
 
+    :is(.composer-send-face, .composer-send-companion-fill)::before,
     :is(.composer-send-face, .composer-send-companion-fill)::after {
       content: '';
       position: absolute;
       inset: 0;
       border-radius: inherit;
-      background-color: var(--send-btn-icon);
-      opacity: 0.26;
-      mask: var(--send-pigment) 0% center / 400% 100% no-repeat;
       pointer-events: none;
     }
 
+    :is(.composer-send-face, .composer-send-companion-fill)::before {
+      background: url('./composer-pencil-hatching.svg') center / contain no-repeat;
+    }
+
+    :is(.composer-send-face, .composer-send-companion-fill)::after {
+      background-color: var(--send-ink);
+      mask: var(--send-contour);
+    }
+
+    /* Hold the pencil outline still while the dark lead travels along it. */
+    .composer-send-beam {
+      mask: var(--send-contour);
+    }
+
     .composer-send-beam-rotor::before {
-      background: light-dark(#ad4c5d, #a63a52);
-      opacity: 0.88;
-      mask: var(--send-pigment) 33.333% center / 400% 100% no-repeat;
-      clip-path: shape(
-        from 12% 67%,
-        curve to 15% 28% with 6% 54% / 8% 40%,
-        curve to 59% 6% with 24% 11% / 43% 2%,
-        curve to 91% 28% with 72% 8% / 87% 16%,
-        curve to 81% 23% with 87% 30% / 84% 26%,
-        curve to 58% 16% with 76% 19% / 66% 15%,
-        curve to 23% 35% with 42% 12% / 30% 21%,
-        curve to 12% 67% with 18% 45% / 12% 58%,
-        close
-      );
+      background: conic-gradient(transparent 0deg 158deg, #ac6b6e 210deg, #783d49 276deg 320deg, transparent 323deg);
+      mask: none;
+      opacity: 1;
     }
 
     .composer-send-beam-rotor::after {
-      padding: 0;
-      background: light-dark(#9d4965, #963c59);
-      opacity: 0.66;
-      mask: var(--send-pigment) 66.667% center / 400% 100% no-repeat;
-      clip-path: shape(
-        from 93% 37%,
-        curve to 87% 78% with 99% 49% / 96% 66%,
-        curve to 46% 95% with 77% 91% / 61% 97%,
-        curve to 25% 87% with 36% 94% / 29% 90%,
-        curve to 54% 87% with 34% 90% / 44% 91%,
-        curve to 85% 67% with 65% 86% / 79% 80%,
-        curve to 93% 37% with 91% 58% / 94% 48%,
-        close
-      );
+      content: none;
+    }
+
+    .composer-send-beam[data-active='true'] .composer-send-beam-rotor,
+    .composer-send[data-settling='true'] .composer-send-beam-rotor {
+      animation-timing-function: steps(24, end);
     }
   }
 }
