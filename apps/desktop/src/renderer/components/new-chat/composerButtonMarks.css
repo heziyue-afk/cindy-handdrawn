@@ -1,0 +1,58 @@
+/* Pencil marks belong to the composer's own controls, including the split model pill. */
+@media (forced-colors: none) {
+  :is(html[data-theme="d92864b9fa92b515766d7a49ef9844d2-local"],
+      html[data-theme="4b7d8f5592caeec44acbf155adabade0-local"]) [data-composer-controls] {
+    --composer-pencil: color-mix(in srgb, var(--text-primary) 58%, var(--send-btn-bg));
+
+    [data-composer-model-pair],
+    [data-composer-mark]:is([aria-haspopup], [data-composer-suggestion-trigger]) {
+      border-color: transparent;
+      background-color: transparent;
+    }
+
+    [data-composer-mark] {
+      position: relative;
+    }
+
+    [data-composer-mark]::after {
+      content: "";
+      position: absolute;
+      pointer-events: none;
+      z-index: 2;
+      background-color: var(--composer-pencil);
+      opacity: 0;
+    }
+
+    [data-composer-mark="circle"]::after {
+      inset-inline-start: 1px;
+      top: 50%;
+      width: min(27px, calc(100% - 2px));
+      height: 27px;
+      transform: translateY(-50%);
+      mask: url("./composer-pencil-circle.svg") center / 100% 100% no-repeat;
+      clip-path: polygon(0 0, 50% 0, 50% 52%, 100% 52%, 100% 100%, 0 100%);
+    }
+
+    [data-composer-mark="line"]::after {
+      inset: auto 6px 2px;
+      height: 4px;
+      mask: url("./composer-pencil-line.svg") center / 100% 100% no-repeat;
+      clip-path: inset(0 24% 34% 0);
+    }
+
+    [data-composer-mark]:enabled:is(:hover, :focus-visible)::after {
+      opacity: .78;
+    }
+
+    [data-composer-mark]:enabled[data-composer-choice]::after {
+      clip-path: none;
+      opacity: .68;
+    }
+
+    [data-composer-mark]:enabled[data-composer-choice]:is(:hover, :focus-visible)::after,
+    [data-composer-mark]:enabled:is(:active, [aria-expanded="true"], [aria-pressed="true"], [data-state="open"])::after {
+      clip-path: none;
+      opacity: 1;
+    }
+  }
+}

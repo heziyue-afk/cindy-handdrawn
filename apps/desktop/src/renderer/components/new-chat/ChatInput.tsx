@@ -1,4 +1,5 @@
 import '@/styles/chatContentDirection.css';
+import './composerButtonMarks.css';
 import {
   useCallback,
   useEffect,
@@ -10160,6 +10161,7 @@ export function ChatInput({
               />
             )}
             <div
+              data-composer-controls
               className={cn(
                 // select-none 挂容器而非逐按钮:Chromium 的 user-select:none 只挡
                 // "在元素上起选",从相邻可选区起拖再划入时按钮文字仍会被刷蓝
@@ -10625,6 +10627,7 @@ export function ChatInput({
                     <Tip text={t('newChat.pendingQueue.editCancelAria')} side="top">
                       <button
                         type="button"
+                        data-composer-mark="circle"
                         onClick={onQueueEditCancel}
                         disabled={sendDispatchInFlight}
                         className={cn(

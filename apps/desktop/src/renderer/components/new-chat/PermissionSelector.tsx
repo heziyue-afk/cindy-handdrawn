@@ -280,6 +280,8 @@ export function PermissionSelector({
             disabled={disabled}
             // Radix Popover 的开合交给 PopoverTrigger;chip 的 morph 自管点击。
             onClick={anchoredPopover ? undefined : () => setOpen((prev) => (disabled ? false : !prev))}
+            data-composer-mark={isIconOnly ? 'circle' : 'line'}
+            data-composer-choice={permissionMode && !followingLast ? '' : undefined}
             aria-expanded={open && !disabled}
             aria-haspopup="listbox"
             className={cn(
