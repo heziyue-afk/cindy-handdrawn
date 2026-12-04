@@ -118,6 +118,7 @@ const Switch = React.forwardRef<
         {...props}
         ref={ref}
         disabled={disabled}
+        data-pencil-hover={hovered && !pressed && !disabled && drag === null ? '' : undefined}
         style={trackStyle}
         className={cn(
           'cindy-switch peer relative inline-flex h-5 w-9 shrink-0 cursor-pointer touch-pan-y select-none items-center rounded-full border-2 border-transparent transition-colors',
