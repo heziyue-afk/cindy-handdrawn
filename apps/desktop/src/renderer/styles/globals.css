@@ -1049,55 +1049,58 @@ html:lang(ko) {
     transform: rotate(360deg);
   }
 }
-/* Peach composer controls use the same uneven pencil contour as the toolbar. */
+/* The watercolor face is always visible. Only the working state adds pencil on top. */
 @media (forced-colors: none) {
   @scope (html:is([data-theme='d92864b9fa92b515766d7a49ef9844d2-local'], [data-theme='4b7d8f5592caeec44acbf155adabade0-local'])) {
-    .composer-send {
-      --send-contour: url('./composer-pencil-contour.svg') center / contain no-repeat;
-      --send-ink: light-dark(#985e60, #e6b5ad);
-    }
-
     :is(.composer-send-face, .composer-send-companion-fill) {
-      border-radius: 48% 52% 55% 45% / 54% 43% 57% 46%;
+      clip-path: shape(
+        from 48% 3%,
+        curve to 89% 19% with 64% 0% / 80% 7%,
+        curve to 96% 61% with 99% 31% / 100% 46%,
+        curve to 63% 96% with 93% 79% / 82% 92%,
+        curve to 20% 87% with 46% 100% / 32% 98%,
+        curve to 5% 42% with 7% 76% / 0% 58%,
+        curve to 48% 3% with 10% 22% / 25% 7%,
+        close
+      );
     }
 
-    :is(.composer-send-face, .composer-send-companion-fill)::before,
     :is(.composer-send-face, .composer-send-companion-fill)::after {
       content: '';
       position: absolute;
       inset: 0;
-      border-radius: inherit;
+      background-color: var(--send-btn-icon);
+      opacity: 0.24;
+      mask: url('../components/settings/usage/watercolor/pigment.png') 33.333% center / 400% 100% no-repeat;
       pointer-events: none;
     }
 
-    :is(.composer-send-face, .composer-send-companion-fill)::before {
-      background: url('./composer-pencil-hatching.svg') center / contain no-repeat;
+    .composer-send-beam,
+    .composer-send:not([data-companion='true']):enabled:active .composer-send-beam {
+      inset: -2px;
+      border-radius: 0;
     }
 
-    :is(.composer-send-face, .composer-send-companion-fill)::after {
-      background-color: var(--send-ink);
-      mask: var(--send-contour);
+    .composer-send-beam-rotor {
+      background-color: light-dark(#864b57, #f0bbb7);
+      mask: url('./composer-ink-frames.png') 0% center / 600% 100% no-repeat;
     }
 
-    /* Hold the pencil outline still while the dark lead travels along it. */
-    .composer-send-beam {
-      mask: var(--send-contour);
-    }
-
-    .composer-send-beam-rotor::before {
-      background: conic-gradient(transparent 0deg 158deg, #ac6b6e 210deg, #783d49 276deg 320deg, transparent 323deg);
-      mask: none;
-      opacity: 1;
-    }
-
+    .composer-send-beam-rotor::before,
     .composer-send-beam-rotor::after {
       content: none;
     }
 
     .composer-send-beam[data-active='true'] .composer-send-beam-rotor,
     .composer-send[data-settling='true'] .composer-send-beam-rotor {
-      animation-timing-function: steps(24, end);
+      animation: composer-send-pencil 960ms steps(6, jump-none) infinite;
     }
+  }
+}
+
+@keyframes composer-send-pencil {
+  to {
+    mask-position: 100% center;
   }
 }
 
