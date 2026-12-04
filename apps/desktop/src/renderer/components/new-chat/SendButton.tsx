@@ -92,6 +92,7 @@ export const SendButton = forwardRef<HTMLButtonElement, SendButtonProps>(functio
       ref={ref}
       type="button"
       disabled={disabled}
+      data-composer-mark="circle"
       data-send-action={currentAction}
       data-companion={companionVoice ? 'true' : undefined}
       data-settling={settling ? 'true' : undefined}

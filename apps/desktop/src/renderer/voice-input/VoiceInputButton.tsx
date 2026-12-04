@@ -286,6 +286,7 @@ export function VoiceInputButton({
       <button
         type="button"
         data-testid={testId}
+        data-composer-mark="circle"
         data-voice-input-button=""
         className={cn(
           'flex shrink-0 items-center rounded-full',

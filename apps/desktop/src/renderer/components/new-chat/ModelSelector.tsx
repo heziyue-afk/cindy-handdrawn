@@ -6057,6 +6057,8 @@ export function ModelSelector({
       id={id}
       data-setting-id={settingId}
       // 界面检查(scripts/ui-page/audit.mjs)按它核对字段最窄宽度(MODEL_FIELD_MIN_WIDTH_PX)。
+      data-composer-mark={isFieldTrigger ? undefined : 'line'}
+      data-composer-choice={!followLabelShown && (modelId || activePluginModel || triggerEngine?.modelId || shownModelGroupRow) ? '' : undefined}
       data-model-field={isFieldTrigger ? '' : undefined}
       type="button"
       disabled={switching || disabled}
@@ -6719,7 +6721,7 @@ export function ModelSelector({
         panelAriaLabel={ariaLabel}
         {...(restoreFocusTarget ? { restoreFocusTarget } : {})}
         trigger={effortShortcut ? (
-          <span className={cn('inline-flex h-[30px] min-w-0 max-w-full items-center', toolbarPillChrome)}>
+          <span data-composer-model-pair className={cn('inline-flex h-[30px] min-w-0 max-w-full items-center', toolbarPillChrome)}>
             {trigger}
             <Popover
               modal={false}
@@ -6733,6 +6735,8 @@ export function ModelSelector({
                   disabled={switching || disabled}
                   aria-label={effortShortcutLabel}
                   title={effortShortcutLabel}
+                  data-composer-mark="line"
+                  data-composer-choice
                   data-composer-effort-trigger
                   className={cn(
                     'flex h-full shrink-0 items-center gap-1 rounded-full pr-2.5 pl-1',

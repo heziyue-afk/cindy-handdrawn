@@ -79,6 +79,8 @@ export function ExtraDirsButton({
             onClick={() => onOpenChange(!open)}
             aria-expanded={open}
             aria-pressed={open}
+            data-composer-mark={count > 0 && hasReferenceDirs ? 'line' : 'circle'}
+            data-composer-choice={count > 0 && hasReferenceDirs ? '' : undefined}
             data-composer-suggestion-trigger
             className={cn(
               'flex h-[30px] shrink-0 items-center rounded-full border border-transparent',
