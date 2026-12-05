@@ -73,7 +73,7 @@ try {
   const usageSource = 'apps/desktop/src/renderer/components/settings/usage/';
   const usagePatch = execFileSync('git', ['diff', '--binary', '--no-ext-diff', 'b6b5bedb89', 'HEAD', '--',
     ...['UsageHistorySection.tsx', 'UsageStatRow.tsx', 'usageCharts.css', 'watercolor/'].map(file => usageSource + file)], { cwd: root });
-  if (!usagePatch.includes('usage-history-paper') || !usagePatch.includes('watercolor/paper.webp')) throw Error('Missing usage history paper styles');
+  if (!usagePatch.includes('usage-history-paper') || !usagePatch.includes('watercolor/pigment.png')) throw Error('Missing usage history watercolor styles');
   fs.appendFileSync(path.join(work, 'base/peach.patch'), usagePatch);
   const upgradePage = 'base/renderer-158';
   fs.mkdirSync(path.join(work,upgradePage));
