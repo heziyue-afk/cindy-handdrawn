@@ -11,6 +11,9 @@ import {
 } from '@/components/branding/ThemeSignature';
 
 import heroPng from '@/assets/login/hero.png';
+import peachSplash from '@/assets/login/peach-splash.png';
+import peachWordmarkLight from '@/assets/login/peach-wordmark-light.png';
+import peachWordmarkDark from '@/assets/login/peach-wordmark-dark.png';
 import heroPng2x from '@/assets/login/hero@2x.png';
 import heroMask from '@/assets/login/hero-mask.svg';
 import wordmarkPng from '@/assets/login/wordmark.png';
@@ -51,6 +54,7 @@ import { useViewportSize } from './LoginStage';
  */
 export function LoginBrandStage() {
   const handoff = useLoginHandoff();
+  const peachIntro = handoff.brandLayout === 'splash';
   const { width, height } = useViewportSize();
   const panelBottomReserve =
     handoff.panelBottomReserve ??
@@ -223,9 +227,12 @@ export function LoginBrandStage() {
             onLoad={() => handleAssetSettled('hero')}
             onError={() => handleAssetSettled('hero')}
             className="pointer-events-none absolute select-none object-cover"
-            src={heroPng}
-            srcSet={`${heroPng} 1x, ${heroPng2x} 2x`}
-            style={{
+            src={peachIntro ? peachSplash : heroPng}
+            srcSet={peachIntro ? undefined : `${heroPng} 1x, ${heroPng2x} 2x`}
+            style={peachIntro ? {
+              left: HERO.x + (HERO.size - 608) / 2, top: WORDMARK.inner.y - 608 - 56,
+              width: 608, height: 608, borderRadius: '50%',
+            } : {
               left: HERO.x,
               top: HERO.y,
               width: HERO.size,
@@ -268,8 +275,8 @@ export function LoginBrandStage() {
               onLoad={() => handleAssetSettled('wordmark')}
               onError={() => handleAssetSettled('wordmark')}
               className="pointer-events-none absolute select-none object-contain"
-              src={wordmarkSrc}
-              srcSet={wordmarkSrcSet}
+              src={peachIntro ? (isDark ? peachWordmarkDark : peachWordmarkLight) : wordmarkSrc}
+              srcSet={peachIntro ? undefined : wordmarkSrcSet}
               style={{
                 left: WORDMARK.inner.x,
                 top: WORDMARK.inner.y,

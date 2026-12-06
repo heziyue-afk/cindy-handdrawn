@@ -9930,6 +9930,7 @@ export function ChatInput({
       <div ref={paletteAnchorRef} className="relative w-full">
         <ComposerCard
           ref={mergedCardRef}
+          inkFrame="shell"
           framed={showFusedWrapper}
           className={cn('flex w-full flex-col gap-0', showFusedWrapper && 'overflow-hidden')}
         >
@@ -9940,6 +9941,7 @@ export function ChatInput({
           )}
           {/* biome-ignore lint/a11y/noStaticElementInteractions: this area handles drag/drop; keyboard attachment flow uses the picker controls. */}
           <ComposerCard
+            inkFrame="inside"
             framed={!showFusedWrapper}
             className={cn(
               COMPOSER_CONTENT_CLASS,

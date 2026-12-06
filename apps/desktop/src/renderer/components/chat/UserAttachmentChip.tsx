@@ -120,7 +120,7 @@ export function UserAttachmentChip({
         }}
         className={cn(
           'inline-flex items-center gap-1.5',
-          'h-7 px-2.5 py-1.5',
+          'peach-chat-paper h-7 px-2.5 py-1.5',
           'rounded-full',
           'bg-[var(--msg-user-bg)]',
           'border border-[var(--msg-user-border)]',

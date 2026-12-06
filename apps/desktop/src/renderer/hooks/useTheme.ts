@@ -95,6 +95,8 @@ export function getStoredFamilyId(): string {
     }
     return migrated;
   }
+  const personalFamily = '629f334d2dbef20aeeba49dce38ac6c2-local';
+  if (import.meta.env.DEV && tryGetFamily(personalFamily)) return personalFamily;
   return DEFAULT_FAMILY_ID;
 }
 

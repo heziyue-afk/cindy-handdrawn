@@ -6,9 +6,14 @@ import { THEME_DECOR_COMPOSER_PROPS } from '@/themes/decorationHooks';
 export const COMPOSER_CONTENT_CLASS =
   'relative flex min-h-[86px] w-full flex-col justify-between px-[11px] pt-[11px] pb-1.5';
 
-export function ComposerCard({ framed = true, className, ...props }: ComponentProps<'div'> & { framed?: boolean }) {
-  return <div {...props} {...(framed ? THEME_DECOR_COMPOSER_PROPS : {})} className={cn(
+export function ComposerCard({ framed = true, inkFrame, className, children, ...props }: ComponentProps<'div'> & { framed?: boolean; inkFrame?: 'shell' | 'inside' }) {
+  const ownsInk = inkFrame ? inkFrame === 'shell' : framed;
+  return <div {...props} {...(framed ? THEME_DECOR_COMPOSER_PROPS : {})} data-composer-ink-shell={ownsInk ? '' : undefined} data-composer-paper={framed ? '' : undefined} className={cn(
+    (ownsInk || framed) && 'relative',
     framed && 'rounded-xl border border-[var(--chat-input-border)] bg-[var(--chat-input-bg)] transition-colors focus-within:border-[var(--chat-input-border-focus)]',
     className,
-  )} />;
+  )}>
+    {children}
+    {ownsInk && <span aria-hidden="true" data-composer-pencil="" style={{ display: 'none' }} />}
+  </div>;
 }
