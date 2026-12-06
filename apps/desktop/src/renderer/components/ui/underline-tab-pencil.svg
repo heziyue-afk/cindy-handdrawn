@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 10" preserveAspectRatio="none" fill="none" stroke="#000" stroke-linecap="round">
+  <defs>
+    <filter id="grain" x="-4%" y="-15%" width="108%" height="130%" color-interpolation-filters="sRGB">
+      <feTurbulence type="fractalNoise" baseFrequency="1.05 .75" numOctaves="2" seed="9"/>
+      <feColorMatrix type="matrix" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  2.5 0 0 0 -.32"/>
+      <feComposite in="SourceGraphic" operator="in"/>
+    </filter>
+  </defs>
+  <g filter="url(#grain)">
+    <path stroke-width="2.2" d="M1.5 6.4 C20 4.3 46 6.8 68 5.2 S90 4.5 98.5 5.4"/>
+    <path stroke-width=".95" opacity=".48" d="M5 8.1 C28 6.8 60 8.2 91 6.8"/>
+  </g>
+</svg>

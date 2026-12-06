@@ -39,6 +39,7 @@
 @media (forced-colors: none) {
   :is(html[data-theme="d92864b9fa92b515766d7a49ef9844d2-local"], html[data-theme="4b7d8f5592caeec44acbf155adabade0-local"]) .cindy-switch[role="switch"] {
     background-color: var(--switch-track-off);
+    background-image: none !important;
 
     &[data-state='checked'] { --switch-fill: 100%; }
 

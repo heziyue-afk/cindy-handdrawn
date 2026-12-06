@@ -323,6 +323,7 @@ export function RailNav({
         return (
           <button
             key={session.id}
+            data-rail-pinned-session=""
             aria-label={displayTitle}
             aria-current={isActive ? 'page' : undefined}
             onMouseDown={preventMiddleClickAutoscroll}
@@ -347,6 +348,7 @@ export function RailNav({
             className="group/pin flex w-full shrink-0 flex-col items-center gap-0.5 py-0.5"
           >
             <span
+              data-rail-pinned-disc=""
               className={cn(
                 'relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full',
                 'transition-colors duration-150',

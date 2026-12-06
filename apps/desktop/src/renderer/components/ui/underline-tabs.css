@@ -1,0 +1,53 @@
+[data-underline-tabs-ink] {
+  display: none;
+}
+
+/* DESIGN §1.2: flat 1px tab rail with a single gliding handdrawn pencil underline. */
+@media (forced-colors: none) {
+  html[data-theme="d92864b9fa92b515766d7a49ef9844d2-local"] {
+    --peach-tab-ink: #ad726e;
+  }
+  html[data-theme="4b7d8f5592caeec44acbf155adabade0-local"] {
+    --peach-tab-ink: #d1a09d;
+  }
+
+  :is(html[data-theme="d92864b9fa92b515766d7a49ef9844d2-local"], html[data-theme="4b7d8f5592caeec44acbf155adabade0-local"]) [data-underline-tabs] {
+    & > [role="tab"][aria-selected="true"] {
+      border-bottom-color: transparent !important;
+
+      &::after {
+        content: none !important;
+      }
+
+      & > [data-peach-pen] {
+        display: none !important;
+      }
+    }
+
+    & > [role="tab"][aria-selected="false"]::after,
+    & > [role="tab"][aria-selected="false"] > [data-peach-pen] {
+      opacity: 0.45;
+    }
+
+    & > [data-underline-tabs-ink] {
+      display: block;
+      position: absolute;
+      top: 0;
+      left: 0;
+      height: 9px;
+      z-index: 2;
+      pointer-events: none;
+      background: var(--peach-tab-ink);
+      mask: url("./underline-tab-pencil.svg") center / 100% 100% no-repeat;
+      transition:
+        transform var(--motion-base) var(--motion-ease-move),
+        width var(--motion-base) var(--motion-ease-move);
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-underline-tabs-ink] {
+    transition: none !important;
+  }
+}

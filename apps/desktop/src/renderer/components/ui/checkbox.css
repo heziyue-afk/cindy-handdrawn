@@ -1,0 +1,118 @@
+/* DESIGN §1.2: flat checkbox frame with a single pencil tick for the user's choice. */
+@media (forced-colors: none) {
+  html[data-theme="d92864b9fa92b515766d7a49ef9844d2-local"] {
+    --peach-checkbox-ink: #ad726e;
+  }
+  html[data-theme="4b7d8f5592caeec44acbf155adabade0-local"] {
+    --peach-checkbox-ink: #d1a09d;
+  }
+
+  :is(html[data-theme="d92864b9fa92b515766d7a49ef9844d2-local"], html[data-theme="4b7d8f5592caeec44acbf155adabade0-local"]) {
+    input.cindy-checkbox[type="checkbox"] {
+      appearance: none;
+      -webkit-appearance: none;
+      position: relative;
+      display: inline-grid;
+      place-items: center;
+      border: 1.35px solid var(--ask-checkbox-border, var(--border-strong, var(--text-tertiary)));
+      border-radius: 4px;
+      background: transparent;
+      transition:
+        border-color var(--motion-fast) ease,
+        background-color var(--motion-fast) ease;
+
+      &:enabled:hover {
+        border-color: var(--peach-checkbox-ink);
+      }
+
+      &:checked,
+      &:indeterminate {
+        border-color: color-mix(in srgb, var(--peach-checkbox-ink) 74%, var(--border-default));
+        background-color: color-mix(in srgb, var(--accent-cta-bg) 16%, transparent);
+      }
+
+      &::after {
+        content: "";
+        position: absolute;
+        inset: -3px;
+        pointer-events: none;
+        background: var(--peach-checkbox-ink);
+        opacity: 0;
+        mask: url("./checkbox-pencil-tick.svg") center / 100% 100% no-repeat;
+        transition: opacity 110ms ease;
+      }
+
+      &:checked::after {
+        opacity: 1;
+      }
+
+      &:indeterminate::after {
+        opacity: 1;
+        mask-image: url("./checkbox-pencil-dash.svg");
+      }
+
+      @media (prefers-reduced-motion: no-preference) {
+        &:checked::after,
+        &:indeterminate::after {
+          animation: cindy-checkbox-stroke-draw 190ms cubic-bezier(.34, .06, .22, 1) backwards;
+        }
+      }
+    }
+
+    [data-check-circle-mark] {
+      position: relative;
+
+      & > svg {
+        display: none;
+      }
+
+      &[data-checked="true"] {
+        background-color: color-mix(in srgb, var(--accent-cta-bg) 22%, transparent);
+        border-color: transparent;
+      }
+
+      &::before,
+      &::after {
+        content: "";
+        position: absolute;
+        pointer-events: none;
+        background: var(--peach-checkbox-ink);
+        opacity: 0;
+        transition: opacity 120ms ease;
+      }
+
+      &::before {
+        inset: -2px;
+        mask: url("../new-chat/composer-pencil-circle.svg") center / 100% 100% no-repeat;
+      }
+
+      &::after {
+        inset: 1px;
+        mask: url("./checkbox-pencil-tick.svg") center / 100% 100% no-repeat;
+      }
+
+      &[data-checked="true"]::before {
+        opacity: 0.92;
+      }
+
+      &[data-checked="true"]::after {
+        opacity: 1;
+      }
+
+      @media (prefers-reduced-motion: no-preference) {
+        &[data-checked="true"]::after {
+          animation: cindy-checkbox-stroke-draw 190ms cubic-bezier(.34, .06, .22, 1) backwards;
+        }
+      }
+    }
+  }
+}
+
+@keyframes cindy-checkbox-stroke-draw {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}

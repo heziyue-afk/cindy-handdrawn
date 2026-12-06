@@ -9,9 +9,11 @@
  * 在可用项之间循环移动并直接切换，Home / End 到首尾；Space / Enter 保留原生按钮行为。
  */
 
-import { useRef, type KeyboardEvent, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 
 import { cn } from '@/lib/utils';
+
+import './underline-tabs.css';
 
 export interface UnderlineTabItem<T extends string> {
   value: T;
@@ -43,12 +45,40 @@ export function UnderlineTabs<T extends string>({
   disabled = false,
   className,
 }: UnderlineTabsProps<T>) {
+  const root = useRef<HTMLDivElement>(null);
   const buttons = useRef(new Map<T, HTMLButtonElement>());
+  const [ink, setInk] = useState<{ x: number; y: number; width: number } | null>(null);
   const selectedIndex = items.findIndex((item) => item.value === value);
   const entry =
     selectedIndex >= 0 && !items[selectedIndex].disabled
       ? selectedIndex
       : items.findIndex((item) => !item.disabled);
+
+  useLayoutEffect(() => {
+    const measure = () => {
+      const button = buttons.current.get(value);
+      const next =
+        button && button.offsetWidth > 0
+          ? {
+              x: button.offsetLeft,
+              y: button.offsetTop + button.offsetHeight - 6,
+              width: button.offsetWidth,
+            }
+          : null;
+      setInk((previous) =>
+        previous?.x === next?.x &&
+        previous?.y === next?.y &&
+        previous?.width === next?.width
+          ? previous
+          : next,
+      );
+    };
+    measure();
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
+    if (root.current) observer?.observe(root.current);
+    buttons.current.forEach((button) => observer?.observe(button));
+    return () => observer?.disconnect();
+  }, [value, items]);
 
   const onKeyDown = (event: KeyboardEvent<HTMLButtonElement>, current: T) => {
     const enabled = items.filter((item) => !item.disabled);
@@ -80,14 +110,26 @@ export function UnderlineTabs<T extends string>({
 
   return (
     <div
+      ref={root}
+      data-underline-tabs=""
       role="tablist"
       aria-label={ariaLabel}
       aria-disabled={disabled || undefined}
       className={cn(
-        'flex flex-wrap items-end gap-x-6 border-b border-[var(--border-default)]',
+        'relative flex flex-wrap items-end gap-x-6 border-b border-[var(--border-default)]',
         className,
       )}
     >
+      {ink && (
+        <span
+          aria-hidden="true"
+          data-underline-tabs-ink=""
+          style={{
+            transform: `translate(${ink.x}px, ${ink.y}px)`,
+            width: ink.width,
+          }}
+        />
+      )}
       {items.map((item, index) => {
         const selected = item.value === value;
         const itemDisabled = disabled || item.disabled;
