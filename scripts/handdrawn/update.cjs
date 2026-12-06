@@ -278,7 +278,7 @@ async function update(root, base, options = {}) {
     } else if (prebuilt) {
       const env = {
         ...process.env,
-        PATH: tools + ';' + path.join(tools, 'git') + ';' + process.env.PATH,
+        PATH: tools + ';' + path.join(process.env.SystemRoot || 'C:\\Windows', 'System32') + ';' + path.join(tools, 'git') + ';' + process.env.PATH,
         CINDY_AUTH_REGION: 'cn',
         VITE_CINDY_AUTH_REGION: 'cn',
         NODE_OPTIONS: '--max-old-space-size=10240',

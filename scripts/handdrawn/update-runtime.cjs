@@ -202,7 +202,8 @@ function seedAgentBinaries(repo, candidate) {
   for (const rel of dirs) {
     const src = path.join(repo, rel);
     const dst = path.join(candidate, rel);
-    if (fs.existsSync(src) && !fs.existsSync(dst)) copyTreeWithLinks(src, dst);
+    const seeded = fs.existsSync(path.join(dst, 'win32-x64/.version')) || fs.existsSync(path.join(dst, '.version'));
+    if (fs.existsSync(src) && !seeded) copyTreeWithLinks(src, dst);
   }
 }
 
