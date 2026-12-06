@@ -1096,6 +1096,25 @@ html:lang(ko) {
       animation: composer-send-pencil 960ms steps(6, jump-none) infinite;
     }
   }
+
+  /* DESIGN §1.2: system/AI chat containers stay flat; handdrawn paper edges stay on user traces. */
+  :is(html[data-theme='d92864b9fa92b515766d7a49ef9844d2-local'], html[data-theme='4b7d8f5592caeec44acbf155adabade0-local']) {
+    .peach-chat-paper.border-\[var\(--msg-tool-card-border\)\] {
+      border-image: none !important;
+      border-color: var(--msg-tool-card-border) !important;
+    }
+
+    .peach-chat-paper.mx-2.my-1.rounded-lg,
+    .peach-chat-paper:is(.px-5.py-4, .px-3.py-3) {
+      border-image: none !important;
+      border-color: var(--msg-user-border) !important;
+    }
+
+    .peach-chat-paper:is(.text-\[var\(--msg-assistant-text\)\], .bg-\[var\(--surface-elevated\)\].text-left) {
+      border-image: none !important;
+      border-color: var(--border-default) !important;
+    }
+  }
 }
 
 @keyframes composer-send-pencil {

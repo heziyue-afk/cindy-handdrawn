@@ -195,18 +195,62 @@
         }
       }
     }
-    .cindy-slider[data-setting-id]:not(.cindy-slider-media) {
-      &[data-orientation="horizontal"] .cindy-slider-track { height: 4px; }
-      & .cindy-slider-track {
-        border-radius: 50% 4px 5px 40% / 1px 2px 2px 2px;
+    .cindy-slider:not(.cindy-slider-media) {
+      --slider-size: 20px;
+      --slider-hover-size: 22px;
+      --slider-pressed-width: 24px;
+      --effort-pencil-color: var(--accent-cta-bg);
+
+      &[data-orientation="horizontal"] .cindy-slider-track {
+        height: 3px;
+        overflow: visible;
+        border-radius: 9999px;
         background: color-mix(in srgb, var(--peach-pencil-edge) 42%, transparent);
       }
-      & .cindy-slider-fill { background: var(--peach-pencil-fill); }
+      &[data-orientation="horizontal"] .cindy-slider-fill {
+        top: 50%;
+        height: 10px;
+        transform: translateY(-50%);
+        border-radius: 0;
+        background: var(--effort-pencil-color);
+        mask: url("./effort-pencil-stroke.svg") left top / 100% 300% no-repeat;
+      }
+      &[data-orientation="vertical"] .cindy-slider-track {
+        width: 4px;
+        background: color-mix(in srgb, var(--peach-pencil-edge) 42%, transparent);
+      }
+      &[data-orientation="vertical"] .cindy-slider-fill {
+        background: var(--effort-pencil-color);
+      }
       & .cindy-slider-thumb {
-        border: 1.3px solid var(--peach-pencil-edge);
-        border-radius: 47% 54% 46% 52% / 52% 47% 54% 48%;
-        background: var(--peach-paper-tab);
+        position: relative;
+        border: 0;
+        border-radius: 0;
+        background: transparent;
         box-shadow: none;
+      }
+      & .cindy-slider-thumb::before,
+      & .cindy-slider-thumb::after {
+        content: "";
+        position: absolute;
+        top: 0;
+        left: 50%;
+        translate: -50% 0;
+        height: 100%;
+        aspect-ratio: 1;
+        background: var(--effort-pencil-color);
+        mask: url("./effort-pencil-thumb.svg") var(--effort-ink-column, 0%) 0% / 200% 300% no-repeat;
+        pointer-events: none;
+      }
+      & .cindy-slider-thumb::after {
+        --effort-ink-column: 100%;
+        background: color-mix(in srgb, var(--accent-pure-cta-fg) 68%, var(--effort-pencil-color));
+      }
+      @media (prefers-reduced-motion: no-preference) {
+        &[data-pressed]:not([data-disabled])[data-orientation="horizontal"] .cindy-slider-fill,
+        &[data-pressed]:not([data-disabled]) .cindy-slider-thumb::after {
+          animation: effort-pencil-redraw 540ms step-end infinite;
+        }
       }
     }
   }
