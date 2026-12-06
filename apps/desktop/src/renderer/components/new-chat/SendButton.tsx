@@ -188,6 +188,7 @@ export const SendButton = forwardRef<HTMLButtonElement, SendButtonProps>(functio
         )}
         <span
           data-send-icon="plane"
+          data-hd-icon={action === 'save' ? undefined : 'composer-send'}
           className="col-start-1 row-start-1 flex items-center justify-center text-[var(--send-btn-icon)]"
         >
           {action === 'save' ? (

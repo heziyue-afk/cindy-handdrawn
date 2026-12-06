@@ -1,0 +1,165 @@
+/* Handdrawn styling for InlinePlanCard, floating TodoListCard pill/flyout,
+   and WorkGroupBlock layers mark. Strictly scoped to the handdrawn themes so
+   all other built-in and custom themes render unchanged. */
+@media (forced-colors: none) {
+  html[data-theme="d92864b9fa92b515766d7a49ef9844d2-local"] {
+    --peach-plan-accent: #ad726e;
+    --peach-plan-ring-track: rgba(154, 134, 128, 0.34);
+    --peach-plan-frame: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%2264%22%20height%3D%2248%22%20viewBox%3D%220%200%2064%2048%22%20fill%3D%22none%22%20stroke%3D%22%23A69893%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20stroke-width%3D%221.2%22%20d%3D%22M12%202.2%20Q22%201.3%2033%202.0%20T52%201.9%20Q61.2%201.8%2061.8%2011%20Q61.2%2021%2062.0%2034%20Q62.2%2045.4%2052.5%2045.8%20Q41%2045.1%2030%2046.0%20T11.5%2045.7%20Q2.1%2045.9%202.2%2035%20Q2.8%2023%202.0%2012%20Q2.1%202.2%2012.6%202.4%22/%3E%3Cpath%20stroke-width%3D%220.65%22%20opacity%3D%220.38%22%20d%3D%22M4.2%2014.5%20Q3.2%204.2%2013.8%203.6%20M50%2044.6%20Q59.6%2044.8%2060.4%2036.2%22/%3E%3C/svg%3E");
+    --peach-plan-pill-frame: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%22120%22%20height%3D%2232%22%20viewBox%3D%220%200%20120%2032%22%20fill%3D%22none%22%20stroke%3D%22%23A69893%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20stroke-width%3D%221.3%22%20d%3D%22M18%202.2%20C44%201.3%2076%202.8%20102%202.0%20C111.4%202.1%20117.7%208.1%20117.6%2016.2%20C117.5%2024.1%20111.1%2029.8%20102%2029.8%20C74%2030.7%2045%2029.1%2018%2030.0%20C8.7%2029.8%202.3%2024.0%202.3%2015.8%20C2.4%208.0%208.9%202.1%2019.2%202.5%22/%3E%3Cpath%20stroke-width%3D%220.7%22%20opacity%3D%220.4%22%20d%3D%22M5.4%2010.6%20C7.2%205.4%2011.8%203.2%2018.2%203.1%20M101.5%2028.9%20C108.5%2029.0%20113.2%2026.8%20115.2%2021.4%22/%3E%3C/svg%3E");
+    --peach-plan-divider: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%22240%22%20height%3D%226%22%20viewBox%3D%220%200%20240%206%22%20preserveAspectRatio%3D%22none%22%20fill%3D%22none%22%20stroke%3D%22%23B6A7A1%22%20stroke-linecap%3D%22round%22%3E%3Cpath%20stroke-width%3D%221.05%22%20d%3D%22M2%203.2%20C52%202.3%20114%203.9%20178%202.8%20S222%202.6%20238%203.1%22/%3E%3Cpath%20stroke-width%3D%220.55%22%20opacity%3D%220.4%22%20d%3D%22M14%204.2%20C76%203.5%20148%204.4%20224%203.7%22/%3E%3C/svg%3E");
+    --peach-plan-progress: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%22120%22%20height%3D%226%22%20viewBox%3D%220%200%20120%206%22%20preserveAspectRatio%3D%22none%22%20fill%3D%22none%22%20stroke%3D%22%23AD726E%22%20stroke-linecap%3D%22round%22%3E%3Cpath%20stroke-width%3D%222.1%22%20d%3D%22M1.5%203.6%20C28%202.2%2066%204.1%2094%202.9%20S112%202.6%20118.5%203.2%22/%3E%3Cpath%20stroke-width%3D%220.9%22%20opacity%3D%220.45%22%20d%3D%22M5%204.7%20C38%203.9%2076%204.8%20112%204.1%22/%3E%3C/svg%3E");
+  }
+
+  html[data-theme="4b7d8f5592caeec44acbf155adabade0-local"] {
+    --peach-plan-accent: #d1a09d;
+    --peach-plan-ring-track: rgba(196, 178, 172, 0.28);
+    --peach-plan-frame: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%2264%22%20height%3D%2248%22%20viewBox%3D%220%200%2064%2048%22%20fill%3D%22none%22%20stroke%3D%22%23857B77%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20stroke-width%3D%221.2%22%20d%3D%22M12%202.2%20Q22%201.3%2033%202.0%20T52%201.9%20Q61.2%201.8%2061.8%2011%20Q61.2%2021%2062.0%2034%20Q62.2%2045.4%2052.5%2045.8%20Q41%2045.1%2030%2046.0%20T11.5%2045.7%20Q2.1%2045.9%202.2%2035%20Q2.8%2023%202.0%2012%20Q2.1%202.2%2012.6%202.4%22/%3E%3Cpath%20stroke-width%3D%220.65%22%20opacity%3D%220.38%22%20d%3D%22M4.2%2014.5%20Q3.2%204.2%2013.8%203.6%20M50%2044.6%20Q59.6%2044.8%2060.4%2036.2%22/%3E%3C/svg%3E");
+    --peach-plan-pill-frame: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%22120%22%20height%3D%2232%22%20viewBox%3D%220%200%20120%2032%22%20fill%3D%22none%22%20stroke%3D%22%238C827E%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20stroke-width%3D%221.3%22%20d%3D%22M18%202.2%20C44%201.3%2076%202.8%20102%202.0%20C111.4%202.1%20117.7%208.1%20117.6%2016.2%20C117.5%2024.1%20111.1%2029.8%20102%2029.8%20C74%2030.7%2045%2029.1%2018%2030.0%20C8.7%2029.8%202.3%2024.0%202.3%2015.8%20C2.4%208.0%208.9%202.1%2019.2%202.5%22/%3E%3Cpath%20stroke-width%3D%220.7%22%20opacity%3D%220.4%22%20d%3D%22M5.4%2010.6%20C7.2%205.4%2011.8%203.2%2018.2%203.1%20M101.5%2028.9%20C108.5%2029.0%20113.2%2026.8%20115.2%2021.4%22/%3E%3C/svg%3E");
+    --peach-plan-divider: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%22240%22%20height%3D%226%22%20viewBox%3D%220%200%20240%206%22%20preserveAspectRatio%3D%22none%22%20fill%3D%22none%22%20stroke%3D%22%236E6663%22%20stroke-linecap%3D%22round%22%3E%3Cpath%20stroke-width%3D%221.05%22%20d%3D%22M2%203.2%20C52%202.3%20114%203.9%20178%202.8%20S222%202.6%20238%203.1%22/%3E%3Cpath%20stroke-width%3D%220.55%22%20opacity%3D%220.4%22%20d%3D%22M14%204.2%20C76%203.5%20148%204.4%20224%203.7%22/%3E%3C/svg%3E");
+    --peach-plan-progress: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%22120%22%20height%3D%226%22%20viewBox%3D%220%200%20120%206%22%20preserveAspectRatio%3D%22none%22%20fill%3D%22none%22%20stroke%3D%22%23D1A09D%22%20stroke-linecap%3D%22round%22%3E%3Cpath%20stroke-width%3D%222.1%22%20d%3D%22M1.5%203.6%20C28%202.2%2066%204.1%2094%202.9%20S112%202.6%20118.5%203.2%22/%3E%3Cpath%20stroke-width%3D%220.9%22%20opacity%3D%220.45%22%20d%3D%22M5%204.7%20C38%203.9%2076%204.8%20112%204.1%22/%3E%3C/svg%3E");
+  }
+}
+
+/* Hide handdrawn-only SVG paths in non-handdrawn themes */
+[data-plan-progress-ring="true"] [data-hd-ring] {
+  display: none;
+}
+
+@media (forced-colors: none) {
+  :is(html[data-theme="d92864b9fa92b515766d7a49ef9844d2-local"],
+      html[data-theme="4b7d8f5592caeec44acbf155adabade0-local"]) {
+    /* Inline & flyout plan card handdrawn paper edge */
+    [data-inline-plan-surface],
+    [data-plan-flyout-surface] {
+      border-color: transparent !important;
+      border-image: var(--peach-plan-frame) 11 / 11px / 0 stretch !important;
+      background-clip: padding-box;
+    }
+
+    /* Handdrawn header divider replacing crisp 1px border-t */
+    [data-inline-plan-divider] {
+      position: relative;
+      border-top-color: transparent !important;
+
+      &::before {
+        content: "";
+        position: absolute;
+        left: 8px;
+        right: 8px;
+        top: -3px;
+        height: 5px;
+        pointer-events: none;
+        background: var(--peach-plan-divider) center / 100% 100% no-repeat;
+      }
+    }
+
+    /* Collapsed inline plan progress bar -> handdrawn pencil stroke */
+    [data-inline-plan-progress-track] {
+      position: relative;
+      height: 5px;
+      margin: 0 10px 4px;
+      width: auto;
+      border-radius: 999px;
+      overflow: visible;
+    }
+
+    [data-inline-plan-progress-fill] {
+      background: transparent !important;
+      background-image: var(--peach-plan-progress) !important;
+      background-size: 100% 100% !important;
+      background-repeat: no-repeat !important;
+      height: 6px;
+      transform: translateY(-0.5px);
+    }
+
+    /* Floating plan pill above composer */
+    [data-plan-pill-trigger] {
+      border-color: transparent !important;
+      border-image: var(--peach-plan-pill-frame) 15 18 15 18 / 14px 16px 14px 16px / 0 stretch !important;
+      background-clip: padding-box;
+    }
+
+    /* Handdrawn progress ring inside floating plan pill */
+    [data-plan-progress-ring="true"] [data-flat-ring] {
+      display: none;
+    }
+    [data-plan-progress-ring="true"] [data-hd-ring] {
+      display: inline;
+    }
+    [data-plan-progress-ring="true"] [data-hd-ring="track"] {
+      stroke: var(--peach-plan-ring-track);
+    }
+    [data-plan-progress-ring="true"] [data-hd-ring="fill"] {
+      stroke: var(--peach-plan-accent);
+    }
+
+    /* Active spinning step gets warm pencil accent color */
+    [data-plan-step-active="true"],
+    [data-inline-plan-step-active="true"] {
+      color: var(--peach-plan-accent);
+    }
+
+    /* Shared CSS-mask swap for plan & work-group icons (preserves DOM/a11y/tests) */
+    [data-hd-icon^="plan-"],
+    [data-hd-icon="work-layers"] {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+
+      & > svg {
+        opacity: 0 !important;
+      }
+
+      &::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        background-color: currentColor;
+        -webkit-mask-position: center;
+        -webkit-mask-size: contain;
+        -webkit-mask-repeat: no-repeat;
+        mask-position: center;
+        mask-size: contain;
+        mask-repeat: no-repeat;
+      }
+    }
+
+    [data-hd-icon="plan-chevron-down"]::before {
+      -webkit-mask-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20stroke-width%3D%221.9%22%20d%3D%22M5.8%209.2%20C8.2%2011.3%2010.1%2013.4%2012.1%2015.2%20C14.3%2013.1%2016.4%2010.9%2018.6%208.8%22/%3E%3Cpath%20stroke-width%3D%220.9%22%20opacity%3D%220.42%22%20d%3D%22M12.2%2014.8%20C14.1%2013.0%2016.0%2011.2%2017.7%209.5%22/%3E%3C/svg%3E");
+      mask-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20stroke-width%3D%221.9%22%20d%3D%22M5.8%209.2%20C8.2%2011.3%2010.1%2013.4%2012.1%2015.2%20C14.3%2013.1%2016.4%2010.9%2018.6%208.8%22/%3E%3Cpath%20stroke-width%3D%220.9%22%20opacity%3D%220.42%22%20d%3D%22M12.2%2014.8%20C14.1%2013.0%2016.0%2011.2%2017.7%209.5%22/%3E%3C/svg%3E");
+    }
+
+    [data-hd-icon="plan-chevron-right"]::before {
+      -webkit-mask-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20stroke-width%3D%221.9%22%20d%3D%22M9.1%205.9%20C11.2%208.1%2013.3%2010.1%2015.2%2012.1%20C13.2%2014.2%2011.1%2016.3%208.9%2018.4%22/%3E%3C/svg%3E");
+      mask-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20stroke-width%3D%221.9%22%20d%3D%22M9.1%205.9%20C11.2%208.1%2013.3%2010.1%2015.2%2012.1%20C13.2%2014.2%2011.1%2016.3%208.9%2018.4%22/%3E%3C/svg%3E");
+    }
+
+    [data-hd-icon="plan-list-todo"]::before {
+      -webkit-mask-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20stroke-width%3D%221.55%22%20d%3D%22M3.4%205.8%20C5.1%205.3%207.1%205.5%208.8%205.6%20C9.1%207.2%208.9%209.1%208.6%2010.7%20C6.9%2010.9%205.0%2010.8%203.5%2010.5%20C3.2%208.9%203.3%207.2%203.6%205.9%22/%3E%3Cpath%20stroke-width%3D%221.75%22%20d%3D%22M3.2%2016.9%20C4.4%2018.0%205.1%2018.9%205.7%2019.4%20C7.1%2017.4%208.6%2015.6%2010.2%2014.1%22/%3E%3Cpath%20stroke-width%3D%221.65%22%20d%3D%22M12.8%206.8%20C15.4%206.2%2018.4%206.9%2021.1%206.4%22/%3E%3Cpath%20stroke-width%3D%221.65%22%20d%3D%22M12.7%2012.2%20C15.6%2011.8%2018.3%2012.5%2021.0%2012.0%22/%3E%3Cpath%20stroke-width%3D%221.65%22%20d%3D%22M12.9%2017.7%20C15.5%2017.3%2018.4%2017.9%2020.9%2017.4%22/%3E%3C/svg%3E");
+      mask-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20stroke-width%3D%221.55%22%20d%3D%22M3.4%205.8%20C5.1%205.3%207.1%205.5%208.8%205.6%20C9.1%207.2%208.9%209.1%208.6%2010.7%20C6.9%2010.9%205.0%2010.8%203.5%2010.5%20C3.2%208.9%203.3%207.2%203.6%205.9%22/%3E%3Cpath%20stroke-width%3D%221.75%22%20d%3D%22M3.2%2016.9%20C4.4%2018.0%205.1%2018.9%205.7%2019.4%20C7.1%2017.4%208.6%2015.6%2010.2%2014.1%22/%3E%3Cpath%20stroke-width%3D%221.65%22%20d%3D%22M12.8%206.8%20C15.4%206.2%2018.4%206.9%2021.1%206.4%22/%3E%3Cpath%20stroke-width%3D%221.65%22%20d%3D%22M12.7%2012.2%20C15.6%2011.8%2018.3%2012.5%2021.0%2012.0%22/%3E%3Cpath%20stroke-width%3D%221.65%22%20d%3D%22M12.9%2017.7%20C15.5%2017.3%2018.4%2017.9%2020.9%2017.4%22/%3E%3C/svg%3E");
+    }
+
+    [data-hd-icon="plan-check"]::before {
+      -webkit-mask-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20stroke-width%3D%221.45%22%20opacity%3D%220.88%22%20d%3D%22M15.4%202.9%20C10.4%201.3%204.8%203.9%202.9%209.0%20C1.1%2014.0%203.3%2019.8%208.4%2021.5%20C13.8%2023.3%2019.6%2020.5%2021.2%2015.2%20C22.5%2011.1%2021.0%206.5%2017.6%204.0%22/%3E%3Cpath%20stroke-width%3D%220.7%22%20opacity%3D%220.38%22%20d%3D%22M4.2%2016.5%20C5.4%2019.3%207.8%2020.9%2010.8%2021.4%22/%3E%3Cpath%20stroke-width%3D%221.95%22%20d%3D%22M7.6%2012.1%20C9.2%2013.9%2010.2%2015.0%2011.1%2015.9%20C13.6%2012.4%2016.6%208.6%2020.4%205.3%22/%3E%3Cpath%20stroke-width%3D%220.85%22%20opacity%3D%220.42%22%20d%3D%22M11.3%2015.3%20C13.5%2012.3%2016.2%209.1%2019.3%206.3%22/%3E%3C/svg%3E");
+      mask-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20stroke-width%3D%221.45%22%20opacity%3D%220.88%22%20d%3D%22M15.4%202.9%20C10.4%201.3%204.8%203.9%202.9%209.0%20C1.1%2014.0%203.3%2019.8%208.4%2021.5%20C13.8%2023.3%2019.6%2020.5%2021.2%2015.2%20C22.5%2011.1%2021.0%206.5%2017.6%204.0%22/%3E%3Cpath%20stroke-width%3D%220.7%22%20opacity%3D%220.38%22%20d%3D%22M4.2%2016.5%20C5.4%2019.3%207.8%2020.9%2010.8%2021.4%22/%3E%3Cpath%20stroke-width%3D%221.95%22%20d%3D%22M7.6%2012.1%20C9.2%2013.9%2010.2%2015.0%2011.1%2015.9%20C13.6%2012.4%2016.6%208.6%2020.4%205.3%22/%3E%3Cpath%20stroke-width%3D%220.85%22%20opacity%3D%220.42%22%20d%3D%22M11.3%2015.3%20C13.5%2012.3%2016.2%209.1%2019.3%206.3%22/%3E%3C/svg%3E");
+    }
+
+    [data-hd-icon="plan-active"]::before {
+      -webkit-mask-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-linecap%3D%22round%22%3E%3Cpath%20stroke-width%3D%221.75%22%20d%3D%22M21.4%2012.1%20C21.2%2017.5%2016.7%2021.7%2011.3%2021.5%20C5.9%2021.3%202.0%2016.7%202.4%2011.3%20C2.8%206.1%207.3%202.1%2012.6%202.5%20C14.0%202.6%2015.3%203.0%2016.4%203.6%22/%3E%3Cpath%20stroke-width%3D%220.85%22%20opacity%3D%220.45%22%20d%3D%22M20.6%2014.2%20C19.5%2018.1%2016.0%2020.7%2011.8%2020.7%22/%3E%3C/svg%3E");
+      mask-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-linecap%3D%22round%22%3E%3Cpath%20stroke-width%3D%221.75%22%20d%3D%22M21.4%2012.1%20C21.2%2017.5%2016.7%2021.7%2011.3%2021.5%20C5.9%2021.3%202.0%2016.7%202.4%2011.3%20C2.8%206.1%207.3%202.1%2012.6%202.5%20C14.0%202.6%2015.3%203.0%2016.4%203.6%22/%3E%3Cpath%20stroke-width%3D%220.85%22%20opacity%3D%220.45%22%20d%3D%22M20.6%2014.2%20C19.5%2018.1%2016.0%2020.7%2011.8%2020.7%22/%3E%3C/svg%3E");
+    }
+
+    [data-hd-icon="plan-pending"]::before {
+      -webkit-mask-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20stroke-width%3D%221.45%22%20d%3D%22M14.8%202.8%20C9.8%201.4%204.5%204.2%202.8%209.4%20C1.2%2014.5%203.6%2020.1%208.8%2021.6%20C14.1%2023.1%2019.7%2020.2%2021.2%2014.8%20C22.6%209.8%2019.8%204.4%2014.6%202.9%20C13.2%202.5%2011.7%202.4%2010.4%202.7%22/%3E%3Cpath%20stroke-width%3D%220.7%22%20opacity%3D%220.36%22%20d%3D%22M4.6%2017.0%20C6.1%2019.7%208.4%2021.1%2011.4%2021.5%22/%3E%3C/svg%3E");
+      mask-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20stroke-width%3D%221.45%22%20d%3D%22M14.8%202.8%20C9.8%201.4%204.5%204.2%202.8%209.4%20C1.2%2014.5%203.6%2020.1%208.8%2021.6%20C14.1%2023.1%2019.7%2020.2%2021.2%2014.8%20C22.6%209.8%2019.8%204.4%2014.6%202.9%20C13.2%202.5%2011.7%202.4%2010.4%202.7%22/%3E%3Cpath%20stroke-width%3D%220.7%22%20opacity%3D%220.36%22%20d%3D%22M4.6%2017.0%20C6.1%2019.7%208.4%2021.1%2011.4%2021.5%22/%3E%3C/svg%3E");
+    }
+
+    [data-hd-icon="work-layers"]::before {
+      -webkit-mask-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20stroke-width%3D%221.65%22%20d%3D%22M3.2%207.4%20L11.7%203.2%20Q12.3%202.9%2012.9%203.2%20L20.9%207.1%20L12.3%2011.4%20Q11.8%2011.6%2011.3%2011.3%20Z%22/%3E%3Cpath%20stroke-width%3D%221.55%22%20d%3D%22M3.4%2012.4%20Q7.8%2014.5%2011.9%2016.4%20Q16.4%2014.3%2020.8%2012.1%22/%3E%3Cpath%20stroke-width%3D%221.55%22%20d%3D%22M3.6%2017.2%20Q8.1%2019.3%2012.1%2021.1%20Q16.6%2019.1%2020.6%2016.9%22/%3E%3C/svg%3E");
+      mask-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20stroke-width%3D%221.65%22%20d%3D%22M3.2%207.4%20L11.7%203.2%20Q12.3%202.9%2012.9%203.2%20L20.9%207.1%20L12.3%2011.4%20Q11.8%2011.6%2011.3%2011.3%20Z%22/%3E%3Cpath%20stroke-width%3D%221.55%22%20d%3D%22M3.4%2012.4%20Q7.8%2014.5%2011.9%2016.4%20Q16.4%2014.3%2020.8%2012.1%22/%3E%3Cpath%20stroke-width%3D%221.55%22%20d%3D%22M3.6%2017.2%20Q8.1%2019.3%2012.1%2021.1%20Q16.6%2019.1%2020.6%2016.9%22/%3E%3C/svg%3E");
+    }
+  }
+}
