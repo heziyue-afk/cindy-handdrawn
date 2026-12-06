@@ -96,7 +96,12 @@ export function ExtraDirsButton({
             )}
             aria-label={t('extraDirs.menuAria')}
           >
-            <Plus size={isCreateAgentVariant ? 11 : dense ? 14 : 14} className="shrink-0" />
+            <span
+              data-hd-icon="composer-plus"
+              className="inline-flex shrink-0 items-center justify-center"
+            >
+              <Plus size={isCreateAgentVariant ? 11 : dense ? 14 : 14} className="shrink-0" />
+            </span>
             {count > 0 && hasReferenceDirs && (
               <span
                 className={cn(

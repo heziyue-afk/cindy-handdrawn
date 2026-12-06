@@ -34,6 +34,7 @@ import type { MessageRenderTodoItem } from '@cindy/maker-shared/message-render';
 import { Spinner, type SpinnerIconComponent } from '@/components/ui/spinner';
 import { Tip } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
+import './handdrawnPlanCard.css';
 
 // ---------------------------------------------------------------------------
 // Types — normalized agent plan/todo item
@@ -66,6 +67,10 @@ function ProgressRing({
   const circumference = 2 * Math.PI * radius;
   const dashOffset = circumference * (1 - clampedProgress);
 
+  const hdRingPath =
+    'M 8.1 1.5 C 11.8 1.3 14.8 4.2 14.7 7.9 C 14.6 11.7 11.7 14.7 7.9 14.6 C 4.2 14.5 1.3 11.6 1.5 7.8 C 1.6 4.1 4.4 1.5 8.1 1.5';
+  const hdDashOffset = (100 * (1 - clampedProgress)).toFixed(1);
+
   return (
     <svg
       data-plan-progress-ring="true"
@@ -77,6 +82,7 @@ function ProgressRing({
       focusable="false"
     >
       <circle
+        data-flat-ring="true"
         cx={size / 2}
         cy={size / 2}
         r={radius}
@@ -86,6 +92,7 @@ function ProgressRing({
         opacity={0.45}
       />
       <circle
+        data-flat-ring="true"
         cx={size / 2}
         cy={size / 2}
         r={radius}
@@ -96,6 +103,26 @@ function ProgressRing({
         strokeDasharray={circumference}
         strokeDashoffset={dashOffset}
         transform={`rotate(-90 ${size / 2} ${size / 2})`}
+        className="transition-[stroke-dashoffset] duration-[var(--motion-base,200ms)] ease-[var(--motion-ease-move,cubic-bezier(0.4,0,0.2,1))] motion-reduce:transition-none"
+      />
+      <path
+        data-hd-ring="track"
+        d={hdRingPath}
+        fill="none"
+        stroke="var(--msg-tool-card-chevron)"
+        strokeWidth={1.6}
+        strokeLinecap="round"
+      />
+      <path
+        data-hd-ring="fill"
+        d={hdRingPath}
+        pathLength={100}
+        fill="none"
+        stroke="var(--msg-tool-card-text)"
+        strokeWidth={1.85}
+        strokeLinecap="round"
+        strokeDasharray={100}
+        strokeDashoffset={hdDashOffset}
         className="transition-[stroke-dashoffset] duration-[var(--motion-base,200ms)] ease-[var(--motion-ease-move,cubic-bezier(0.4,0,0.2,1))] motion-reduce:transition-none"
       />
     </svg>
@@ -151,6 +178,7 @@ function PlanInProgressIcon({
       strokeWidth={1.5}
       spinning={animated}
       className="text-[var(--msg-tool-card-text)]"
+      data-hd-icon="plan-active"
       data-plan-step-active={variant === 'flyout' ? 'true' : undefined}
       data-inline-plan-step-active={variant === 'inline' ? 'true' : undefined}
     />
@@ -185,6 +213,7 @@ export function InlinePlanCard({
   return (
     <div className="flex w-full justify-start" data-inline-plan-card="true">
       <div
+        data-inline-plan-surface="true"
         className={cn(
           'max-w-full overflow-hidden rounded-xl border border-[var(--msg-tool-card-border)]',
           'bg-[var(--msg-tool-card-bg)]',
@@ -202,11 +231,26 @@ export function InlinePlanCard({
           )}
         >
           {expanded ? (
-            <ChevronDown size={14} className="shrink-0 text-[var(--msg-tool-card-chevron)]" />
+            <span
+              data-hd-icon="plan-chevron-down"
+              className="inline-flex shrink-0 items-center justify-center text-[var(--msg-tool-card-chevron)]"
+            >
+              <ChevronDown size={14} className="shrink-0 text-current" />
+            </span>
           ) : (
-            <ChevronRight size={14} className="shrink-0 text-[var(--msg-tool-card-chevron)]" />
+            <span
+              data-hd-icon="plan-chevron-right"
+              className="inline-flex shrink-0 items-center justify-center text-[var(--msg-tool-card-chevron)]"
+            >
+              <ChevronRight size={14} className="shrink-0 text-current" />
+            </span>
           )}
-          <ListTodo size={16} className="shrink-0 text-[var(--msg-tool-card-text)]" />
+          <span
+            data-hd-icon="plan-list-todo"
+            className="inline-flex shrink-0 items-center justify-center text-[var(--msg-tool-card-text)]"
+          >
+            <ListTodo size={16} className="shrink-0 text-current" />
+          </span>
           <span className="shrink-0 font-mono text-13 font-medium leading-none text-[var(--msg-tool-card-text)]">
             {completed}/{total}
           </span>
@@ -219,8 +263,12 @@ export function InlinePlanCard({
         </button>
 
         {!expanded && (
-          <div className="h-[2px] w-full bg-[var(--todo-bar-track)]">
+          <div
+            data-inline-plan-progress-track="true"
+            className="h-[2px] w-full bg-[var(--todo-bar-track)]"
+          >
             <div
+              data-inline-plan-progress-fill="true"
               className="h-full bg-[var(--msg-tool-card-text)] transition-[width] duration-[var(--motion-base)] ease-[var(--motion-ease-move)] motion-reduce:transition-none"
               style={{ width: `${progress}%` }}
             />
@@ -228,7 +276,10 @@ export function InlinePlanCard({
         )}
 
         {expanded && (
-          <div className="border-t border-[var(--msg-tool-card-border)] px-3.5 pb-3 pt-2.5">
+          <div
+            data-inline-plan-divider="true"
+            className="border-t border-[var(--msg-tool-card-border)] px-3.5 pb-3 pt-2.5"
+          >
             <div className="flex flex-col gap-0.5">
               {todos.map((todo, index) => (
                 <div
@@ -236,21 +287,31 @@ export function InlinePlanCard({
                   className="flex min-h-[30px] items-center gap-2.5"
                 >
                   {todo.status === 'completed' && (
-                    <CircleCheck
-                      size={18}
-                      strokeWidth={1.5}
-                      className="shrink-0 text-[var(--msg-tool-card-chevron)]"
-                    />
+                    <span
+                      data-hd-icon="plan-check"
+                      className="inline-flex shrink-0 items-center justify-center text-[var(--msg-tool-card-chevron)]"
+                    >
+                      <CircleCheck
+                        size={18}
+                        strokeWidth={1.5}
+                        className="shrink-0 text-current"
+                      />
+                    </span>
                   )}
                   {todo.status === 'in_progress' && (
                     <PlanInProgressIcon animated={animated} variant="inline" />
                   )}
                   {todo.status === 'pending' && (
-                    <Circle
-                      size={18}
-                      strokeWidth={1.5}
-                      className="shrink-0 text-[var(--msg-tool-card-text)]"
-                    />
+                    <span
+                      data-hd-icon="plan-pending"
+                      className="inline-flex shrink-0 items-center justify-center text-[var(--msg-tool-card-text)]"
+                    >
+                      <Circle
+                        size={18}
+                        strokeWidth={1.5}
+                        className="shrink-0 text-current"
+                      />
+                    </span>
                   )}
                   <span
                     className={cn(
@@ -368,6 +429,7 @@ export function TodoListCard({
           {/* Collapsed pill — `[icon] Step N / M`,点击/Enter 也可切换浮层(键盘可达)。 */}
           <button
             type="button"
+            data-plan-pill-trigger="true"
             onClick={() => {
               setOpenMode((current) => (current === 'pinned' ? 'closed' : 'pinned'));
             }}
@@ -384,11 +446,16 @@ export function TodoListCard({
             )}
           >
             {allDone ? (
-              <CircleCheck
-                size={14}
-                strokeWidth={2}
-                className="shrink-0 text-[var(--msg-tool-card-text)]"
-              />
+              <span
+                data-hd-icon="plan-check"
+                className="inline-flex shrink-0 items-center justify-center text-[var(--msg-tool-card-text)]"
+              >
+                <CircleCheck
+                  size={14}
+                  strokeWidth={2}
+                  className="shrink-0 text-current"
+                />
+              </span>
             ) : (
               <ProgressRing progress={stepProgress} size={16} strokeWidth={2} />
             )}
@@ -430,6 +497,7 @@ export function TodoListCard({
           >
             <div
               aria-hidden={!revealed}
+              data-plan-flyout-surface="true"
               className={cn(
                 'relative w-full origin-bottom overflow-hidden rounded-xl',
                 'border border-[var(--msg-tool-card-border)]',
@@ -468,21 +536,31 @@ export function TodoListCard({
                   <div key={i} className="flex h-[30px] items-center gap-2.5">
                     {/* Icon */}
                     {todo.status === 'completed' && (
-                      <CircleCheck
-                        size={18}
-                        strokeWidth={1.5}
-                        className="shrink-0 text-[var(--msg-tool-card-chevron)]"
-                      />
+                      <span
+                        data-hd-icon="plan-check"
+                        className="inline-flex shrink-0 items-center justify-center text-[var(--msg-tool-card-chevron)]"
+                      >
+                        <CircleCheck
+                          size={18}
+                          strokeWidth={1.5}
+                          className="shrink-0 text-current"
+                        />
+                      </span>
                     )}
                     {todo.status === 'in_progress' && (
                       <PlanInProgressIcon animated={animated} variant="flyout" />
                     )}
                     {todo.status === 'pending' && (
-                      <Circle
-                        size={18}
-                        strokeWidth={1.5}
-                        className="shrink-0 text-[var(--msg-tool-card-text)]"
-                      />
+                      <span
+                        data-hd-icon="plan-pending"
+                        className="inline-flex shrink-0 items-center justify-center text-[var(--msg-tool-card-text)]"
+                      >
+                        <Circle
+                          size={18}
+                          strokeWidth={1.5}
+                          className="shrink-0 text-current"
+                        />
+                      </span>
                     )}
 
                     {/* Text — 对齐 Codex:completed 置灰,in_progress 高亮,pending 正常。 */}

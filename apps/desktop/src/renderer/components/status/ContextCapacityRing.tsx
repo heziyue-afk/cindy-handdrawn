@@ -5,6 +5,7 @@ import { useCodexContextWindow } from '@/hooks/useCodexContextWindow';
 import { getModelsForVendor } from '@/lib/modelDefinitions';
 import { resolveDisplayContextWindow } from '@/lib/contextWindow';
 import { ContextWindowBudgetChip } from './ContextWindowBudgetChip';
+import '@/components/new-chat/composerButtonMarks.css';
 import appI18n from 'i18next';
 
 /** Format a token count with K/M suffix: 200000 → "200K", 1000000 → "1M". */
@@ -113,9 +114,17 @@ export function ContextCapacityRing({
       ? `Context — ${formatTokenCount(usedTokens)} / ${formatTokenCount(contextWindow)} (${pct}%)`
       : 'No context data yet';
 
+  const statusKey =
+    contextWindow <= 0 ? 'unknown' : pct > 90 ? 'nearLimit' : pct > 70 ? 'elevated' : 'available';
+  const hdRingPath =
+    'M 10.2 1.8 C 14.8 1.6 18.5 5.2 18.4 9.9 C 18.3 14.7 14.6 18.4 9.8 18.3 C 5.1 18.2 1.5 14.5 1.7 9.7 C 1.9 5.0 5.4 1.8 10.2 1.8';
+  const hdDashOffset = (100 - pct).toFixed(1);
+
   const ringContent = (
     <>
       <svg
+        data-context-capacity-ring="true"
+        data-ring-tier={statusKey}
         width={size}
         height={size}
         viewBox={`0 0 ${size} ${size}`}
@@ -125,6 +134,7 @@ export function ContextCapacityRing({
       >
         {/* Track (background circle) */}
         <circle
+          data-flat-ring="true"
           cx={size / 2}
           cy={size / 2}
           r={radius}
@@ -134,6 +144,7 @@ export function ContextCapacityRing({
         />
         {/* Fill arc — starts at 12 o'clock, sweeps clockwise */}
         <circle
+          data-flat-ring="true"
           cx={size / 2}
           cy={size / 2}
           r={radius}
@@ -145,6 +156,38 @@ export function ContextCapacityRing({
           strokeLinecap="round"
           transform={`rotate(-90 ${size / 2} ${size / 2})`}
         />
+        {/* Handdrawn track & fill paths (shown only under handdrawn themes) */}
+        <path
+          data-hd-ring="track"
+          d={hdRingPath}
+          fill="none"
+          stroke="var(--msg-tool-card-border)"
+          strokeWidth={2}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+        <path
+          data-hd-ring="track"
+          d="M 3.4 14.2 C 4.8 16.8 7.2 18.0 10.2 18.1"
+          fill="none"
+          stroke="var(--msg-tool-card-border)"
+          strokeWidth={0.8}
+          opacity={0.45}
+          strokeLinecap="round"
+        />
+        {pct > 0 && (
+          <path
+            data-hd-ring="fill"
+            d={hdRingPath}
+            pathLength={100}
+            fill="none"
+            stroke={fillColor}
+            strokeWidth={2.35}
+            strokeDasharray={100}
+            strokeDashoffset={hdDashOffset}
+            strokeLinecap="round"
+          />
+        )}
       </svg>
       <span className="text-12 font-medium leading-none" style={{ color: fillColor }}>
         {contextWindow > 0 ? `${pct}%` : '—'}
@@ -152,8 +195,6 @@ export function ContextCapacityRing({
     </>
   );
 
-  const statusKey =
-    contextWindow <= 0 ? 'unknown' : pct > 90 ? 'nearLimit' : pct > 70 ? 'elevated' : 'available';
   const details = (
     <div className="space-y-4">
       <div>

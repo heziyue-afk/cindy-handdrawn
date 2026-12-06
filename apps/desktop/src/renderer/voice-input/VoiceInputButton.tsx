@@ -360,7 +360,9 @@ export function VoiceInputButton({
         {/* 28px 图标位: idle 麦克风 / 录音音量条 / 停止后处理 spinner。三层常驻、交叉淡入。 */}
         <span className="grid h-[28px] w-[28px] shrink-0 place-items-center" aria-hidden>
           <span className={cn(iconLayer, !showBars && !showSpinner ? iconShown : iconHidden)}>
-            <Mic size={15} />
+            <span data-hd-icon="composer-mic" className="inline-flex shrink-0 items-center justify-center">
+              <Mic size={15} />
+            </span>
           </span>
           <span className={cn(iconLayer, 'h-4 gap-0.5', showBars ? iconShown : iconHidden)}>
             <ComposerRecordingBars samplesRef={listening ? samplesRef : undefined} />

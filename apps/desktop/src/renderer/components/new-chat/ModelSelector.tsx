@@ -6567,16 +6567,21 @@ export function ModelSelector({
           )}
         </>
       )}
-      <ChevronDown
-        size={isCreateAgentVariant ? 8 : dense ? 13 : 14}
+      <span
+        data-hd-icon={isFieldTrigger ? undefined : 'composer-chevron-down'}
         className={cn(
-          'shrink-0',
+          'inline-flex shrink-0 items-center justify-center',
           isCreateAgentVariant
             ? 'text-[var(--create-agent-control-icon)]'
             : 'text-[var(--composer-pill-icon)]' /* spec 2026-07-17, token by 一哥 */,
           isFieldTrigger && 'ml-auto',
         )}
-      />
+      >
+        <ChevronDown
+          size={isCreateAgentVariant ? 8 : dense ? 13 : 14}
+          className="shrink-0 text-current"
+        />
+      </span>
     </button>
   );
 
@@ -6779,7 +6784,11 @@ export function ModelSelector({
                   )}
                 >
                   {effortShortcut.kind === 'model' ? engineMarkNode : (
-                    <span aria-hidden="true" className="font-normal text-[var(--model-trigger-meta)]">·</span>
+                    <span
+                      aria-hidden="true"
+                      data-composer-effort-dot=""
+                      className="font-normal text-[var(--model-trigger-meta)]"
+                    >·</span>
                   )}
                   {effortShortcut.label}
                   {effortShortcut.kind === 'model' && triggerFastOn && (
