@@ -95,46 +95,177 @@ function run(ex, args, cwd, env, ms = 1500000) {
         (r.error?.message || r.status),
     );
 }
+const DEFAULT_FEED_BASE = 'https://github.com/heziyue-afk/cindy-handdrawn/releases/download/handdrawn-feed';
+
+function feedBaseUrl(root) {
+  const cfg = json(path.join(root, 'feed-config.json'), {});
+  const url = typeof cfg.feedBaseUrl === 'string' && /^https:\/\//.test(cfg.feedBaseUrl)
+    ? cfg.feedBaseUrl
+    : DEFAULT_FEED_BASE;
+  return url.replace(/\/$/, '');
+}
+
+async function fetchManifest(root, suffix) {
+  const baseUrl = feedBaseUrl(root);
+  const candidates = suffix
+    ? [`${baseUrl}/manifest-win32-x64${suffix}.json`, `${baseUrl}/manifest-win32-x64.json`]
+    : [`${baseUrl}/manifest-win32-x64.json`];
+  for (let i = 0; i < candidates.length; i++) {
+    const res = await get(candidates[i] + '?t=' + Date.now(), { optional: i < candidates.length - 1 });
+    if (res) return res.json();
+  }
+  throw Error('Handdrawn release manifest unavailable');
+}
+
+function downloadFile(url, dest, cwd) {
+  if (!/^https:\/\//.test(url)) throw Error('Invalid release archive URL');
+  const curl = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'curl.exe');
+  if (fs.existsSync(curl)) {
+    run(
+      curl,
+      [
+        '--fail',
+        '--location',
+        '--silent',
+        '--show-error',
+        '--proto',
+        '=https',
+        '--proto-redir',
+        '=https',
+        '--connect-timeout',
+        '25',
+        '--max-time',
+        '1200',
+        '--output',
+        dest,
+        url,
+      ],
+      cwd,
+      process.env,
+      1220000,
+    );
+    return Promise.resolve();
+  }
+  return get(url, { timeout: 1200000 }).then((res) =>
+    require('stream/promises').pipeline(
+      require('stream').Readable.fromWeb(res.body),
+      fs.createWriteStream(dest, { flags: 'wx' }),
+    ),
+  );
+}
+
+async function resolvePackageManager(candidate, tools, env) {
+  const pin = json(path.join(candidate, 'package.json'), {}).packageManager;
+  if (!pin || !/^pnpm@\d+\.\d+\.\d+\+sha512\.[0-9a-f]{128}$/.test(pin)) {
+    return path.join(tools, 'pnpm', 'bin', 'pnpm.cjs');
+  }
+  let pm = path.join(tools, 'pnpm', 'bin', 'pnpm.cjs');
+  if (json(path.join(tools, 'pnpm', 'package.json'), {}).version !== pin.split('@')[1].split('+')[0]) {
+    const ver = pin.split('@')[1].split('+')[0];
+    const bytes = Buffer.from(
+      await (await get('https://registry.npmjs.org/pnpm/-/pnpm-' + ver + '.tgz')).arrayBuffer(),
+    );
+    if (crypto.createHash('sha512').update(bytes).digest('hex') !== pin.split('sha512.')[1])
+      throw Error('pnpm integrity mismatch');
+    const pmDir = path.join(candidate, '.peach-pm');
+    fs.mkdirSync(pmDir, { recursive: true });
+    const tarFile = path.join(pmDir, 'pm.tgz');
+    fs.writeFileSync(tarFile, bytes);
+    run(
+      path.join(process.env.SystemRoot, 'System32', 'tar.exe'),
+      ['-xzf', tarFile, '--strip-components', '1', '-C', pmDir],
+      candidate,
+      env,
+    );
+    pm = path.join(pmDir, 'bin/pnpm.cjs');
+  }
+  return pm;
+}
+
+async function preparePrebuilt(root, base, repo, candidate, manifest, tools, node, env) {
+  const archive = path.join(candidate, 'release.tar.gz');
+  await downloadFile(manifest.url, archive, candidate);
+  if (manifest.sha256) {
+    const actual = crypto.createHash('sha256').update(fs.readFileSync(archive)).digest('hex');
+    if (actual.toLowerCase() !== String(manifest.sha256).toLowerCase()) {
+      throw Error('Release archive sha256 mismatch');
+    }
+  }
+  run(
+    path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'tar.exe'),
+    ['-xzf', archive, '-C', candidate],
+    candidate,
+    env,
+  );
+  fs.unlinkSync(archive);
+
+  const launchDir = path.join(candidate, 'apps/desktop/.peach-native/launch');
+  fs.mkdirSync(launchDir, { recursive: true });
+  fs.copyFileSync(path.join(base, 'boot.cjs'), path.join(launchDir, 'boot.cjs'));
+
+  const prevLock = runtime.fileHash(path.join(repo, 'pnpm-lock.yaml'));
+  const nextLock = runtime.fileHash(path.join(candidate, 'pnpm-lock.yaml'));
+  const lockMatches = Boolean(prevLock && nextLock && prevLock === nextLock);
+
+  if (lockMatches && runtime.nativeWorks(repo) && runtime.hydrateRuntimeFromPrevious(repo, candidate)) {
+    runtime.prepareNative(node, repo, candidate, env, run);
+    return;
+  }
+
+  runtime.seedAgentBinaries(repo, candidate);
+  runtime.seedRg(repo, candidate);
+  const pm = await resolvePackageManager(candidate, tools, env);
+  runtime.installDeps(node, pm, root, candidate, env, run);
+  runtime.ensureRg(node, pm, candidate, env, run);
+  runtime.prepareNative(node, repo, candidate, env, run);
+}
+
 async function update(root, base, options = {}) {
   const file = path.join(root, 'active.json'),
     active = json(file),
     repo = repoOf(root, active);
   const tools = path.join(path.dirname(base), 'toolchain'),
-    node = path.join(tools, 'node.exe'),
-    git = path.join(tools, 'git', 'git.exe');
+    node = path.join(tools, 'node.exe');
   const status = (msg) =>
     write(path.join(root, 'update-status.json'), { time: new Date().toISOString(), ...msg });
-  const profile = options.profile || officialProfile();
-  const shared = options.sharedProfile || path.join(process.env.APPDATA, 'Cindy');
+  const independent = runtime.isIndependentProfile(root);
+  const profile = options.profile || (independent ? runtime.activeProfile(root) : officialProfile());
+  const shared =
+    options.sharedProfile !== undefined
+      ? options.sharedProfile
+      : independent
+        ? null
+        : path.join(process.env.APPDATA, 'Cindy');
   const ch = channel(profile),
     suffix = ch === 'release' ? '' : '-' + ch;
-  const cdn = JSON.parse(fs.readFileSync(path.join(repo, 'config', 'endpoint.json'))).cdnBaseUrl;
-  if (!/^https:\/\//.test(cdn)) throw Error('Invalid upstream feed');
-  const manifest =
-    options.manifest ||
-    (await (
-      await get(cdn.replace(/\/$/, '') + '/manifest-win32-x64' + suffix + '.json?t=' + Date.now())
-    ).json());
-  const v = manifest.app?.version;
-  if (cmp(v, active.version) <= 0) {
+  const manifest = options.manifest || (await fetchManifest(root, suffix));
+  const v = manifest.version || manifest.app?.version;
+  const prebuilt = Boolean(manifest.url);
+  let targetCommit = manifest.commit || null;
+  const cmpVer = cmp(v, active.version);
+  const sameVersionNewCommit = cmpVer === 0 && Boolean(targetCommit && active.commit && targetCommit !== active.commit);
+  if (cmpVer < 0 || (cmpVer === 0 && !sameVersionNewCommit)) {
     write(path.join(root, 'available.json'), { version: v, channel: ch });
     status({ state: 'current', version: active.version, channel: ch });
     return;
   }
   write(path.join(root, 'available.json'), { version: v, channel: ch });
-  const ref = await (options.findTag || tag)(v, ch);
-  if (!ref) {
-    status({ state: 'waiting-source', version: v, using: active.version, channel: ch });
-    return;
+  if (!prebuilt && !targetCommit) {
+    const ref = await (options.findTag || tag)(v, ch);
+    if (!ref) {
+      status({ state: 'waiting-source', version: v, using: active.version, channel: ch });
+      return;
+    }
+    targetCommit = ref.sha;
   }
   const previousFailure = json(path.join(root, 'update-status.json'), {});
   if (
     !options.manual &&
     !options.prepare &&
     previousFailure.state === 'deferred' &&
-    previousFailure.commit === ref.sha &&
+    previousFailure.commit === targetCommit &&
     Date.now() - Date.parse(previousFailure.time) < 86400000 &&
-    (!previousFailure.sharedStamp || previousFailure.sharedStamp === runtime.sharedStamp(shared))
+    (!previousFailure.sharedStamp || !shared || previousFailure.sharedStamp === runtime.sharedStamp(shared))
   )
     return;
   const relative = 'releases/v' + v + '-' + crypto.randomUUID().replaceAll('-', '').slice(0, 12),
@@ -144,41 +275,7 @@ async function update(root, base, options = {}) {
     status({ state: 'preparing', target: v, using: active.version, channel: ch });
     if (options.prepare) {
       await options.prepare(candidate);
-    } else {
-      const archive = path.join(candidate, 'upstream.tar.gz'),
-        archiveUrl = 'https://codeload.github.com/makecindy/cindy/tar.gz/' + ref.sha;
-      const curl = path.join(process.env.SystemRoot, 'System32', 'curl.exe');
-      if (fs.existsSync(curl))
-        run(
-          curl,
-          [
-            '--fail',
-            '--location',
-            '--silent',
-            '--show-error',
-            '--proto',
-            '=https',
-            '--proto-redir',
-            '=https',
-            '--connect-timeout',
-            '25',
-            '--max-time',
-            '1200',
-            '--output',
-            archive,
-            archiveUrl,
-          ],
-          candidate,
-          process.env,
-          1220000,
-        );
-      else {
-        const res = await get(archiveUrl, { timeout: 1200000 });
-        await require('stream/promises').pipeline(
-          require('stream').Readable.fromWeb(res.body),
-          fs.createWriteStream(archive, { flags: 'wx' }),
-        );
-      }
+    } else if (prebuilt) {
       const env = {
         ...process.env,
         PATH: tools + ';' + path.join(tools, 'git') + ';' + process.env.PATH,
@@ -188,60 +285,18 @@ async function update(root, base, options = {}) {
         ELECTRON_SKIP_BINARY_DOWNLOAD: '',
         CI: 'true',
       };
-      run(
-        path.join(process.env.SystemRoot, 'System32', 'tar.exe'),
-        ['-xzf', archive, '--strip-components', '1', '-C', candidate],
-        candidate,
-        env,
-      );
-      fs.unlinkSync(archive);
-      runtime.checkShared(shared, candidate);
-      await require('./stage-vector-extension.cjs')(candidate, repo, ref.sha);
-      const pat = path.join(base, 'peach.patch');
-      run(git, ['--no-optional-locks', 'apply', '--ignore-space-change', '--check', pat], candidate, env);
-      run(git, ['apply', '--ignore-space-change', pat], candidate, env);
-      const pkg = path.join(candidate, 'apps/desktop/package.json'),
-        p = json(pkg);
-      p.version = v;
-      fs.writeFileSync(pkg, JSON.stringify(p, null, 2) + '\n');
-      const pin = json(path.join(candidate, 'package.json')).packageManager;
-      if (!/^pnpm@\d+\.\d+\.\d+\+sha512\.[0-9a-f]{128}$/.test(pin))
-        throw Error('Unsupported package-manager pin');
-      let pm = path.join(tools, 'pnpm', 'bin', 'pnpm.cjs');
-      if (json(path.join(tools, 'pnpm', 'package.json')).version !== pin.split('@')[1].split('+')[0]) {
-        const ver = pin.split('@')[1].split('+')[0],
-          bytes = Buffer.from(
-            await (await get('https://registry.npmjs.org/pnpm/-/pnpm-' + ver + '.tgz')).arrayBuffer(),
-          );
-        if (crypto.createHash('sha512').update(bytes).digest('hex') !== pin.split('sha512.')[1])
-          throw Error('pnpm integrity mismatch');
-        const pmDir = path.join(candidate, '.peach-pm');
-        fs.mkdirSync(pmDir);
-        const tar = path.join(pmDir, 'pm.tgz');
-        fs.writeFileSync(tar, bytes);
-        run(
-          path.join(process.env.SystemRoot, 'System32', 'tar.exe'),
-          ['-xzf', tar, '--strip-components', '1', '-C', pmDir],
-          candidate,
-          env,
-        );
-        pm = path.join(pmDir, 'bin/pnpm.cjs');
-      }
-      runtime.seedRg(repo, candidate);
-      runtime.installDeps(node, pm, root, candidate, env, run);
-      runtime.ensureRg(node, pm, candidate, env, run);
-      run(node, [pm, '--filter', 'desktop', 'run', 'build:remote-bundles'], candidate, env);
-      runtime.prepareNative(node, repo, candidate, env, run);
-      for (const f of ['build-main.cjs', 'build-renderer.cjs', 'stage.cjs'])
-        run(node, [path.join(base, f), candidate], candidate, env);
+      await preparePrebuilt(root, base, repo, candidate, manifest, tools, node, env);
+      if (shared) runtime.checkShared(shared, candidate);
+    } else {
+      throw Error('Release manifest is missing prebuilt archive URL');
     }
     if (options.verify) await options.verify(candidate);
     else run(node, [path.join(base, 'smoke.cjs'), candidate, base], candidate, process.env, 150000);
-    runtime.checkShared(shared, candidate); // Recheck after a long build, just before publishing.
+    if (shared) runtime.checkShared(shared, candidate);
     const current = json(file);
     if (current.repo !== active.repo) throw Error('Release changed during preparation');
     write(path.join(root, 'previous.json'), active);
-    write(file, { version: v, repo: relative, commit: ref.sha });
+    write(file, { version: v, repo: relative, commit: targetCommit || manifest.commit || active.commit });
     status({ state: 'ready-next-launch', version: v, channel: ch });
   } catch (e) {
     // Only this invocation's never-activated, real candidate under the dedicated releases directory.
@@ -261,14 +316,25 @@ async function update(root, base, options = {}) {
       state: 'deferred',
       using: active.version,
       target: v,
-      commit: ref.sha,
+      commit: targetCommit,
       reason: e.message,
-      ...(e.code === 'SHARED_SCHEMA' ? { sharedStamp: runtime.sharedStamp(shared) } : {}),
+      ...(e.code === 'SHARED_SCHEMA' && shared ? { sharedStamp: runtime.sharedStamp(shared) } : {}),
     });
     throw e;
   }
 }
-module.exports = { update, tag, cmp, repoOf, channel, write, json, officialProfile };
+module.exports = {
+  update,
+  tag,
+  cmp,
+  repoOf,
+  channel,
+  write,
+  json,
+  officialProfile,
+  activeProfile: runtime.activeProfile,
+  isIndependentProfile: runtime.isIndependentProfile,
+};
 if (require.main === module) {
   const root = path.resolve(process.argv[2]),
     lock = path.join(root, 'update.lock');
