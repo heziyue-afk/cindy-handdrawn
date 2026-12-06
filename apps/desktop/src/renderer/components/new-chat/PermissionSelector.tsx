@@ -221,13 +221,21 @@ export function PermissionSelector({
     return () => cancelAnimationFrame(frame);
   }, [open, options.length, effectiveMode]);
 
+  const permHanddrawnIcon = !isFieldTrigger
+    ? `perm-${followingLast ? 'followLast' : effectiveMode}`
+    : undefined;
   /** chip 内容行(icon + label + chevron) */
   const triggerContent = (
     <>
-      <TriggerIcon
-        size={isIconOnly ? 16 : isCreateAgentVariant ? 11 : dense ? 13 : 14}
-        className="shrink-0 text-current"
-      />
+      <span
+        data-hd-icon={permHanddrawnIcon}
+        className="inline-flex shrink-0 items-center justify-center"
+      >
+        <TriggerIcon
+          size={isIconOnly ? 16 : isCreateAgentVariant ? 11 : dense ? 13 : 14}
+          className="shrink-0 text-current"
+        />
+      </span>
       {!isIconOnly && (
         <span
           className={cn(

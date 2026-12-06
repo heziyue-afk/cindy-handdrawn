@@ -6711,7 +6711,12 @@ function CCAgentSessionContent({
         : basename(composerDir ?? session.workingDir);
   const workingDirChipContent = (
     <>
-      <Monitor size={12} className="shrink-0 text-[var(--workingdir-icon)]" />
+      <span
+        data-hd-icon="footer-monitor"
+        className="inline-flex shrink-0 items-center justify-center text-[var(--workingdir-icon)]"
+      >
+        <Monitor size={12} className="shrink-0 text-current" />
+      </span>
       {/* Dialogue-mode workdir basename is a UUID; render as
           "<dialogueLabel> <first-8-chars>" so the chip carries
           semantic meaning while keeping inter-session distinguishability.
@@ -8113,6 +8118,7 @@ function CCAgentSessionContent({
                       ) : (
                         <button
                           type="button"
+                          data-composer-footer-workdir=""
                           className="flex min-w-0 cursor-pointer items-center gap-1.5 text-left transition-opacity active:opacity-60"
                           onClick={handleOpenWorkingDir}
                           aria-label={t('ccAgent.layout.openWorkingDirAria')}

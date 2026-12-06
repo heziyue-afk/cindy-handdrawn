@@ -1,12 +1,51 @@
 /* The theme owns hover/focus underlines (::after and the animated pen SVG).
-   A confirmed value gets one frame in their place. */
+   A confirmed value gets one frame in their place.
+   Below, handdrawn-scoped rules also replace mechanical composer toolbar &
+   footer icons/rings with matching pencil strokes. */
+
+/* Hide handdrawn-only SVG paths in non-handdrawn themes */
+[data-context-capacity-ring="true"] [data-hd-ring] {
+  display: none;
+}
+
 @media (forced-colors: none) {
+  html[data-theme="d92864b9fa92b515766d7a49ef9844d2-local"] {
+    --peach-composer-accent: #ad726e;
+    --peach-composer-soft: #9e8f8a;
+    --peach-composer-ring-track: rgba(154, 134, 128, 0.34);
+    --peach-voice-pill-frame: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%22120%22%20height%3D%2232%22%20viewBox%3D%220%200%20120%2032%22%20fill%3D%22none%22%20stroke%3D%22%23AD726E%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20stroke-width%3D%221.35%22%20d%3D%22M18%202.2%20C44%201.3%2076%202.8%20102%202.0%20C111.4%202.1%20117.7%208.1%20117.6%2016.2%20C117.5%2024.1%20111.1%2029.8%20102%2029.8%20C74%2030.7%2045%2029.1%2018%2030.0%20C8.7%2029.8%202.3%2024.0%202.3%2015.8%20C2.4%208.0%208.9%202.1%2019.2%202.5%22/%3E%3Cpath%20stroke-width%3D%220.75%22%20opacity%3D%220.46%22%20d%3D%22M5.4%2010.6%20C7.2%205.4%2011.8%203.2%2018.2%203.1%20M101.5%2028.9%20C108.5%2029.0%20113.2%2026.8%20115.2%2021.4%22/%3E%3C/svg%3E");
+  }
+
+  html[data-theme="4b7d8f5592caeec44acbf155adabade0-local"] {
+    --peach-composer-accent: #d1a09d;
+    --peach-composer-soft: #968b87;
+    --peach-composer-ring-track: rgba(196, 178, 172, 0.28);
+    --peach-voice-pill-frame: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%22120%22%20height%3D%2232%22%20viewBox%3D%220%200%20120%2032%22%20fill%3D%22none%22%20stroke%3D%22%23D1A09D%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20stroke-width%3D%221.35%22%20d%3D%22M18%202.2%20C44%201.3%2076%202.8%20102%202.0%20C111.4%202.1%20117.7%208.1%20117.6%2016.2%20C117.5%2024.1%20111.1%2029.8%20102%2029.8%20C74%2030.7%2045%2029.1%2018%2030.0%20C8.7%2029.8%202.3%2024.0%202.3%2015.8%20C2.4%208.0%208.9%202.1%2019.2%202.5%22/%3E%3Cpath%20stroke-width%3D%220.75%22%20opacity%3D%220.46%22%20d%3D%22M5.4%2010.6%20C7.2%205.4%2011.8%203.2%2018.2%203.1%20M101.5%2028.9%20C108.5%2029.0%20113.2%2026.8%20115.2%2021.4%22/%3E%3C/svg%3E");
+  }
+
   :is(html[data-theme="d92864b9fa92b515766d7a49ef9844d2-local"],
       html[data-theme="4b7d8f5592caeec44acbf155adabade0-local"]) [data-composer-controls] {
     [data-composer-model-pair],
     [data-composer-mark]:is([aria-haspopup], [data-composer-suggestion-trigger]) {
       border-color: transparent;
       background-color: transparent;
+    }
+
+    /* Subtle pencil circle on hover for icon-only circle triggers (+ / permission) */
+    [data-composer-mark="circle"]:enabled:not([data-composer-choice]):not([data-voice-input-button]):not(.composer-send):hover {
+      position: relative;
+
+      &::before {
+        content: "";
+        position: absolute;
+        inset: 1px;
+        pointer-events: none;
+        z-index: 2;
+        background: var(--peach-composer-accent);
+        opacity: 0.42;
+        -webkit-mask: url("./composer-pencil-circle.svg") center / 100% 100% no-repeat;
+        mask: url("./composer-pencil-circle.svg") center / 100% 100% no-repeat;
+      }
     }
 
     [data-composer-mark]:enabled:is([data-composer-choice], [data-voice-input-button][aria-pressed="true"]) {
@@ -29,7 +68,204 @@
         border: 0;
         border-radius: 0;
         background: color-mix(in srgb, var(--text-primary) 58%, var(--send-btn-bg));
+        -webkit-mask: url("./composer-pencil-circle.svg") center / 100% 100% no-repeat;
         mask: url("./composer-pencil-circle.svg") center / 100% 100% no-repeat;
+      }
+    }
+
+    /* Voice button: soft persistent pencil circle when idle; handdrawn capsule when expanded/recording */
+    [data-voice-input-button] {
+      position: relative;
+      border-color: transparent !important;
+
+      &:not([aria-pressed="true"])::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        z-index: 2;
+        background: var(--peach-composer-soft);
+        opacity: 0.68;
+        -webkit-mask: url("./composer-pencil-circle.svg") center / 100% 100% no-repeat;
+        mask: url("./composer-pencil-circle.svg") center / 100% 100% no-repeat;
+      }
+
+      &[aria-pressed="true"] {
+        border-image: var(--peach-voice-pill-frame) 15 18 15 18 / 14px 16px 14px 16px / 0 stretch !important;
+        background-clip: padding-box;
+
+        &::before {
+          display: none !important;
+        }
+      }
+
+      .composer-recording-bar {
+        background-color: var(--peach-composer-accent);
+        border-radius: 48% 52% 45% 55%;
+      }
+    }
+
+    /* Effort dot between model name and effort label -> soft handdrawn ink dot */
+    [data-composer-effort-dot] {
+      display: inline-block;
+      width: 3.5px;
+      height: 3.5px;
+      margin-inline: 1px;
+      color: transparent;
+      font-size: 0;
+      border-radius: 55% 45% 58% 42%;
+      background: var(--peach-composer-soft);
+      opacity: 0.72;
+    }
+
+    /* Soften stop square slightly to match watercolor send circle */
+    [data-send-icon="stop"] {
+      border-radius: 30% 24% 32% 26%;
+    }
+  }
+
+  /* Handdrawn icon swaps for composer bottom bar + footer status strip */
+  :is(html[data-theme="d92864b9fa92b515766d7a49ef9844d2-local"],
+      html[data-theme="4b7d8f5592caeec44acbf155adabade0-local"]) {
+    [data-hd-icon^="composer-"],
+    [data-hd-icon^="perm-"],
+    [data-hd-icon="footer-monitor"] {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+
+      & > svg {
+        opacity: 0 !important;
+      }
+
+      &::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        background-color: currentColor;
+        -webkit-mask-position: center;
+        -webkit-mask-size: contain;
+        -webkit-mask-repeat: no-repeat;
+        mask-position: center;
+        mask-size: contain;
+        mask-repeat: no-repeat;
+      }
+    }
+
+    /* Composer '+' */
+    [data-hd-icon="composer-plus"]::before {
+      -webkit-mask-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-linecap%3D%22round%22%3E%3Cpath%20stroke-width%3D%222.05%22%20d%3D%22M5.1%2012.2%20C9.4%2011.7%2014.7%2012.4%2019.1%2011.8%22/%3E%3Cpath%20stroke-width%3D%222.05%22%20d%3D%22M12.2%205.0%20C11.7%209.6%2012.4%2014.5%2011.9%2019.1%22/%3E%3Cpath%20stroke-width%3D%220.85%22%20opacity%3D%220.38%22%20d%3D%22M6.5%2012.9%20C10.4%2012.5%2014.4%2012.9%2018.0%2012.5%22/%3E%3C/svg%3E");
+      mask-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-linecap%3D%22round%22%3E%3Cpath%20stroke-width%3D%222.05%22%20d%3D%22M5.1%2012.2%20C9.4%2011.7%2014.7%2012.4%2019.1%2011.8%22/%3E%3Cpath%20stroke-width%3D%222.05%22%20d%3D%22M12.2%205.0%20C11.7%209.6%2012.4%2014.5%2011.9%2019.1%22/%3E%3Cpath%20stroke-width%3D%220.85%22%20opacity%3D%220.38%22%20d%3D%22M6.5%2012.9%20C10.4%2012.5%2014.4%2012.9%2018.0%2012.5%22/%3E%3C/svg%3E");
+    }
+
+    /* Permission icons (6 modes) */
+    [data-hd-icon="perm-bypassPermissions"]::before {
+      -webkit-mask-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20stroke-width%3D%221.75%22%20d%3D%22M5.1%2011.3%20C9.6%2010.7%2014.6%2011.2%2019.1%2011.0%20C20.4%2011.1%2020.9%2011.9%2020.8%2013.2%20C20.6%2015.6%2020.9%2017.9%2020.6%2019.8%20C20.4%2021.1%2019.5%2021.7%2018.2%2021.8%20C13.8%2022.1%209.5%2021.5%205.4%2021.8%20C4.1%2021.7%203.4%2020.9%203.4%2019.5%20C3.6%2017.2%203.2%2014.9%203.5%2012.8%20C3.6%2011.7%204.2%2011.3%205.4%2011.4%22/%3E%3Cpath%20stroke-width%3D%221.7%22%20d%3D%22M7.3%2011.0%20C7.1%208.8%207.2%207.2%207.4%206.4%20C8.2%203.5%2011.2%202.2%2014.0%203.0%20C15.6%203.5%2016.7%204.6%2017.2%206.0%22/%3E%3Cpath%20stroke-width%3D%221.6%22%20d%3D%22M12.0%2015.3%20C12.0%2016.4%2012.1%2017.3%2012.0%2018.0%22/%3E%3Cpath%20stroke-width%3D%220.75%22%20opacity%3D%220.38%22%20d%3D%22M4.6%2019.8%20C6.8%2020.7%2010.5%2020.7%2014.6%2020.6%22/%3E%3C/svg%3E");
+      mask-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20stroke-width%3D%221.75%22%20d%3D%22M5.1%2011.3%20C9.6%2010.7%2014.6%2011.2%2019.1%2011.0%20C20.4%2011.1%2020.9%2011.9%2020.8%2013.2%20C20.6%2015.6%2020.9%2017.9%2020.6%2019.8%20C20.4%2021.1%2019.5%2021.7%2018.2%2021.8%20C13.8%2022.1%209.5%2021.5%205.4%2021.8%20C4.1%2021.7%203.4%2020.9%203.4%2019.5%20C3.6%2017.2%203.2%2014.9%203.5%2012.8%20C3.6%2011.7%204.2%2011.3%205.4%2011.4%22/%3E%3Cpath%20stroke-width%3D%221.7%22%20d%3D%22M7.3%2011.0%20C7.1%208.8%207.2%207.2%207.4%206.4%20C8.2%203.5%2011.2%202.2%2014.0%203.0%20C15.6%203.5%2016.7%204.6%2017.2%206.0%22/%3E%3Cpath%20stroke-width%3D%221.6%22%20d%3D%22M12.0%2015.3%20C12.0%2016.4%2012.1%2017.3%2012.0%2018.0%22/%3E%3Cpath%20stroke-width%3D%220.75%22%20opacity%3D%220.38%22%20d%3D%22M4.6%2019.8%20C6.8%2020.7%2010.5%2020.7%2014.6%2020.6%22/%3E%3C/svg%3E");
+    }
+
+    [data-hd-icon="perm-ask"]::before,
+    [data-hd-icon="perm-default"]::before {
+      -webkit-mask-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20stroke-width%3D%221.65%22%20d%3D%22M18.1%2011.2%20V6.2%20C18.1%205.0%2017.1%204.2%2016.1%204.3%20C15.0%204.4%2014.4%205.2%2014.4%206.3%20V10.1%22/%3E%3Cpath%20stroke-width%3D%221.65%22%20d%3D%22M14.3%209.8%20V4.2%20C14.3%203.1%2013.4%202.3%2012.3%202.4%20C11.3%202.5%2010.6%203.3%2010.6%204.4%20V10.1%22/%3E%3Cpath%20stroke-width%3D%221.65%22%20d%3D%22M10.5%2010.2%20V5.6%20C10.5%204.5%209.6%203.8%208.6%203.9%20C7.5%204.0%206.9%204.8%206.9%205.9%20V13.6%22/%3E%3Cpath%20stroke-width%3D%221.65%22%20d%3D%22M18.1%2010.6%20C18.2%209.5%2019.2%208.8%2020.2%209.0%20C21.2%209.2%2021.8%2010.1%2021.6%2011.4%20L21.0%2015.4%20C20.4%2019.4%2017.2%2021.9%2013.0%2021.8%20C9.6%2021.8%207.3%2020.1%205.5%2017.4%20L3.5%2014.1%20C2.9%2013.1%203.3%2011.8%204.4%2011.4%20C5.4%2011.1%206.3%2011.6%206.9%2012.7%22/%3E%3C/svg%3E");
+      mask-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20stroke-width%3D%221.65%22%20d%3D%22M18.1%2011.2%20V6.2%20C18.1%205.0%2017.1%204.2%2016.1%204.3%20C15.0%204.4%2014.4%205.2%2014.4%206.3%20V10.1%22/%3E%3Cpath%20stroke-width%3D%221.65%22%20d%3D%22M14.3%209.8%20V4.2%20C14.3%203.1%2013.4%202.3%2012.3%202.4%20C11.3%202.5%2010.6%203.3%2010.6%204.4%20V10.1%22/%3E%3Cpath%20stroke-width%3D%221.65%22%20d%3D%22M10.5%2010.2%20V5.6%20C10.5%204.5%209.6%203.8%208.6%203.9%20C7.5%204.0%206.9%204.8%206.9%205.9%20V13.6%22/%3E%3Cpath%20stroke-width%3D%221.65%22%20d%3D%22M18.1%2010.6%20C18.2%209.5%2019.2%208.8%2020.2%209.0%20C21.2%209.2%2021.8%2010.1%2021.6%2011.4%20L21.0%2015.4%20C20.4%2019.4%2017.2%2021.9%2013.0%2021.8%20C9.6%2021.8%207.3%2020.1%205.5%2017.4%20L3.5%2014.1%20C2.9%2013.1%203.3%2011.8%204.4%2011.4%20C5.4%2011.1%206.3%2011.6%206.9%2012.7%22/%3E%3C/svg%3E");
+    }
+
+    [data-hd-icon="perm-acceptEdits"]::before {
+      -webkit-mask-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20stroke-width%3D%221.8%22%20d%3D%22M8.4%207.6%20C6.5%209.3%204.8%2010.7%203.2%2012.1%20C5.0%2013.7%206.8%2015.2%208.6%2016.8%22/%3E%3Cpath%20stroke-width%3D%221.8%22%20d%3D%22M15.6%207.4%20C17.5%209.1%2019.2%2010.6%2020.8%2012.0%20C19.0%2013.5%2017.3%2015.1%2015.4%2016.7%22/%3E%3Cpath%20stroke-width%3D%221.65%22%20d%3D%22M14.1%204.6%20C12.6%209.5%2011.3%2014.5%209.9%2019.5%22/%3E%3C/svg%3E");
+      mask-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20stroke-width%3D%221.8%22%20d%3D%22M8.4%207.6%20C6.5%209.3%204.8%2010.7%203.2%2012.1%20C5.0%2013.7%206.8%2015.2%208.6%2016.8%22/%3E%3Cpath%20stroke-width%3D%221.8%22%20d%3D%22M15.6%207.4%20C17.5%209.1%2019.2%2010.6%2020.8%2012.0%20C19.0%2013.5%2017.3%2015.1%2015.4%2016.7%22/%3E%3Cpath%20stroke-width%3D%221.65%22%20d%3D%22M14.1%204.6%20C12.6%209.5%2011.3%2014.5%209.9%2019.5%22/%3E%3C/svg%3E");
+    }
+
+    [data-hd-icon="perm-plan"]::before {
+      -webkit-mask-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20stroke-width%3D%221.65%22%20d%3D%22M9.0%204.3%20C10.8%203.9%2013.1%204.1%2014.9%204.2%20C15.2%205.1%2015.1%206.1%2014.9%206.7%20C13.0%206.9%2010.9%206.8%209.0%206.7%20C8.8%205.9%208.8%205.0%209.0%204.3%20Z%22/%3E%3Cpath%20stroke-width%3D%221.65%22%20d%3D%22M15.3%205.2%20C17.0%205.3%2018.2%205.4%2019.0%205.7%20C19.7%206.1%2019.9%207.0%2019.8%208.3%20L19.6%2019.2%20C19.5%2020.6%2018.7%2021.3%2017.3%2021.4%20L6.5%2021.3%20C5.1%2021.2%204.4%2020.4%204.4%2019.0%20L4.5%207.9%20C4.6%206.6%205.0%205.6%206.1%205.4%20C7.0%205.2%207.8%205.2%208.7%205.2%22/%3E%3Cpath%20stroke-width%3D%221.55%22%20d%3D%22M8.2%2011.6%20C10.7%2011.2%2013.4%2011.7%2015.8%2011.4%22/%3E%3Cpath%20stroke-width%3D%221.55%22%20d%3D%22M8.3%2015.8%20C10.5%2015.5%2012.7%2015.9%2014.8%2015.6%22/%3E%3C/svg%3E");
+      mask-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20stroke-width%3D%221.65%22%20d%3D%22M9.0%204.3%20C10.8%203.9%2013.1%204.1%2014.9%204.2%20C15.2%205.1%2015.1%206.1%2014.9%206.7%20C13.0%206.9%2010.9%206.8%209.0%206.7%20C8.8%205.9%208.8%205.0%209.0%204.3%20Z%22/%3E%3Cpath%20stroke-width%3D%221.65%22%20d%3D%22M15.3%205.2%20C17.0%205.3%2018.2%205.4%2019.0%205.7%20C19.7%206.1%2019.9%207.0%2019.8%208.3%20L19.6%2019.2%20C19.5%2020.6%2018.7%2021.3%2017.3%2021.4%20L6.5%2021.3%20C5.1%2021.2%204.4%2020.4%204.4%2019.0%20L4.5%207.9%20C4.6%206.6%205.0%205.6%206.1%205.4%20C7.0%205.2%207.8%205.2%208.7%205.2%22/%3E%3Cpath%20stroke-width%3D%221.55%22%20d%3D%22M8.2%2011.6%20C10.7%2011.2%2013.4%2011.7%2015.8%2011.4%22/%3E%3Cpath%20stroke-width%3D%221.55%22%20d%3D%22M8.3%2015.8%20C10.5%2015.5%2012.7%2015.9%2014.8%2015.6%22/%3E%3C/svg%3E");
+    }
+
+    [data-hd-icon="perm-auto"]::before {
+      -webkit-mask-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20stroke-width%3D%221.7%22%20d%3D%22M11.6%203.4%20C12.4%207.7%2014.1%209.5%2018.3%2010.4%20C14.1%2011.4%2012.3%2013.2%2011.4%2017.6%20C10.5%2013.3%208.8%2011.4%204.5%2010.5%20C8.8%209.6%2010.6%207.8%2011.6%203.4%20Z%22/%3E%3Cpath%20stroke-width%3D%221.55%22%20d%3D%22M18.6%2015.2%20C19.0%2017.0%2019.8%2017.8%2021.5%2018.2%20C19.8%2018.6%2019.0%2019.4%2018.5%2021.2%20C18.1%2019.4%2017.3%2018.6%2015.6%2018.2%20C17.3%2017.8%2018.1%2017.0%2018.6%2015.2%20Z%22/%3E%3C/svg%3E");
+      mask-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20stroke-width%3D%221.7%22%20d%3D%22M11.6%203.4%20C12.4%207.7%2014.1%209.5%2018.3%2010.4%20C14.1%2011.4%2012.3%2013.2%2011.4%2017.6%20C10.5%2013.3%208.8%2011.4%204.5%2010.5%20C8.8%209.6%2010.6%207.8%2011.6%203.4%20Z%22/%3E%3Cpath%20stroke-width%3D%221.55%22%20d%3D%22M18.6%2015.2%20C19.0%2017.0%2019.8%2017.8%2021.5%2018.2%20C19.8%2018.6%2019.0%2019.4%2018.5%2021.2%20C18.1%2019.4%2017.3%2018.6%2015.6%2018.2%20C17.3%2017.8%2018.1%2017.0%2018.6%2015.2%20Z%22/%3E%3C/svg%3E");
+    }
+
+    [data-hd-icon="perm-followLast"]::before {
+      -webkit-mask-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20stroke-width%3D%221.65%22%20d%3D%22M3.6%2012.2%20C3.8%207.3%207.9%203.4%2012.8%203.6%20C17.7%203.8%2021.4%208.0%2021.1%2012.9%20C20.8%2017.7%2016.6%2021.3%2011.7%2021.0%20C8.4%2020.8%205.6%2018.9%204.3%2016.1%22/%3E%3Cpath%20stroke-width%3D%221.7%22%20d%3D%22M3.4%207.8%20L3.6%2012.3%20L7.9%2011.8%22/%3E%3Cpath%20stroke-width%3D%221.65%22%20d%3D%22M12.3%207.6%20L12.1%2012.4%20L15.6%2014.2%22/%3E%3C/svg%3E");
+      mask-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20stroke-width%3D%221.65%22%20d%3D%22M3.6%2012.2%20C3.8%207.3%207.9%203.4%2012.8%203.6%20C17.7%203.8%2021.4%208.0%2021.1%2012.9%20C20.8%2017.7%2016.6%2021.3%2011.7%2021.0%20C8.4%2020.8%205.6%2018.9%204.3%2016.1%22/%3E%3Cpath%20stroke-width%3D%221.7%22%20d%3D%22M3.4%207.8%20L3.6%2012.3%20L7.9%2011.8%22/%3E%3Cpath%20stroke-width%3D%221.65%22%20d%3D%22M12.3%207.6%20L12.1%2012.4%20L15.6%2014.2%22/%3E%3C/svg%3E");
+    }
+
+    /* Model selector chevron */
+    [data-hd-icon="composer-chevron-down"]::before {
+      -webkit-mask-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20stroke-width%3D%221.9%22%20d%3D%22M5.8%209.2%20C8.2%2011.3%2010.1%2013.4%2012.1%2015.2%20C14.3%2013.1%2016.4%2010.9%2018.6%208.8%22/%3E%3Cpath%20stroke-width%3D%220.9%22%20opacity%3D%220.42%22%20d%3D%22M12.2%2014.8%20C14.1%2013.0%2016.0%2011.2%2017.7%209.5%22/%3E%3C/svg%3E");
+      mask-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20stroke-width%3D%221.9%22%20d%3D%22M5.8%209.2%20C8.2%2011.3%2010.1%2013.4%2012.1%2015.2%20C14.3%2013.1%2016.4%2010.9%2018.6%208.8%22/%3E%3Cpath%20stroke-width%3D%220.9%22%20opacity%3D%220.42%22%20d%3D%22M12.2%2014.8%20C14.1%2013.0%2016.0%2011.2%2017.7%209.5%22/%3E%3C/svg%3E");
+    }
+
+    /* Voice mic icon */
+    [data-hd-icon="composer-mic"]::before {
+      -webkit-mask-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20stroke-width%3D%221.75%22%20d%3D%22M9.3%205.5%20C9.3%203.7%2010.5%202.5%2012.1%202.6%20C13.7%202.7%2014.9%203.8%2014.8%205.6%20L14.6%2011.6%20C14.5%2013.4%2013.4%2014.6%2011.8%2014.5%20C10.2%2014.4%209.1%2013.3%209.2%2011.5%20Z%22/%3E%3Cpath%20stroke-width%3D%221.7%22%20d%3D%22M5.6%2010.4%20C5.4%2014.4%208.1%2017.6%2012.0%2017.7%20C15.9%2017.8%2018.7%2014.6%2018.6%2010.3%22/%3E%3Cpath%20stroke-width%3D%221.7%22%20d%3D%22M12.1%2017.8%20C11.9%2019.3%2012.1%2020.5%2012.0%2021.7%22/%3E%3Cpath%20stroke-width%3D%221.5%22%20d%3D%22M9.1%2021.7%20C11.0%2021.4%2013.1%2021.8%2015.0%2021.5%22/%3E%3C/svg%3E");
+      mask-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20stroke-width%3D%221.75%22%20d%3D%22M9.3%205.5%20C9.3%203.7%2010.5%202.5%2012.1%202.6%20C13.7%202.7%2014.9%203.8%2014.8%205.6%20L14.6%2011.6%20C14.5%2013.4%2013.4%2014.6%2011.8%2014.5%20C10.2%2014.4%209.1%2013.3%209.2%2011.5%20Z%22/%3E%3Cpath%20stroke-width%3D%221.7%22%20d%3D%22M5.6%2010.4%20C5.4%2014.4%208.1%2017.6%2012.0%2017.7%20C15.9%2017.8%2018.7%2014.6%2018.6%2010.3%22/%3E%3Cpath%20stroke-width%3D%221.7%22%20d%3D%22M12.1%2017.8%20C11.9%2019.3%2012.1%2020.5%2012.0%2021.7%22/%3E%3Cpath%20stroke-width%3D%221.5%22%20d%3D%22M9.1%2021.7%20C11.0%2021.4%2013.1%2021.8%2015.0%2021.5%22/%3E%3C/svg%3E");
+    }
+
+    /* Send button softened handdrawn paper plane */
+    [data-hd-icon="composer-send"]::before {
+      inset: 1px;
+      -webkit-mask-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22%23000%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.1%22%20stroke-linejoin%3D%22round%22%20stroke-linecap%3D%22round%22%3E%3Cpath%20d%3D%22M3.4%204.1%20C9.0%206.5%2014.8%209.0%2020.2%2011.5%20C20.9%2011.9%2020.8%2012.5%2020.1%2012.9%20C14.7%2015.4%209.1%2018.0%203.6%2020.3%20C2.9%2020.6%202.5%2020.1%202.8%2019.3%20L4.8%2013.2%20L12.8%2012.1%20L4.7%2010.9%20L2.9%204.9%20C2.6%204.2%202.9%203.8%203.4%204.1%20Z%22/%3E%3C/svg%3E");
+      mask-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22%23000%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.1%22%20stroke-linejoin%3D%22round%22%20stroke-linecap%3D%22round%22%3E%3Cpath%20d%3D%22M3.4%204.1%20C9.0%206.5%2014.8%209.0%2020.2%2011.5%20C20.9%2011.9%2020.8%2012.5%2020.1%2012.9%20C14.7%2015.4%209.1%2018.0%203.6%2020.3%20C2.9%2020.6%202.5%2020.1%202.8%2019.3%20L4.8%2013.2%20L12.8%2012.1%20L4.7%2010.9%20L2.9%204.9%20C2.6%204.2%202.9%203.8%203.4%204.1%20Z%22/%3E%3C/svg%3E");
+    }
+
+    /* Footer monitor icon */
+    [data-hd-icon="footer-monitor"]::before {
+      inset: -1px;
+      -webkit-mask-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20stroke-width%3D%221.75%22%20d%3D%22M3.6%204.4%20C9.1%203.7%2014.9%204.2%2020.4%204.0%20C21.4%204.1%2021.8%204.9%2021.7%206.1%20L21.5%2014.8%20C21.4%2016.0%2020.7%2016.6%2019.5%2016.7%20C14.1%2017.0%208.9%2016.4%203.8%2016.7%20C2.7%2016.6%202.2%2015.9%202.3%2014.7%20L2.5%206.0%20C2.6%204.9%203.0%204.4%203.9%204.5%22/%3E%3Cpath%20stroke-width%3D%221.65%22%20d%3D%22M12.1%2016.8%20C12.0%2018.2%2012.1%2019.5%2012.0%2020.7%22/%3E%3Cpath%20stroke-width%3D%221.65%22%20d%3D%22M8.0%2020.9%20C10.6%2020.4%2013.6%2021.0%2016.2%2020.6%22/%3E%3C/svg%3E");
+      mask-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20stroke-width%3D%221.75%22%20d%3D%22M3.6%204.4%20C9.1%203.7%2014.9%204.2%2020.4%204.0%20C21.4%204.1%2021.8%204.9%2021.7%206.1%20L21.5%2014.8%20C21.4%2016.0%2020.7%2016.6%2019.5%2016.7%20C14.1%2017.0%208.9%2016.4%203.8%2016.7%20C2.7%2016.6%202.2%2015.9%202.3%2014.7%20L2.5%206.0%20C2.6%204.9%203.0%204.4%203.9%204.5%22/%3E%3Cpath%20stroke-width%3D%221.65%22%20d%3D%22M12.1%2016.8%20C12.0%2018.2%2012.1%2019.5%2012.0%2020.7%22/%3E%3Cpath%20stroke-width%3D%221.65%22%20d%3D%22M8.0%2020.9%20C10.6%2020.4%2013.6%2021.0%2016.2%2020.6%22/%3E%3C/svg%3E");
+    }
+
+    /* Footer workdir hover wavy pencil underline */
+    [data-composer-footer-workdir] {
+      position: relative;
+
+      &:hover::after {
+        content: "";
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: -2px;
+        height: 4px;
+        pointer-events: none;
+        background: var(--peach-composer-accent);
+        opacity: 0.55;
+        -webkit-mask: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2060%206%22%20preserveAspectRatio%3D%22none%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-linecap%3D%22round%22%3E%3Cpath%20stroke-width%3D%221.6%22%20d%3D%22M1.5%203.6%20C14%202.0%2030%204.6%2044%202.8%20S54%202.7%2058.5%203.3%22/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+        mask: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2060%206%22%20preserveAspectRatio%3D%22none%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-linecap%3D%22round%22%3E%3Cpath%20stroke-width%3D%221.6%22%20d%3D%22M1.5%203.6%20C14%202.0%2030%204.6%2044%202.8%20S54%202.7%2058.5%203.3%22/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+      }
+    }
+
+    /* Quota separator '|' -> handdrawn slightly slanted pencil slash */
+    [data-quota-separator] {
+      width: 7px;
+      height: 12px;
+      margin-inline: 5px;
+      background-color: currentColor;
+      opacity: 0.42;
+      -webkit-mask: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%208%2014%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-linecap%3D%22round%22%3E%3Cpath%20stroke-width%3D%221.35%22%20d%3D%22M4.6%201.8%20C3.8%205.2%204.3%209.0%203.4%2012.2%22/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+      mask: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%208%2014%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-linecap%3D%22round%22%3E%3Cpath%20stroke-width%3D%221.35%22%20d%3D%22M4.6%201.8%20C3.8%205.2%204.3%209.0%203.4%2012.2%22/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+    }
+
+    /* Footer ContextCapacityRing -> handdrawn pencil ring */
+    [data-context-capacity-ring="true"] {
+      overflow: visible;
+
+      & [data-flat-ring] {
+        display: none;
+      }
+
+      & [data-hd-ring] {
+        display: inline;
+      }
+
+      & [data-hd-ring="track"] {
+        stroke: var(--peach-composer-ring-track);
+      }
+
+      &[data-ring-tier="available"] [data-hd-ring="fill"] {
+        stroke: var(--peach-composer-accent);
       }
     }
   }

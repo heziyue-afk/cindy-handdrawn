@@ -366,7 +366,11 @@ export function ComposerEffortTrigger({
           )}
         >
           {shortcut.kind === 'model' ? engineMarkNode : (
-            <span aria-hidden="true" className="font-normal text-[var(--model-trigger-meta)]">·</span>
+            <span
+              aria-hidden="true"
+              data-composer-effort-dot=""
+              className="font-normal text-[var(--model-trigger-meta)]"
+            >·</span>
           )}
           {displayLabel}
           {shortcut.kind === 'model' && triggerFastOn && (

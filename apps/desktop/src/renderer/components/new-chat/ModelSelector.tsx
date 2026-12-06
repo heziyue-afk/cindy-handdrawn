@@ -6823,16 +6823,21 @@ export function ModelSelector({
           )}
         </>
       )}
-      <ChevronDown
-        size={isCreateAgentVariant ? 8 : dense ? 13 : 14}
+      <span
+        data-hd-icon={isFieldTrigger ? undefined : 'composer-chevron-down'}
         className={cn(
-          'shrink-0',
+          'inline-flex shrink-0 items-center justify-center',
           isCreateAgentVariant
             ? 'text-[var(--create-agent-control-icon)]'
             : 'text-[var(--composer-pill-icon)]' /* spec 2026-07-17, token by 一哥 */,
           isFieldTrigger && 'ml-auto',
         )}
-      />
+      >
+        <ChevronDown
+          size={isCreateAgentVariant ? 8 : dense ? 13 : 14}
+          className="shrink-0 text-current"
+        />
+      </span>
       {!splitPillChromeActive && changeCueOverlay}
     </button>
   );

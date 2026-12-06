@@ -79,6 +79,7 @@ import { AgentActionRow } from './AgentActionRow';
 import { WorkStepSheen } from './ToolActivityRow';
 import { ThinkingCard, formatDuration } from './ThinkingCard';
 import { ThinkingSheenText, ThinkingText } from './ThinkingText';
+import './handdrawnPlanCard.css';
 import {
   projectLiveWorkPreview,
   projectWorkActivities,
@@ -521,7 +522,11 @@ function TeammateProcessBlock({ blockId, childItems, isStreaming = false, journa
   const title = typeof journalTitle === 'function' ? journalTitle(elapsed) : journalTitle || elapsed;
   if (!expandable) return <div className="min-w-0" data-teammate-process="" data-expandable="false">
     <div className="flex min-h-8 w-fit max-w-full items-center gap-2 py-1 text-left text-14 text-[var(--text-secondary)]">
-      <span className="inline-flex w-4 shrink-0 items-center justify-center" aria-hidden>{isStreaming ? <Spinner size={14} /> : <Layers size={14} />}</span>
+      <span
+        data-hd-icon={isStreaming ? undefined : 'work-layers'}
+        className="inline-flex w-4 shrink-0 items-center justify-center"
+        aria-hidden
+      >{isStreaming ? <Spinner size={14} /> : <Layers size={14} />}</span>
       <span className="min-w-0 break-words">{title}</span>
     </div>
   </div>;
@@ -529,7 +534,11 @@ function TeammateProcessBlock({ blockId, childItems, isStreaming = false, journa
     <button type="button" data-scroll-disclosure-header="" aria-expanded={expanded}
       onClick={() => { memory.setExpanded(!expanded); manual.setExpanded(true); }}
       className="flex min-h-8 w-fit max-w-full items-center gap-2 rounded-none py-1 text-left text-14 text-[var(--text-secondary)] focus-ring">
-      <span className="inline-flex w-4 shrink-0 items-center justify-center" aria-hidden>{isStreaming || loadingDetails ? <Spinner size={14} /> : <Layers size={14} />}</span>
+      <span
+        data-hd-icon={isStreaming || loadingDetails ? undefined : 'work-layers'}
+        className="inline-flex w-4 shrink-0 items-center justify-center"
+        aria-hidden
+      >{isStreaming || loadingDetails ? <Spinner size={14} /> : <Layers size={14} />}</span>
       <span className="min-w-0 break-words">{title}</span>
       <ChevronRight size={14} className={cn(CHAT_CHEVRON_TRANSITION_CLASS, 'shrink-0', expanded && 'rotate-90')} />
     </button>
