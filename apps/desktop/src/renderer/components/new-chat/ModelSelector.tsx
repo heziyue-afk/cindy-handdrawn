@@ -7022,7 +7022,7 @@ export function ModelSelector({
               disabled={switching || disabled}
               engineMarkNode={engineMarkNode}
               triggerFastOn={triggerFastOn}
-              confirmedChoice={confirmedEffort === modelChoiceKey(displayedModelKey, effortShortcut.effort)}
+              confirmedChoice={effortShortcut.effort !== null && confirmedEffort === modelChoiceKey(displayedModelKey, effortShortcut.effort)}
               onConfirmCurrent={(value) => confirmEffort(modelChoiceKey(displayedModelKey, value))}
               onEffortConfirmed={(value) => confirmEffort(modelChoiceKey(displayedModelKey, value))}
               onOpenPopover={() => {

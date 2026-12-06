@@ -43,12 +43,12 @@ export function RunningText({
   style,
   state,
   text,
-  still,
+  still = false,
 }: {
   style: RunningIndicatorStyle;
   state: RunningTextState | null;
   text: string;
-  still: boolean;
+  still?: boolean;
 }): ReactNode {
   if (style === 'sparkle') return <HanddrawnStatusText key={text} text={text} done={state === 'done'} still={still} />;
   if (style === 'orb' && state === 'active') {

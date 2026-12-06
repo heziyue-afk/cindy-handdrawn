@@ -753,7 +753,7 @@ export function ProjectsSection({
   // 否则侧边栏只能滚到一个看不见的位置。渲染期同步记下目标而不是放进 effect:定位方下一帧
   // 查找项目节点时它必须已经渲染出来。切到别的任务后恢复正常折叠。
   const pendingFocus = usePendingProjectFocus();
-  const selfDeviceId = useOptionalAuthDeviceId();
+  const authSelfDeviceId = useOptionalAuthDeviceId();
   const [revealedProject, setRevealedProject] = useState<{
     nonce: number;
     comparisonKey: string;
@@ -763,7 +763,7 @@ export function ProjectsSection({
     const target = pendingFocus.workingDir;
     setRevealedProject({
       nonce: pendingFocus.nonce,
-      comparisonKey: projectComparisonKey(projectKeyForDeepLink(target, selfDeviceId) ?? `local:${target}`),
+      comparisonKey: projectComparisonKey(projectKeyForDeepLink(target, authSelfDeviceId ?? selfDeviceId) ?? `local:${target}`),
       viewedId: viewedIdForSort ?? null,
     });
   }

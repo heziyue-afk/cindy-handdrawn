@@ -34,9 +34,16 @@ function nativeWorks(repo) {
 }
 
 function prepareNative(node, repo, candidate, env, run) {
-  if (nativeWorks(candidate)) return;
   const version = (base, pkg) => read(path.join(base, pkg, 'package.json')).version;
   const target = version(candidate, electron);
+  if (!fs.existsSync(path.join(candidate, electron, 'dist/electron.exe')) &&
+      fs.existsSync(path.join(repo, electron, 'dist/electron.exe')) &&
+      version(repo, electron) === target) {
+    copyTreeWithLinks(path.join(repo, electron, 'dist'), path.join(candidate, electron, 'dist'));
+    const pathTxt = path.join(repo, electron, 'path.txt');
+    if (fs.existsSync(pathTxt)) atomicBytes(path.join(candidate, electron, 'path.txt'), fs.readFileSync(pathTxt));
+  }
+  if (nativeWorks(candidate)) return;
   if (version(repo, electron) === target && version(repo, sqlite) === version(candidate, sqlite)
       && nativeWorks(repo)) {
     atomicBytes(path.join(candidate, binding), fs.readFileSync(path.join(repo, binding)));
