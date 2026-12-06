@@ -87,6 +87,7 @@ for (const rel of [
   '.npmrc',
   'config',
   'dependency-patches',
+  'scripts',
   'apps/desktop/package.json',
   'apps/desktop/.peach-native',
   'apps/desktop/drizzle',
