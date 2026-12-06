@@ -34,9 +34,16 @@ function nativeWorks(repo) {
 }
 
 function prepareNative(node, repo, candidate, env, run) {
-  if (nativeWorks(candidate)) return;
   const version = (base, pkg) => read(path.join(base, pkg, 'package.json')).version;
   const target = version(candidate, electron);
+  if (!fs.existsSync(path.join(candidate, electron, 'dist/electron.exe')) &&
+      fs.existsSync(path.join(repo, electron, 'dist/electron.exe')) &&
+      version(repo, electron) === target) {
+    copyTreeWithLinks(path.join(repo, electron, 'dist'), path.join(candidate, electron, 'dist'));
+    const pathTxt = path.join(repo, electron, 'path.txt');
+    if (fs.existsSync(pathTxt)) atomicBytes(path.join(candidate, electron, 'path.txt'), fs.readFileSync(pathTxt));
+  }
+  if (nativeWorks(candidate)) return;
   if (version(repo, electron) === target && version(repo, sqlite) === version(candidate, sqlite)
       && nativeWorks(repo)) {
     atomicBytes(path.join(candidate, binding), fs.readFileSync(path.join(repo, binding)));
@@ -137,4 +144,94 @@ function checkShared(profile, repo) {
   }
 }
 
-module.exports = {atomicBytes, installDeps, nativeWorks, prepareNative, seedRg, ensureRg, sharedStamp, checkShared};
+function isIndependentProfile(root) {
+  return Boolean(root && fs.existsSync(path.join(root, 'use-independent-profile')));
+}
+
+function activeProfile(root, appData = process.env.APPDATA) {
+  if (isIndependentProfile(root)) return path.join(appData, 'Cindy-dev2-peach-pencil');
+  const official = path.join(appData, 'Cindy');
+  return fs.existsSync(official) ? official : path.join(appData, 'Cindy-dev2-peach-pencil');
+}
+
+function fileHash(file) {
+  return fs.existsSync(file) ? digest(fs.readFileSync(file)) : null;
+}
+
+function copyTreeWithLinks(origin, destination) {
+  if (!fs.existsSync(origin)) return false;
+  fs.mkdirSync(destination, {recursive: true});
+  const robo = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'robocopy.exe');
+  const result = cp.spawnSync(robo, [
+    origin, destination, '/E', '/XJ', '/MT:16', '/R:2', '/W:1',
+    '/NFL', '/NDL', '/NJH', '/NJS', '/NP',
+  ], {windowsHide: true, encoding: 'utf8', timeout: 600000});
+  if (result.error || !Number.isInteger(result.status) || result.status > 7) {
+    throw Error('robocopy failed: ' + (result.error?.message || result.status));
+  }
+  const realOrigin = fs.realpathSync.native(origin);
+  function restoreLinks(rel) {
+    for (const entry of fs.readdirSync(path.join(realOrigin, rel), {withFileTypes: true})) {
+      const name = path.join(rel, entry.name);
+      if (entry.isSymbolicLink()) {
+        const source = fs.realpathSync.native(path.join(realOrigin, name));
+        const linkTarget = path.relative(realOrigin, source);
+        if (!linkTarget || linkTarget.startsWith('..' + path.sep) || path.isAbsolute(linkTarget)) continue;
+        const dst = path.join(destination, name);
+        fs.rmSync(dst, {recursive: true, force: true});
+        fs.mkdirSync(path.dirname(dst), {recursive: true});
+        const type = fs.statSync(source).isDirectory() ? 'junction' : 'file';
+        fs.symlinkSync(path.join(destination, linkTarget), dst, type);
+      } else if (entry.isDirectory()) {
+        restoreLinks(name);
+      }
+    }
+  }
+  restoreLinks('');
+  return true;
+}
+
+function seedAgentBinaries(repo, candidate) {
+  const dirs = [
+    'apps/codex-package-bin',
+    'apps/claude-code-bin',
+    'apps/pi-bin',
+    'apps/ripgrep-bin',
+    'apps/desktop/native',
+  ];
+  for (const rel of dirs) {
+    const src = path.join(repo, rel);
+    const dst = path.join(candidate, rel);
+    if (fs.existsSync(src) && !fs.existsSync(dst)) copyTreeWithLinks(src, dst);
+  }
+}
+
+function hydrateRuntimeFromPrevious(repo, candidate) {
+  const srcModules = path.join(repo, 'node_modules');
+  const dstModules = path.join(candidate, 'node_modules');
+  if (!fs.existsSync(srcModules)) return false;
+  copyTreeWithLinks(srcModules, dstModules);
+  const srcDeskModules = path.join(repo, 'apps/desktop/node_modules');
+  const dstDeskModules = path.join(candidate, 'apps/desktop/node_modules');
+  if (fs.existsSync(srcDeskModules) && !fs.existsSync(dstDeskModules)) {
+    copyTreeWithLinks(srcDeskModules, dstDeskModules);
+  }
+  seedAgentBinaries(repo, candidate);
+  return true;
+}
+
+module.exports = {
+  atomicBytes,
+  installDeps,
+  nativeWorks,
+  prepareNative,
+  seedRg,
+  ensureRg,
+  sharedStamp,
+  checkShared,
+  isIndependentProfile,
+  activeProfile,
+  fileHash,
+  seedAgentBinaries,
+  hydrateRuntimeFromPrevious,
+};

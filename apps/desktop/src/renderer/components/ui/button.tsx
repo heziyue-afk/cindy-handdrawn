@@ -113,9 +113,13 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
       type={type}
       disabled={disabled || (loading && !allowWhileLoading)}
       aria-busy={loading || undefined}
+      data-peach-variant={variant}
+      data-peach-palette={palette}
+      data-peach-tone={tone}
+      data-pencil-quiet={variant === 'secondary' && tone === 'quiet' ? '' : undefined}
       data-press-feedback={pressFeedback && !loading ? undefined : 'none'}
       className={cn(
-        'cindy-button cindy-button-frame inline-flex shrink-0 items-center justify-center gap-1.5 rounded-full border border-transparent px-6 text-13 font-medium transition-colors',
+        'cindy-button cindy-button-frame inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-transparent px-6 text-13 font-medium transition-colors [&_svg]:shrink-0',
         'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]',
         SIZE_STYLES[size],
         VARIANT_STYLES[variant],
@@ -133,7 +137,7 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
       {...props}
     >
       {loading ? (
-        <span className="inline-flex items-center justify-center gap-[inherit] opacity-0">
+        <span className="inline-flex min-w-0 items-center justify-center gap-[inherit] opacity-0">
           {children}
         </span>
       ) : (

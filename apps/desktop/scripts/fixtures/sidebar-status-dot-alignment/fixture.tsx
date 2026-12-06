@@ -13,6 +13,7 @@ import {
   GROUP_DIALOGUE_KEY,
   persistDeviceGroupCollapsedKeys,
   persistDialogueGroupCollapsedKeys,
+  persistTaskInfoFields,
 } from '../../../src/renderer/features/cc-agent/hooks/helpers/sidebarFilterCore';
 import {
   AUTOMATIONS_GROUP_KEY,
@@ -39,6 +40,8 @@ const officialDeviceId = 'a'.repeat(64);
 const handdrawnDeviceId = ('dev-peach-pencil-' + officialDeviceId).slice(0, 64);
 const openDeviceId = isEditions ? officialDeviceId : 'remote-open';
 const isDevices = isEditions || ctx.case === 'devices' || ctx.case === 'devices-list';
+// 不按设备分组、开启「远程图标」：远端任务行尾画所在电脑自己的设备图标。
+const isRemoteRows = ctx.case === 'remote-rows';
 
 function seedSidebarStorage() {
   localStorage.setItem('sidebar.mainListMode', isList ? 'list' : 'text');
@@ -58,6 +61,7 @@ function seedSidebarStorage() {
     ]),
   );
   persistDeviceGroupCollapsedKeys(new Set(isDevices ? ['local', 'remote-collapsed'] : []));
+  if (isRemoteRows) persistTaskInfoFields(['time', 'project', 'remote']);
 }
 
 const now = Date.now();
@@ -138,7 +142,7 @@ const dialogueSessions = [
   }),
 ];
 
-const remoteSessions = isDevices
+const remoteSessions = isDevices || isRemoteRows
   ? [
       makeSession('remote-collapsed-done', '远端折叠设备任务', {
         deviceLinkDeviceId: 'remote-collapsed',
@@ -189,7 +193,7 @@ const scheduleSessionIndex = new Map<string, AutomationScheduleSessionInfo>([
   ],
 ]);
 
-const remoteDeviceIndex = isDevices
+const remoteDeviceIndex = isDevices || isRemoteRows
   ? new Map([
       ['remote-collapsed', { name: 'Studio', online: true }],
       [openDeviceId, { name: 'Workstation', online: true }],

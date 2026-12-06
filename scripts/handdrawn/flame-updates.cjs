@@ -17,11 +17,21 @@ module.exports = function start(root, base, desktop, launcher, check) {
   function status() {
     const current = app.getVersion();
     const active = read('active');
-    const channel = store.channel(store.officialProfile());
-    if (active.version && store.cmp(active.version, current) > 0) {
-      const launch = path.join(store.repoOf(root, active), 'apps/desktop/.peach-native/launch');
-      if (store.json(path.join(launch, 'package.json'), {}).version === active.version &&
-          fs.existsSync(path.join(launch, 'boot.cjs'))) return {status: 'ready', version: active.version};
+    const profileDir =
+      typeof store.isIndependentProfile === 'function' && store.isIndependentProfile(root) && typeof store.activeProfile === 'function'
+        ? store.activeProfile(root)
+        : store.officialProfile();
+    const channel = store.channel(profileDir);
+    if (active.version && store.cmp(active.version, current) >= 0) {
+      const stagedRepo = store.repoOf(root, active);
+      const isNewerRepo =
+        store.cmp(active.version, current) > 0 ||
+        path.resolve(stagedRepo, 'apps/desktop').toLowerCase() !== path.resolve(desktop).toLowerCase();
+      if (isNewerRepo) {
+        const launch = path.join(stagedRepo, 'apps/desktop/.peach-native/launch');
+        if (store.json(path.join(launch, 'package.json'), {}).version === active.version &&
+            fs.existsSync(path.join(launch, 'boot.cjs'))) return {status: 'ready', version: active.version};
+      }
     }
     // A discoverable release may be waiting for the primary schema or a dependency.
     // Only show the download spinner while a live updater actually owns the preparation.

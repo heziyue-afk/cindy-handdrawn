@@ -179,3 +179,23 @@ test('a deferred release is announced once and remains inspectable without a spi
   assert.deepEqual(pushes.at(-1), {status: 'ready', version: '0.1.2'});
   assert.equal(toasts.length, 2); assert.equal(json(path.join(root, 'notified.json')).ready, '0.1.2');
 });
+
+test('independent profile skips official shared-database schema gate and upgrades freely', async t => {
+  const {root, profile, opts} = fixture(t);
+  fs.writeFileSync(path.join(root, 'use-independent-profile'), '');
+  const db = path.join(profile, 'cindy-owner.db');
+  fs.writeFileSync(db, 'official primary db');
+  write(db + '.migration-runtime.json', {version: 1, migrations: [entry('0001', 'one\n')]});
+  delete opts.sharedProfile;
+  opts.manifest = {version: '0.1.2', commit: '2'.repeat(40), url: 'https://example.invalid/release.tar.gz'};
+  opts.prepare = candidate => {
+    const dir = path.join(candidate, 'apps/desktop/drizzle');
+    fs.mkdirSync(dir, {recursive: true});
+    fs.writeFileSync(path.join(dir, '0001_change.sql'), 'one\n');
+    fs.writeFileSync(path.join(dir, '0002_newer.sql'), 'two\n');
+  };
+  await update(root, root, opts);
+  assert.equal(json(path.join(root, 'active.json')).version, '0.1.2');
+  assert.equal(json(path.join(root, 'active.json')).commit, '2'.repeat(40));
+  assert.equal(json(path.join(root, 'update-status.json')).state, 'ready-next-launch');
+});

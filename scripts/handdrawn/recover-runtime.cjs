@@ -5,15 +5,23 @@ const crypto = require('node:crypto');
 const store = require('./update.cjs');
 const runtime = require('./update-runtime.cjs');
 
-function recover(root, base, sharedProfile = path.join(process.env.APPDATA, 'Cindy')) {
+function recover(root, base, sharedProfile = undefined) {
   const file = path.join(root, 'active.json');
   const active = store.json(file);
+  const resolvedShared =
+    sharedProfile !== undefined
+      ? sharedProfile
+      : runtime.isIndependentProfile(root)
+        ? null
+        : path.join(process.env.APPDATA, 'Cindy');
   const compatible = pointer => {
     const repo = store.repoOf(root, pointer);
     if (store.json(path.join(repo, 'apps/desktop/.peach-native/launch/package.json'), {}).version !== pointer.version
         || !fs.existsSync(path.join(repo, 'apps/desktop/.peach-native/launch/boot.cjs'))) return false;
-    try { runtime.checkShared(sharedProfile, repo); }
-    catch (e) { if (e.code === 'SHARED_SCHEMA') return false; throw e; }
+    if (resolvedShared) {
+      try { runtime.checkShared(resolvedShared, repo); }
+      catch (e) { if (e.code === 'SHARED_SCHEMA') return false; throw e; }
+    }
     return runtime.nativeWorks(repo);
   };
   if (compatible(active)) return false;
