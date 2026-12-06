@@ -59,15 +59,19 @@ function copyInto(stage, rel, filter) {
 }
 
 function copyWorkspaceManifests(stage) {
-  for (const group of ['apps', 'packages']) {
-    const dir = path.join(builtRepo, group);
-    if (!fs.existsSync(dir)) continue;
-    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-      if (!entry.isDirectory()) continue;
-      const pkgRel = path.join(group, entry.name, 'package.json');
-      if (fs.existsSync(path.join(builtRepo, pkgRel))) copyInto(stage, pkgRel);
+  const skip = new Set(['node_modules', '.peach-native', '.git', 'dist', 'build', 'ios', 'android']);
+  function walk(relDir, depth) {
+    const abs = path.join(builtRepo, relDir);
+    if (!fs.existsSync(abs)) return;
+    for (const entry of fs.readdirSync(abs, { withFileTypes: true })) {
+      if (entry.isFile() && entry.name === 'package.json') {
+        copyInto(stage, path.join(relDir, entry.name));
+      } else if (entry.isDirectory() && depth < 4 && !skip.has(entry.name)) {
+        walk(path.join(relDir, entry.name), depth + 1);
+      }
     }
   }
+  for (const group of ['apps', 'packages']) walk(group, 0);
 }
 
 fs.mkdirSync(outDir, { recursive: true });
