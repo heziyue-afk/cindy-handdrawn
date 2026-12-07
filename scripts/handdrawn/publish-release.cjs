@@ -93,6 +93,7 @@ for (const rel of [
   'apps/desktop/.peach-native',
   'apps/desktop/drizzle',
   'apps/desktop/resources',
+  'apps/ripgrep-bin/win32-x64',
 ]) {
   copyInto(stage, rel);
 }
