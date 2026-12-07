@@ -43,12 +43,22 @@ module.exports = function start(root, base, desktop, launcher, check) {
         try { process.kill(owner.pid, 0); return {status: 'superseding', version: attempt.target}; } catch {}
       }
     }
+    const autoSync = read('auto-sync-status');
+    if (autoSync.state === 'building' && autoSync.targetVersion && store.cmp(autoSync.targetVersion, current) > 0) {
+      const syncOwner = store.json(path.join(root, 'auto-sync.lock/owner.json'), {});
+      if (Number.isSafeInteger(syncOwner.pid) && syncOwner.pid > 0) {
+        try { process.kill(syncOwner.pid, 0); return {status: 'superseding', version: autoSync.targetVersion}; } catch {}
+      }
+    }
     const feed = read('available');
     if (feed.channel === channel && feed.version && store.cmp(feed.version, current) > 0) {
       const waiting = attempt.target === feed.version && attempt.state === 'deferred';
+      const syncBlocked =
+        attempt.state === 'waiting-handdrawn' &&
+        (autoSync.state === 'conflict' || autoSync.state === 'build-failed');
       // This is an announcement, not a staged update. Standard restart/download controls stay idle.
       return {status: 'idle', handdrawnNotice: {version: feed.version, channel,
-        reason: waiting && attempt.sharedStamp ? 'primary' : waiting ? 'retry' : 'available'}};
+        reason: waiting && attempt.sharedStamp ? 'primary' : (waiting || syncBlocked) ? 'retry' : 'available'}};
     }
     return {status: 'idle'};
   }
@@ -111,13 +121,18 @@ module.exports = function start(root, base, desktop, launcher, check) {
       announcedThisRun = mark;
       app.setAppUserModelId('Cindy.Handdrawn.Desktop');
       const officialPending = read('available').source === 'official' && read('update-status').state === 'waiting-handdrawn';
+      const syncStatus = read('auto-sync-status');
+      const syncDetail =
+        officialPending && typeof syncStatus.reason === 'string' && syncStatus.reason
+          ? syncStatus.reason
+          : '手绘版已收到正式版更新推送，自动同步构建完成后会立即提醒重启。';
       toast = new Notification({
         title: (officialPending ? 'Cindy 正式版已发布 ' : 'Cindy 手绘版发现新版 ') + notice.version,
         body:
           notice.reason === 'primary'
             ? '请先更新并打开普通版 Cindy，手绘版会自动重试。'
             : officialPending
-              ? '手绘版已收到正式版更新推送，待手绘版同步发布后会自动下载更新。'
+              ? syncDetail
               : '可在手绘版左下角查看更新状态。',
         icon: path.join(base, 'peach.png'),
       });
