@@ -198,8 +198,6 @@ export function ContextCapacityRing({
     </>
   );
 
-  const statusKey =
-    !hasUsage ? 'unknown' : pct > 90 ? 'nearLimit' : pct > 70 ? 'elevated' : 'available';
   const details = (
     <div className="space-y-4">
       <div>
