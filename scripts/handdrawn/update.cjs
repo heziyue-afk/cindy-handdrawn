@@ -355,13 +355,33 @@ async function update(root, base, options = {}) {
   if (!manifest || cmpVer < 0 || (cmpVer === 0 && !sameVersionNewCommit)) {
     write(path.join(root, 'available.json'), availableInfo);
     if (officialVersion && cmp(officialVersion, active.version) > 0) {
+      const autoSyncStatus = json(path.join(root, 'auto-sync-status.json'), null);
       status({
         state: 'waiting-handdrawn',
         target: officialVersion,
         using: active.version,
         channel: ch,
         ...(handdrawnVersion ? { handdrawnVersion } : {}),
+        ...(autoSyncStatus?.state ? { autoSyncState: autoSyncStatus.state } : {}),
+        ...(autoSyncStatus?.reason ? { autoSyncReason: autoSyncStatus.reason } : {}),
       });
+      // When a local dev checkout is configured, kick off detached auto-sync if idle.
+      if (!options.manifest && !options.prepare) {
+        const gitMarker = json(path.join(repo, '.cindy-handdrawn-git.json'), null);
+        const checkoutDir = active.checkout || gitMarker?.checkout || null;
+        const syncScript = checkoutDir && path.join(checkoutDir, 'scripts/handdrawn/auto-sync-upstream.cjs');
+        if (syncScript && fs.existsSync(syncScript) && !fs.existsSync(path.join(root, 'auto-sync.lock'))) {
+          try {
+            const p = cp.spawn(node, [syncScript, ...(options.manual ? ['--manual'] : [])], {
+              cwd: checkoutDir,
+              detached: true,
+              windowsHide: true,
+              stdio: 'ignore',
+            });
+            p.unref();
+          } catch {}
+        }
+      }
       return;
     }
     status({ state: 'current', version: active.version, channel: ch });
