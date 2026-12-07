@@ -249,6 +249,39 @@ async function fetchJson(url, timeoutMs = 30000) {
   return res.json();
 }
 
+function resolveGitExe(tools) {
+  const candidates = [
+    path.join(process.env.ProgramFiles || 'C:\\Program Files', 'Git', 'cmd', 'git.exe'),
+    path.join(process.env.ProgramFiles || 'C:\\Program Files', 'Git', 'ucrt64', 'bin', 'git.exe'),
+    path.join(process.env.ProgramFiles || 'C:\\Program Files', 'Git', 'bin', 'git.exe'),
+    path.join(tools, 'git', 'git.exe'),
+  ];
+  return candidates.find((p) => fs.existsSync(p)) || 'git';
+}
+
+function resolveGhExe() {
+  const where = cp.spawnSync('where.exe', ['gh'], { windowsHide: true, encoding: 'utf8' });
+  if (where.status === 0) {
+    const first = where.stdout.split(/\r?\n/).map((s) => s.trim()).find((s) => s && fs.existsSync(s));
+    if (first) return first;
+  }
+  const direct = path.join(process.env.ProgramFiles || 'C:\\Program Files', 'GitHub CLI', 'gh.exe');
+  if (fs.existsSync(direct)) return direct;
+  const managedRoot = path.join(process.env.APPDATA || '', 'Cindy', 'managed-tools', 'tools');
+  if (fs.existsSync(managedRoot)) {
+    for (const entry of fs.readdirSync(managedRoot, { withFileTypes: true })) {
+      if (!entry.isDirectory() || !entry.name.startsWith('gh-')) continue;
+      const pkgDir = path.join(managedRoot, entry.name);
+      for (const sub of fs.readdirSync(pkgDir, { withFileTypes: true })) {
+        if (!sub.isDirectory()) continue;
+        const bin = path.join(pkgDir, sub.name, 'bin', 'gh.exe');
+        if (fs.existsSync(bin)) return bin;
+      }
+    }
+  }
+  return 'gh';
+}
+
 async function runAutoSync(options = {}) {
   const checkout = path.resolve(options.checkout || path.resolve(__dirname, '../..'));
   const home = fs.realpathSync.native(
@@ -258,7 +291,8 @@ async function runAutoSync(options = {}) {
   const base = path.join(home, 'editions', edition, 'base');
   const tools = path.resolve(base, '../toolchain');
   const node = path.join(tools, 'node.exe');
-  const git = path.join(tools, 'git/git.exe');
+  const git = resolveGitExe(tools);
+  const ghExe = resolveGhExe();
   const system32 = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32');
   const ghRepo = options.ghRepo || DEFAULT_GH_REPO;
   const manual = Boolean(options.manual);
@@ -283,8 +317,10 @@ async function runAutoSync(options = {}) {
       delete env[key];
     }
   }
+  const extraPaths = [tools, system32, path.dirname(git)];
+  if (path.isAbsolute(ghExe)) extraPaths.push(path.dirname(ghExe));
   Object.assign(env, {
-    PATH: [tools, system32, path.dirname(git), env.PATH].join(path.delimiter),
+    PATH: [...extraPaths, env.PATH].join(path.delimiter),
     CINDY_AUTH_REGION: 'cn',
     VITE_CINDY_AUTH_REGION: 'cn',
     NODE_OPTIONS: '--max-old-space-size=10240',
@@ -295,7 +331,7 @@ async function runAutoSync(options = {}) {
 
   // Populate GITHUB_TOKEN from `gh auth token` so ripgrep/agent-binary downloads avoid 403 rate limits.
   if (!env.GITHUB_TOKEN) {
-    const tok = cp.spawnSync('gh', ['auth', 'token'], { cwd: checkout, env, windowsHide: true, encoding: 'utf8' });
+    const tok = cp.spawnSync(ghExe, ['auth', 'token'], { cwd: checkout, env, windowsHide: true, encoding: 'utf8' });
     if (tok.status === 0 && tok.stdout.trim()) env.GITHUB_TOKEN = tok.stdout.trim();
   }
 
@@ -560,7 +596,7 @@ async function runAutoSync(options = {}) {
 
       run(git, ['push', '-u', 'origin', branchName], worktreeDir, { capture: true });
       const prUrl = run(
-        'gh',
+        ghExe,
         [
           'pr',
           'create',
@@ -578,7 +614,7 @@ async function runAutoSync(options = {}) {
         worktreeDir,
         { capture: true },
       ).stdout.trim();
-      run('gh', ['pr', 'merge', prUrl, '-R', ghRepo, '--merge', '--delete-branch'], worktreeDir, { capture: true });
+      run(ghExe, ['pr', 'merge', prUrl, '-R', ghRepo, '--merge', '--delete-branch'], worktreeDir, { capture: true });
       run(git, ['fetch', '--no-tags', 'origin', 'main'], checkout, { capture: true });
       publishedCommit = run(git, ['rev-parse', 'origin/main'], checkout, { capture: true }).stdout.trim();
     }
