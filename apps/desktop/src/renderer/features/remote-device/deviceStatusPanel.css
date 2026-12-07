@@ -1,0 +1,44 @@
+/* Status is system information. The theme draws its existing pencil marks on
+   aria-current navigation and aria-pressed devices when a drawer is open. */
+@media (forced-colors: none) {
+  :is(html[data-theme="d92864b9fa92b515766d7a49ef9844d2-local"],
+      html[data-theme="4b7d8f5592caeec44acbf155adabade0-local"]) [data-device-status-panel] {
+    & > section > header {
+      background: var(--surface);
+    }
+
+    & > section > header h2 {
+      font-size: 18px;
+      font-weight: 600;
+    }
+
+    & .device-status-value,
+    & .device-status-footer > :is(div, button),
+    & .device-status-self {
+      background-color: transparent !important;
+      border-color: transparent !important;
+    }
+
+    & .device-status-self {
+      padding-inline: 0;
+    }
+
+    /* Keep the entire strip clickable beneath the independently operated switch. */
+    & .device-status-self > button {
+      position: static;
+    }
+
+    & [role="button"][data-device-id] {
+      /* Offline metadata already uses its own secondary text color. */
+      opacity: 1;
+      background-color: transparent;
+      border-color: transparent !important;
+      border-bottom-color: var(--border-default) !important;
+      border-radius: 0;
+    }
+
+    & [role="button"][data-device-id][aria-pressed="true"] {
+      border-bottom-color: transparent !important;
+    }
+  }
+}
