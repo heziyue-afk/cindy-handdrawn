@@ -62,7 +62,7 @@ const deps = {
   useRunningIndicatorPreference: () => ({ style: 'sparkle', setStyle: () => {} }),
   RunningIndicator: ({ reducedMotion }: { reducedMotion: boolean }) => <i data-indicator-still={String(reducedMotion)} />,
   HanddrawnStatusMark,
-  useSparkleAccent: () => undefined,
+  useIndicatorAccent: () => undefined,
   runningTextClass: () => undefined,
   RunningText,
   resolveRunningIndicatorPhase: () => 'thinking',
