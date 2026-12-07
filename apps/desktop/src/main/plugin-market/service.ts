@@ -1,3 +1,4 @@
+import { defaultInstallSubject } from './defaultInstallSubject.js';
 import { assertConfirmedGhostUninstallOwner } from '../cindy-brain/confirmedGhostUninstall.js';
 import type { ConfirmedGhostUninstall } from '../../shared/ghost.js';
 import fs from 'node:fs';
@@ -81,7 +82,7 @@ import {
   PLUGIN_MARKET_CUSTOM_ICON_SOURCE_TOKEN_LENGTH,
   pluginMarketCustomIconProjectionToken,
 } from '../../shared/pluginMarket.js';
-import { getAccessToken, getActiveAuthRealm, getAuthState, getCurrentUserId } from '../authManager.js';
+import { getAccessToken, getAuthState, getCurrentUserId } from '../authManager.js';
 import {
   confirmLegacyLibraryReattach,
   getGhostManager,
@@ -332,14 +333,6 @@ function requirePluginVisibleForOwner(
   }
 }
 
-function defaultInstallSubject(owner: ActiveAppSession): string {
-  const subject = getCurrentUserId() ?? owner.dataOwnerId;
-  if (!subject) {
-    throwIpcError('PRECONDITION_FAILED', 'Plugin market data owner is unavailable');
-  }
-  return subject;
-}
-
 async function yieldMarketReconciliation(owner: ActiveAppSession): Promise<void> {
   // Promise-only stages otherwise chain synchronous filesystem work in one
   // main-process turn. Let native input run between scans and recheck the owner.
@@ -521,6 +514,7 @@ function recordFrom(
     scope: plugin.scope,
     organizationId: plugin.organizationId,
     source,
+    ...(['market', 'legacy-adopted'].includes(source) ? { defaultInstall: plugin.defaultInstall } : {}),
     installed: true,
     updatedAt: new Date().toISOString(),
     manifestDigest: identity.legacyManifestDigest,
@@ -2681,13 +2675,27 @@ export class PluginMarketService {
         });
       }
       await yieldMarketReconciliation(owner);
-      // Only an exact delivered release proves a legacy installation's reporting endpoint.
       if (catalogServerRoot === getClientEndpoint('pluginApiBaseUrl').replace(/\/+$/, '')) {
         let rebound = false;
+        let placementChanged = false;
         try {
           await this.withCapturedLedgerMutation(ledger, () => {
             requireSameMarketOwner(owner);
             const installations = ledger.read().installations;
+            const pluginsById = new Map(plugins.map(plugin => [plugin.id, plugin]));
+            // Default installation is a catalog policy that also applies to older installed releases.
+            for (const [key, record] of Object.entries(installations)) {
+              const plugin = pluginsById.get(record.pluginId);
+              if (!plugin || !record.installed || (record.source !== 'market' && record.source !== 'legacy-adopted')
+                || record.ghostId !== plugin.ghostId || record.scope !== plugin.scope || record.organizationId !== plugin.organizationId
+                || (record.serverRoot && record.serverRoot !== catalogServerRoot) || knownDeliveryNamespacesDiffer(record, plugin)
+                || record.defaultInstall === plugin.defaultInstall) continue;
+              if (ledger.updateDefaultInstall(record, plugin.defaultInstall)) {
+                installations[key] = { ...record, defaultInstall: plugin.defaultInstall };
+                placementChanged = true;
+              }
+            }
+            // Only an exact delivered release proves a legacy installation's reporting endpoint.
             for (const plugin of plugins) {
               const record = installations[pluginLedgerRecordKey(plugin)];
               if (record?.installed && !record.serverRoot && record.source !== 'git-market'
@@ -2702,6 +2710,7 @@ export class PluginMarketService {
           requireSameMarketOwner(owner);
           log.warn('plugin usage reporting provenance unavailable');
         }
+        if (placementChanged) republishGhostRoster({ projectionOnly: true });
         if (rebound) await refreshPluginUsageBindings(true);
       }
       await yieldMarketReconciliation(owner);
@@ -3068,28 +3077,6 @@ export class PluginMarketService {
       if (!isValidPluginResourceId(target.pluginId)) throwIpcError('INVALID_PARAMS', 'Invalid Plugin ID');
       // Withdrawal depends on ownership, including after uninstall or delisting.
       await this.api.deleteMyReview(target.pluginId, context);
-    });
-  }
-
-  /** Read the server's author-authorized aggregate, independent of catalog visibility. */
-  async authorUsage(pluginId: string) {
-    if (!isValidPluginResourceId(pluginId) || !canCaptureMarketOwner()) return null;
-    return this.runForOwner(async owner => {
-      if (owner.mode !== 'cloud') return null;
-      const userId = getCurrentUserId();
-      const token = getAccessToken();
-      const realm = getActiveAuthRealm();
-      const serverRoot = getClientEndpoint('pluginApiBaseUrl').replace(/\/+$/, '');
-      if (!userId || userId !== owner.dataOwnerId || !token || !serverRoot) return null;
-      return this.api.authorUsage(pluginId, {
-        token, serverRoot, ownerScope: JSON.stringify([realm, owner.dataOwnerId, owner.generation]),
-        assertCurrent: () => {
-          requireSameMarketOwner(owner);
-          if (getCurrentUserId() !== userId || getActiveAuthRealm() !== realm ||
-              getClientEndpoint('pluginApiBaseUrl').replace(/\/+$/, '') !== serverRoot)
-            throwIpcError('PRECONDITION_FAILED', 'Plugin usage scope changed');
-        },
-      });
     });
   }
 
@@ -4987,6 +4974,7 @@ export class PluginMarketService {
       name: plugin.name,
       description: plugin.description,
       author,
+      ...(plugin.scope === 'public' && plugin.marketCategory ? { marketCategory: plugin.marketCategory } : {}),
       ...(plugin.scope === 'public' && plugin.publisherKind !== undefined ? { publisherKind: plugin.publisherKind } : {}),
       ...(evidence?.packageSha256 && evidence.packageSha256 === record?.sha256
         ? { installedAuthor: record.releaseId === plugin.currentRelease.id
@@ -5385,6 +5373,7 @@ export class PluginMarketService {
     }
     requireSameMarketOwner(owner);
 
+    let optOutsChanged = false;
     for (const record of candidates) {
       // 只修用户已批准的这份包：未批准的安装本就不走后台更新，退订留到批准后再判。
       if (installedGhostMatchingMarketPlugin(record, ghosts)?.approval.state !== 'approved') continue;
@@ -5401,6 +5390,7 @@ export class PluginMarketService {
               ledger.clearOptOutIfStillInstalled(record, installSubject));
           }));
         if (cleared) {
+          optOutsChanged = true;
           log.info('stale default-install opt-out cleared', {
             pluginId: record.pluginId,
             ghostId: record.ghostId,
@@ -5416,6 +5406,10 @@ export class PluginMarketService {
           error: error instanceof Error ? error.message : String(error),
         });
       }
+    }
+    if (optOutsChanged) {
+      requireSameMarketOwner(owner);
+      republishGhostRoster({ projectionOnly: true });
     }
   }
 
