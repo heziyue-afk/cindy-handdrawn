@@ -26,6 +26,7 @@ function arg(name, fallback = null) {
 const builtRepo = path.resolve(arg('repo') || process.cwd());
 const version = arg('version');
 const commit = arg('commit');
+const commitTimeArg = arg('commit-time', '');
 const upstream = arg('upstream', '');
 const channel = arg('channel', 'beta');
 const ghRepo = arg('gh-repo', 'heziyue-afk/cindy-handdrawn');
@@ -127,10 +128,23 @@ const lockHash = sha256File(path.join(builtRepo, 'pnpm-lock.yaml'));
 const releaseTag = `handdrawn-v${version}`;
 const archiveUrl = `https://github.com/${ghRepo}/releases/download/${releaseTag}/${archiveName}`;
 
+let commitTime = commitTimeArg;
+if (!commitTime && fs.existsSync(path.join(builtRepo, '.git'))) {
+  const gitRes = cp.spawnSync('git', ['show', '-s', '--format=%cI', commit], {
+    cwd: builtRepo,
+    windowsHide: true,
+    encoding: 'utf8',
+  });
+  if (gitRes.status === 0 && gitRes.stdout.trim()) commitTime = gitRes.stdout.trim();
+}
+
 const manifest = {
   version,
   commit,
+  ...(commitTime ? { commitTime } : {}),
   ...(upstream ? { upstream } : {}),
+  platform: 'win32',
+  arch: 'x64',
   channel,
   archive: archiveName,
   url: archiveUrl,

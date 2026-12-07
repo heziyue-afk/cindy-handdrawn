@@ -199,3 +199,76 @@ test('independent profile skips official shared-database schema gate and upgrade
   assert.equal(json(path.join(root, 'active.json')).commit, '2'.repeat(40));
   assert.equal(json(path.join(root, 'update-status.json')).state, 'ready-next-launch');
 });
+
+test('same-version older feed manifest never downgrades a newer local deploy', async t => {
+  const {root, active, opts} = fixture(t);
+  fs.writeFileSync(path.join(root, 'use-independent-profile'), '');
+  const activeRepo = path.join(root, active.repo);
+  write(path.join(activeRepo, '.cindy-handdrawn-git.json'), {
+    fork: 'b'.repeat(40),
+    version: '0.1.1',
+    commitTime: '2026-12-06T15:46:42.000Z',
+    builtAt: '2026-12-07T02:54:39.000Z',
+  });
+  write(path.join(root, 'active.json'), {
+    ...active,
+    commit: 'b'.repeat(40),
+    commitTime: '2026-12-06T15:46:42.000Z',
+    builtAt: '2026-12-07T02:54:39.000Z',
+    source: 'local-deploy',
+  });
+  let prepared = false;
+  opts.prepare = () => { prepared = true; };
+  opts.manifest = {
+    version: '0.1.1',
+    commit: 'a'.repeat(40),
+    commitTime: '2026-12-06T08:16:10.000Z',
+    publishedAt: '2026-12-06T08:16:53.000Z',
+    url: 'https://example.invalid/stale.tar.gz',
+  };
+  await update(root, root, opts);
+  assert.equal(prepared, false);
+  assert.equal(json(path.join(root, 'active.json')).commit, 'b'.repeat(40));
+  assert.equal(json(path.join(root, 'update-status.json')).state, 'current');
+});
+
+test('same-version newer feed manifest upgrades cleanly and records timestamps', async t => {
+  const {root, active, opts} = fixture(t);
+  fs.writeFileSync(path.join(root, 'use-independent-profile'), '');
+  write(path.join(root, 'active.json'), {
+    ...active,
+    commit: 'a'.repeat(40),
+    commitTime: '2026-12-06T08:16:10.000Z',
+    builtAt: '2026-12-06T08:16:53.000Z',
+    source: 'feed',
+  });
+  opts.prepare = () => {};
+  opts.manifest = {
+    version: '0.1.1',
+    commit: 'c'.repeat(40),
+    commitTime: '2026-12-07T04:00:00.000Z',
+    publishedAt: '2026-12-07T04:05:00.000Z',
+    platform: process.platform,
+    url: 'https://example.invalid/newer.tar.gz',
+  };
+  await update(root, root, opts);
+  const next = json(path.join(root, 'active.json'));
+  assert.equal(next.commit, 'c'.repeat(40));
+  assert.equal(next.commitTime, '2026-12-07T04:00:00.000Z');
+  assert.equal(next.builtAt, '2026-12-07T04:05:00.000Z');
+  assert.equal(next.source, 'feed');
+  assert.equal(json(path.join(root, 'update-status.json')).state, 'ready-next-launch');
+});
+
+test('manifest with mismatched platform is rejected without modifying active release', async t => {
+  const {root, active, opts} = fixture(t);
+  fs.writeFileSync(path.join(root, 'use-independent-profile'), '');
+  opts.manifest = {
+    version: '0.1.9',
+    commit: 'd'.repeat(40),
+    platform: process.platform === 'win32' ? 'darwin' : 'win32',
+    url: 'https://example.invalid/wrong-os.tar.gz',
+  };
+  await assert.rejects(() => update(root, root, opts), /platform mismatch/i);
+  assert.equal(json(path.join(root, 'active.json')).repo, active.repo);
+});
