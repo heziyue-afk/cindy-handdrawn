@@ -220,6 +220,60 @@ async function preparePrebuilt(root, base, repo, candidate, manifest, tools, nod
   runtime.prepareNative(node, repo, candidate, env, run);
 }
 
+function parseIsoMs(value) {
+  if (typeof value !== 'string' || !value) return 0;
+  const ms = Date.parse(value);
+  return Number.isFinite(ms) ? ms : 0;
+}
+
+function isCommitAncestor(tools, checkoutDir, maybeAncestor, maybeDescendant) {
+  if (!checkoutDir || !fs.existsSync(path.join(checkoutDir, '.git'))) return false;
+  if (!/^[0-9a-f]{7,40}$/i.test(maybeAncestor || '') || !/^[0-9a-f]{7,40}$/i.test(maybeDescendant || '')) {
+    return false;
+  }
+  const git = path.join(tools, 'git', 'git.exe');
+  if (!fs.existsSync(git)) return false;
+  const r = cp.spawnSync(git, ['merge-base', '--is-ancestor', maybeAncestor, maybeDescendant], {
+    cwd: checkoutDir,
+    windowsHide: true,
+    stdio: 'ignore',
+    timeout: 10000,
+  });
+  return r.status === 0;
+}
+
+function isNewerSameVersion(manifest, active, repo, tools) {
+  const targetCommit = manifest.commit || null;
+  if (!targetCommit || !active.commit || targetCommit === active.commit) return false;
+
+  const gitMarker = json(path.join(repo, '.cindy-handdrawn-git.json'), null);
+  const checkoutDir = active.checkout || gitMarker?.checkout || null;
+  if (checkoutDir && isCommitAncestor(tools, checkoutDir, targetCommit, active.commit)) return false;
+
+  const activeCommitMs = parseIsoMs(active.commitTime || gitMarker?.commitTime);
+  const manifestCommitMs = parseIsoMs(manifest.commitTime);
+  if (activeCommitMs > 0 && manifestCommitMs > 0) {
+    return manifestCommitMs > activeCommitMs;
+  }
+
+  const manifestPublishedMs = parseIsoMs(manifest.publishedAt);
+  if (manifestPublishedMs <= 0) return false;
+
+  const activeBuiltMs =
+    parseIsoMs(active.builtAt || gitMarker?.builtAt) ||
+    activeCommitMs ||
+    (() => {
+      try {
+        return fs.statSync(repo).mtimeMs || 0;
+      } catch {
+        return 0;
+      }
+    })();
+
+  // Fail closed for same-version updates so stale feeds never overwrite newer local or main builds.
+  return activeBuiltMs > 0 && manifestPublishedMs > activeBuiltMs;
+}
+
 async function update(root, base, options = {}) {
   const file = path.join(root, 'active.json'),
     active = json(file),
@@ -239,11 +293,14 @@ async function update(root, base, options = {}) {
   const ch = channel(profile),
     suffix = ch === 'release' ? '' : '-' + ch;
   const manifest = options.manifest || (await fetchManifest(root, suffix));
+  if (manifest.platform && manifest.platform !== process.platform) {
+    throw Error('Release manifest platform mismatch: ' + manifest.platform);
+  }
   const v = manifest.version || manifest.app?.version;
   const prebuilt = Boolean(manifest.url);
   let targetCommit = manifest.commit || null;
   const cmpVer = cmp(v, active.version);
-  const sameVersionNewCommit = cmpVer === 0 && Boolean(targetCommit && active.commit && targetCommit !== active.commit);
+  const sameVersionNewCommit = cmpVer === 0 && isNewerSameVersion(manifest, active, repo, tools);
   if (cmpVer < 0 || (cmpVer === 0 && !sameVersionNewCommit)) {
     write(path.join(root, 'available.json'), { version: v, channel: ch });
     status({ state: 'current', version: active.version, channel: ch });
@@ -296,7 +353,14 @@ async function update(root, base, options = {}) {
     const current = json(file);
     if (current.repo !== active.repo) throw Error('Release changed during preparation');
     write(path.join(root, 'previous.json'), active);
-    write(file, { version: v, repo: relative, commit: targetCommit || manifest.commit || active.commit });
+    write(file, {
+      version: v,
+      repo: relative,
+      commit: targetCommit || manifest.commit || active.commit,
+      ...(manifest.commitTime ? { commitTime: manifest.commitTime } : {}),
+      builtAt: manifest.publishedAt || new Date().toISOString(),
+      source: 'feed',
+    });
     status({ state: 'ready-next-launch', version: v, channel: ch });
   } catch (e) {
     // Only this invocation's never-activated, real candidate under the dedicated releases directory.
