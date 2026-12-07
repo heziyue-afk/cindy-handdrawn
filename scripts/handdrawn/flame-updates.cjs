@@ -110,9 +110,17 @@ module.exports = function start(root, base, desktop, launcher, check) {
     if (notice && announcedThisRun !== mark && Notification.isSupported()) {
       announcedThisRun = mark;
       app.setAppUserModelId('Cindy.Handdrawn.Desktop');
-      toast = new Notification({title: 'Cindy 手绘版发现新版 ' + notice.version,
-        body: notice.reason === 'primary' ? '请先更新并打开普通版 Cindy，手绘版会自动重试。' :
-          '可在手绘版左下角查看更新状态。', icon: path.join(base, 'peach.png')});
+      const officialPending = read('available').source === 'official' && read('update-status').state === 'waiting-handdrawn';
+      toast = new Notification({
+        title: (officialPending ? 'Cindy 正式版已发布 ' : 'Cindy 手绘版发现新版 ') + notice.version,
+        body:
+          notice.reason === 'primary'
+            ? '请先更新并打开普通版 Cindy，手绘版会自动重试。'
+            : officialPending
+              ? '手绘版已收到正式版更新推送，待手绘版同步发布后会自动下载更新。'
+              : '可在手绘版左下角查看更新状态。',
+        icon: path.join(base, 'peach.png'),
+      });
       toast.once('show', () => store.write(path.join(root, 'notified.json'), {...read('notified'), release: mark}));
       toast.once('click', () => { const w = windows.find(w => !w.isDestroyed()); if (w) { w.show(); w.focus(); } });
       toast.show();

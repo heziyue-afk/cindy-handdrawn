@@ -117,6 +117,25 @@ async function fetchManifest(root, suffix) {
   throw Error('Handdrawn release manifest unavailable');
 }
 
+async function fetchOfficialManifest(repo, suffix) {
+  const endpoint = json(path.join(repo, 'config', 'endpoint.json'), null);
+  const cdn = endpoint && typeof endpoint.cdnBaseUrl === 'string' ? endpoint.cdnBaseUrl.replace(/\/$/, '') : '';
+  if (!/^https:\/\//.test(cdn)) return null;
+  const candidates = suffix
+    ? [`${cdn}/manifest-win32-x64${suffix}.json`, `${cdn}/manifest-win32-x64.json`]
+    : [`${cdn}/manifest-win32-x64.json`];
+  for (let i = 0; i < candidates.length; i++) {
+    try {
+      const res = await get(candidates[i] + '?t=' + Date.now(), {
+        optional: i < candidates.length - 1,
+        timeout: 30000,
+      });
+      if (res) return await res.json();
+    } catch {}
+  }
+  return null;
+}
+
 function downloadFile(url, dest, cwd) {
   if (!/^https:\/\//.test(url)) throw Error('Invalid release archive URL');
   const curl = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'curl.exe');
@@ -292,21 +311,63 @@ async function update(root, base, options = {}) {
         : path.join(process.env.APPDATA, 'Cindy');
   const ch = channel(profile),
     suffix = ch === 'release' ? '' : '-' + ch;
-  const manifest = options.manifest || (await fetchManifest(root, suffix));
-  if (manifest.platform && manifest.platform !== process.platform) {
+  let manifest = options.manifest || null;
+  let manifestError = null;
+  if (!manifest) {
+    try {
+      manifest = await fetchManifest(root, suffix);
+    } catch (err) {
+      manifestError = err;
+    }
+  }
+  const officialManifest =
+    options.officialManifest !== undefined
+      ? options.officialManifest
+      : options.manifest
+        ? null
+        : await fetchOfficialManifest(repo, suffix);
+  if (!manifest && !officialManifest) {
+    throw manifestError || Error('Handdrawn release manifest unavailable');
+  }
+  if (manifest && manifest.platform && manifest.platform !== process.platform) {
     throw Error('Release manifest platform mismatch: ' + manifest.platform);
   }
-  const v = manifest.version || manifest.app?.version;
-  const prebuilt = Boolean(manifest.url);
-  let targetCommit = manifest.commit || null;
-  const cmpVer = cmp(v, active.version);
-  const sameVersionNewCommit = cmpVer === 0 && isNewerSameVersion(manifest, active, repo, tools);
-  if (cmpVer < 0 || (cmpVer === 0 && !sameVersionNewCommit)) {
-    write(path.join(root, 'available.json'), { version: v, channel: ch });
+  const handdrawnVersion = manifest ? manifest.version || manifest.app?.version || null : null;
+  const officialVersion =
+    officialManifest?.app?.version && sem(officialManifest.app.version) ? officialManifest.app.version : null;
+  const officialAheadOfHanddrawn = Boolean(
+    officialVersion && (!handdrawnVersion || cmp(officialVersion, handdrawnVersion) > 0),
+  );
+  const announcedVersion = officialAheadOfHanddrawn ? officialVersion : handdrawnVersion;
+  const availableInfo = {
+    version: announcedVersion,
+    channel: ch,
+    ...(officialAheadOfHanddrawn
+      ? { source: 'official', ...(handdrawnVersion ? { handdrawnVersion } : {}) }
+      : { source: 'handdrawn' }),
+  };
+
+  const v = handdrawnVersion;
+  const prebuilt = Boolean(manifest?.url);
+  let targetCommit = manifest?.commit || null;
+  const cmpVer = v ? cmp(v, active.version) : -1;
+  const sameVersionNewCommit = Boolean(manifest && cmpVer === 0 && isNewerSameVersion(manifest, active, repo, tools));
+  if (!manifest || cmpVer < 0 || (cmpVer === 0 && !sameVersionNewCommit)) {
+    write(path.join(root, 'available.json'), availableInfo);
+    if (officialVersion && cmp(officialVersion, active.version) > 0) {
+      status({
+        state: 'waiting-handdrawn',
+        target: officialVersion,
+        using: active.version,
+        channel: ch,
+        ...(handdrawnVersion ? { handdrawnVersion } : {}),
+      });
+      return;
+    }
     status({ state: 'current', version: active.version, channel: ch });
     return;
   }
-  write(path.join(root, 'available.json'), { version: v, channel: ch });
+  write(path.join(root, 'available.json'), availableInfo);
   if (!prebuilt && !targetCommit) {
     const ref = await (options.findTag || tag)(v, ch);
     if (!ref) {
