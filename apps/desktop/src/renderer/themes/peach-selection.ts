@@ -1,3 +1,44 @@
+type SelectionRect = Pick<DOMRect, 'left' | 'right' | 'top' | 'bottom' | 'width' | 'height'>;
+type SelectionLine = {l: number; r: number; y: number};
+
+export function selectionLines(rects: SelectionRect[], x0: number, y0: number, x1: number, y1: number) {
+  // Chromium includes both the padded inline box and its glyphs. Group by the
+  // vertical middle first: their bottom edges can differ on the same baseline.
+  const fragments = rects
+    .filter(b => b.width > .5 && b.height > 3 && b.height < 65 && b.bottom >= y0 && b.bottom <= y1 + 1)
+    .map(b => ({
+      l: Math.max(x0, b.left), r: Math.min(x1, b.right), y: Math.min(y1 - 2, b.bottom - 1.4),
+      middle: (b.top + b.bottom) / 2, height: b.height,
+    }))
+    .filter(b => b.r > b.l)
+    .sort((a, b) => a.middle - b.middle);
+
+  const lines: SelectionLine[] = [];
+  for (let start = 0; start < fragments.length;) {
+    const first = fragments[start];
+    let end = start + 1;
+    while (end < fragments.length) {
+      const next = fragments[end];
+      if (next.middle - first.middle > Math.min(first.height, next.height) / 3) break;
+      end++;
+    }
+    // In x order a bridging box joins both neighbours, including a glyph box
+    // nested inside it. Keep genuinely separated columns as separate strokes.
+    let segment: SelectionLine | undefined;
+    for (const box of fragments.slice(start, end).sort((a, b) => a.l - b.l)) {
+      if (segment && box.l <= segment.r + 4) {
+        segment.r = Math.max(segment.r, box.r);
+        segment.y = Math.max(segment.y, box.y);
+      } else {
+        segment = {l: box.l, r: box.r, y: box.y};
+        lines.push(segment);
+      }
+    }
+    start = end;
+  }
+  return lines;
+}
+
 // Draw once per visible line, not once per inline element or glyph. No idle RAF loop.
 export function watchPeachSelection(){
   const ac=new AbortController(),options={passive:true,capture:true,signal:ac.signal};
@@ -21,14 +62,7 @@ export function watchPeachSelection(){
     }
     const rects=Array.from(range.getClientRects());
     if(rects.length>1800){clear();return;} // Very large selections use Chromium's native wave.
-    const lines:{l:number;r:number;y:number}[]=[];
-    for(const b of rects.filter(b=>b.width>.5&&b.height>3&&b.height<65&&b.bottom>=y0&&b.bottom<=y1+1).sort((a,b)=>a.bottom-b.bottom||a.left-b.left)){
-      const l=Math.max(x0,b.left),r=Math.min(x1,b.right);
-      if(r<=l)continue;
-      const y=Math.min(y1-2,b.bottom-1.4);
-      const row=lines.find(a=>Math.abs(a.y-y)<4&&l<=a.r+4&&r>=a.l-4);
-      if(row){row.l=Math.min(row.l,l);row.r=Math.max(row.r,r);row.y=Math.max(row.y,y);}else lines.push({l,r,y});
-    }
+    const lines=selectionLines(rects,x0,y0,x1,y1);
     if(!lines.length){clear();return;}
     const key=lines.map(a=>[a.l,a.r,a.y].map(n=>n.toFixed(1)).join(',')).join(';');
     if(key===last&&svg?.isConnected&&!snap)return;
