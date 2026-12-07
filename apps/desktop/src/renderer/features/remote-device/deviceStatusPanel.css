@@ -39,6 +39,12 @@
 
     & [role="button"][data-device-id][aria-pressed="true"] {
       border-bottom-color: transparent !important;
+
+      /* The full card uses the theme's long pencil stroke, with fixed-size
+         corners as the grid narrows beside the details drawer. */
+      &::after {
+        --peach-selected-frame: var(--peach-composer-stroke) 16 20 / 16px 20px / 0 stretch;
+      }
     }
   }
 }
