@@ -1752,7 +1752,7 @@ export function DeviceManagementCards({
                   aria-hidden
                 />
                 <span>{t('settings.devices.status.online')}</span>
-                <span className="inline-flex min-w-[20px] items-center justify-center rounded-full bg-[var(--surface-chip)] px-1.5 py-0.5 text-11 tabular-nums text-[var(--text-secondary)]">
+                <span className="device-status-value inline-flex min-w-[20px] items-center justify-center rounded-full bg-[var(--surface-chip)] px-1.5 py-0.5 text-11 tabular-nums text-[var(--text-secondary)]">
                   {onlineItems.length}
                 </span>
               </div>
@@ -1777,7 +1777,7 @@ export function DeviceManagementCards({
                   aria-hidden
                 />
                 <span>{t('remoteDevice.statusModal.offlineGroup')}</span>
-                <span className="inline-flex min-w-[20px] items-center justify-center rounded-full bg-[var(--surface-chip)] px-1.5 py-0.5 text-11 tabular-nums text-[var(--text-secondary)]">
+                <span className="device-status-value inline-flex min-w-[20px] items-center justify-center rounded-full bg-[var(--surface-chip)] px-1.5 py-0.5 text-11 tabular-nums text-[var(--text-secondary)]">
                   {offlineItems.length}
                 </span>
               </div>

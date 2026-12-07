@@ -6,6 +6,7 @@
  * 弹窗关闭时所有拉取与轮询均传 active=false，后台零额外开销。
  */
 
+import './deviceStatusPanel.css';
 import * as Dialog from '@radix-ui/react-dialog';
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -258,6 +259,7 @@ export function DeviceStatusModal() {
             style={{ WebkitAppRegion: 'no-drag' } as CSSProperties}
           />
           <Dialog.Content
+            data-device-status-panel
             onPointerDownOutside={(event) => event.preventDefault()}
             className={cn(
               'modal-panel fixed left-1/2 top-1/2 z-modal -translate-x-1/2 -translate-y-1/2',
@@ -287,6 +289,7 @@ export function DeviceStatusModal() {
                     <button
                       key={id}
                       type="button"
+                      aria-current={selected ? 'page' : undefined}
                       data-testid={`device-status-nav-${id}`}
                       onClick={() => setDeviceStatusModalTab(id)}
                       className={cn(
@@ -301,7 +304,7 @@ export function DeviceStatusModal() {
                       <span className="truncate">{label}</span>
                       <span
                         className={cn(
-                          'ml-auto rounded-full px-1.5 py-0.5 text-11 tabular-nums',
+                          'device-status-value ml-auto rounded-full px-1.5 py-0.5 text-11 tabular-nums',
                           badgeTone === 'positive'
                             ? 'text-[var(--status-success)]'
                             : 'bg-[var(--surface-chip)] text-[var(--text-secondary)]',
@@ -322,7 +325,7 @@ export function DeviceStatusModal() {
                 })}
               </div>
 
-              <div className="mt-auto flex flex-col gap-1.5 border-t border-[var(--border-default)] pt-3">
+              <div className="device-status-footer mt-auto flex flex-col gap-1.5 border-t border-[var(--border-default)] pt-3">
                 <div
                   className={cn(
                     'inline-flex w-fit max-w-full items-center gap-1.5 rounded-full border px-2.5 py-1 text-11 font-medium',
@@ -457,7 +460,7 @@ export function DeviceStatusModal() {
                   <div className="shrink-0 border-b border-[var(--border-default)] bg-[var(--surface)] px-5 py-3">
                     <div
                       className={cn(
-                        'group relative flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--border-default)] bg-[var(--surface-elevated)] px-3.5 py-2.5 transition-colors',
+                        'device-status-self group relative flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--border-default)] bg-[var(--surface-elevated)] px-3.5 py-2.5 transition-colors',
                         'hover:border-[var(--settings-input-border-focus)] hover:bg-[var(--surface-hover)]',
                       )}
                     >
@@ -469,8 +472,8 @@ export function DeviceStatusModal() {
                         className={cn(
                           'flex min-w-0 flex-1 items-center gap-2.5 text-left',
                           'focus-visible:outline-none',
-                          'after:absolute after:inset-0 after:rounded-xl after:content-[""]',
-                          'focus-visible:after:ring-2 focus-visible:after:ring-[var(--focus-ring)]',
+                          'before:absolute before:inset-0 before:rounded-xl before:content-[""]',
+                          'focus-visible:before:ring-2 focus-visible:before:ring-[var(--focus-ring)]',
                         )}
                       >
                         <span className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[var(--surface-chip)] text-[var(--text-primary)]">
