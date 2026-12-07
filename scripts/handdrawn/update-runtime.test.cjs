@@ -272,3 +272,61 @@ test('manifest with mismatched platform is rejected without modifying active rel
   await assert.rejects(() => update(root, root, opts), /platform mismatch/i);
   assert.equal(json(path.join(root, 'active.json')).repo, active.repo);
 });
+
+test('dual-feed: official CDN newer than handdrawn-feed announces official release and waits for handdrawn sync', async t => {
+  const {root, active, opts} = fixture(t);
+  fs.writeFileSync(path.join(root, 'use-independent-profile'), '');
+  write(path.join(root, 'active.json'), {
+    ...active,
+    version: '0.1.163',
+    commit: 'a'.repeat(40),
+    commitTime: '2026-12-07T03:00:00.000Z',
+    builtAt: '2026-12-07T03:05:00.000Z',
+  });
+  let prepared = false;
+  opts.prepare = () => { prepared = true; };
+  opts.manifest = {
+    version: '0.1.163',
+    commit: 'a'.repeat(40),
+    commitTime: '2026-12-07T03:00:00.000Z',
+    publishedAt: '2026-12-07T03:05:00.000Z',
+    platform: process.platform,
+    url: 'https://example.invalid/handdrawn-163.tar.gz',
+  };
+  opts.officialManifest = {
+    app: {version: '0.1.165'},
+  };
+  await update(root, root, opts);
+  assert.equal(prepared, false);
+  const avail = json(path.join(root, 'available.json'));
+  assert.equal(avail.version, '0.1.165');
+  assert.equal(avail.source, 'official');
+  assert.equal(avail.handdrawnVersion, '0.1.163');
+  const st = json(path.join(root, 'update-status.json'));
+  assert.equal(st.state, 'waiting-handdrawn');
+  assert.equal(st.target, '0.1.165');
+  assert.equal(json(path.join(root, 'active.json')).version, '0.1.163');
+});
+
+test('dual-feed: once handdrawn-feed publishes official version, updater stages immediately', async t => {
+  const {root, active, opts} = fixture(t);
+  fs.writeFileSync(path.join(root, 'use-independent-profile'), '');
+  write(path.join(root, 'active.json'), {...active, version: '0.1.163', commit: 'a'.repeat(40)});
+  opts.prepare = () => {};
+  opts.manifest = {
+    version: '0.1.165',
+    commit: 'f'.repeat(40),
+    commitTime: '2026-12-07T05:00:00.000Z',
+    publishedAt: '2026-12-07T05:05:00.000Z',
+    platform: process.platform,
+    url: 'https://example.invalid/handdrawn-165.tar.gz',
+  };
+  opts.officialManifest = {
+    app: {version: '0.1.165'},
+  };
+  await update(root, root, opts);
+  assert.equal(json(path.join(root, 'active.json')).version, '0.1.165');
+  assert.equal(json(path.join(root, 'available.json')).version, '0.1.165');
+  assert.equal(json(path.join(root, 'available.json')).source, 'handdrawn');
+  assert.equal(json(path.join(root, 'update-status.json')).state, 'ready-next-launch');
+});
