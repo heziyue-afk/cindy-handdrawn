@@ -346,7 +346,7 @@ export function ComposerEffortTrigger({
           aria-label={ariaLabel}
           title={ariaLabel}
           data-composer-mark="frame"
-          data-composer-choice={confirmedChoice ? '' : undefined}
+          data-composer-choice={confirmedChoice && (popoverOpen || isScrubbing) ? '' : undefined}
           data-composer-effort-trigger
           data-scrubbing={isScrubbing ? 'true' : undefined}
           onPointerDown={handlePointerDown}
