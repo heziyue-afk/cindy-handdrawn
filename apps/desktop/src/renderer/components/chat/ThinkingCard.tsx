@@ -42,6 +42,8 @@ import { cn } from '@/lib/utils';
 import { Collapse } from '@/components/ui/collapse';
 import { useExpandedBlockMemory } from '@/hooks/useExpandedBlockMemory';
 
+import { HanddrawnStatusMark } from '@/features/cc-agent/HanddrawnStatusMark';
+import './handdrawnPlanCard.css';
 import { ThinkingText } from './ThinkingText';
 
 interface ThinkingCardProps {
@@ -156,7 +158,7 @@ export const ThinkingCard = memo(function ThinkingCard({
   // dots + live duration. Body only renders when the user expands.
   if (isStreaming) {
     return (
-      <div data-render-item-key={renderItemKey} className="flex w-full justify-start">
+      <div data-thinking-live="" data-render-item-key={renderItemKey} className="flex w-full justify-start">
         <div className="w-full">
           <button
             type="button"
@@ -178,6 +180,7 @@ export const ThinkingCard = memo(function ThinkingCard({
                 className="text-[var(--msg-tool-card-chevron)]"
               />
             </span>
+            <span className="work-thinking-ink"><HanddrawnStatusMark phase="thinking" still={false} /></span>
             <span className="text-14 text-[var(--msg-tool-card-chevron)] translate-y-[1px]">
               Thinking
             </span>

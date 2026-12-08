@@ -7,6 +7,8 @@ export default {
   notCovered: 'MessageStream grouping, Host-projected lines over Device Link, mobile rendering',
   cases: {
     default: { about: 'Between calls the newest step, a thought, carries the beam', data: { kind: 'serial-thinking' } },
+    'ink-thinking': { about: 'Handdrawn live reasoning and idle effort', data: { kind: 'serial-thinking', handdrawn: true } },
+    'ink-tool': { about: 'Handdrawn executing tool and idle effort', data: { kind: 'serial-tool', handdrawn: true } },
     'serial-tool': { about: 'An executing call after settled reads carries the beam', data: { kind: 'serial-tool' } },
     'parallel-slow': { about: 'The slow test run keeps the first row while later reads settle', data: { kind: 'parallel-slow' } },
     'accent-theme': { about: 'A colored theme emphasis tints the beam', data: { kind: 'parallel-slow', accent: '#4078F2' } },
@@ -21,6 +23,28 @@ export default {
     assert.equal(await current.isVisible(), false);
     const position = ui.data.kind === 'parallel-slow' ? 0 : 2;
     assert.equal(await steps.nth(position).getAttribute('aria-current'), 'step');
+    if (ui.data.handdrawn) {
+      await page.evaluate(() => window.dispatchEvent(new Event('fixture-handdrawn')));
+      const row = steps.nth(position);
+      const phase = ui.data.kind === 'serial-tool' ? 'tool' : 'thinking';
+      const ink = row.locator(`.work-step-ink [data-phase="${phase}"]`);
+      assert.ok(await ink.isVisible());
+      assert.equal(await ink.locator('path').first().evaluate(el => getComputedStyle(el).animationName), 'none');
+      assert.equal(await row.evaluate(el => getComputedStyle(el, '::after').borderImageSource), 'none');
+      const effort = page.locator('[data-composer-effort-trigger]');
+      assert.equal(await effort.evaluate(el => getComputedStyle(el, '::before').borderImageSource), 'none');
+      await ui.capture('idle');
+      await page.emulateMedia({ colorScheme: ui.theme, reducedMotion: 'no-preference' });
+      assert.equal(await ink.locator('path').first().evaluate(el => getComputedStyle(el).animationName), 'handdrawn-status-write');
+      assert.equal(await current.isVisible(), false);
+      await effort.focus();
+      await effort.press('Enter');
+      assert.equal(await effort.getAttribute('aria-expanded'), 'true');
+      assert.notEqual(await effort.evaluate(el => getComputedStyle(el, '::before').borderImageSource), 'none');
+      await page.keyboard.press('Escape');
+      assert.equal(await effort.getAttribute('aria-expanded'), 'false');
+      return;
+    }
     await page.emulateMedia({ colorScheme: ui.theme, reducedMotion: 'no-preference' });
     assert.ok(await current.isVisible());
     const label = steps.nth(position).locator('.work-step-text > .work-step-label').first();

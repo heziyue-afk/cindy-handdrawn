@@ -23,6 +23,10 @@
   }
 }
 
+.work-step-ink, .work-thinking-ink {
+  display: none;
+}
+
 /* Hide handdrawn-only SVG paths in non-handdrawn themes */
 [data-plan-progress-ring="true"] [data-hd-ring] {
   display: none;
@@ -31,6 +35,42 @@
 @media (forced-colors: none) {
   :is(html[data-theme="d92864b9fa92b515766d7a49ef9844d2-local"],
       html[data-theme="4b7d8f5592caeec44acbf155adabade0-local"]) {
+    .work-group-glyph[data-running] .work-group-ring {
+      inset: -1px;
+      border: 0;
+      background: currentColor;
+      mask: url("../new-chat/composer-pencil-circle.svg") center / contain no-repeat;
+      animation: none;
+    }
+
+    .work-group-glyph[data-running] + .work-group-title {
+      font-family: 'Cindy Status Ink', 'LXGW WenKai', KaiTi, cursive;
+    }
+
+    .work-step-ink, .work-thinking-ink {
+      display: inline-flex;
+      color: var(--peach-plan-accent);
+      pointer-events: none;
+    }
+
+    .work-step-ink {
+      position: absolute;
+      top: calc(var(--step-center-y) - 7px);
+      left: 1px;
+    }
+
+    :is(.work-step-ink, .work-thinking-ink) svg {
+      width: 14px;
+      height: 14px;
+    }
+
+    .work-step-dot:has(+ .work-step-ink),
+    .work-step[data-step-live] .work-step-sheen,
+    [data-thinking-live] button > span:has(+ .work-thinking-ink),
+    [data-thinking-live] button > div:has(> .thinking-dot) {
+      display: none;
+    }
+
     /* Inline & flyout plan card handdrawn paper edge */
     [data-inline-plan-surface],
     [data-plan-flyout-surface] {

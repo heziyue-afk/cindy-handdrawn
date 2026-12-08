@@ -2,7 +2,7 @@ import {watchPeachSelection} from './peach-selection';
 import {mountPeachPen} from './peach-pen';
 import {frameTracks} from './peach-frame';
 const peach = new Set(['d92864b9fa92b515766d7a49ef9844d2-local','4b7d8f5592caeec44acbf155adabade0-local']);
-const control=':is(button,a[href],summary,select,[role=button],[role=tab],[role=option],[role^=menuitem],[role=treeitem],[role=link],[role=radio],[role=checkbox],[role=switch],[role=combobox],[data-menu-row],[data-sidebar-session-row],.cursor-pointer,[data-selected],[aria-selected],[aria-current],[aria-pressed],[class*="hover:bg-"])';
+const control=':is(button,a[href],summary,select,[role=button],[role=tab],[role=option],[role^=menuitem],[role=treeitem],[role=link],[role=radio],[role=checkbox],[role=switch],[role=combobox],[data-menu-row],[data-sidebar-session-row],.cursor-pointer,[data-selected],[aria-selected],[aria-current],[aria-pressed],[class*="hover:bg-"]):not(.work-step[aria-current=step])';
 const enabled=':not(:disabled,[aria-disabled=true],[data-disabled]:not([data-disabled=false]),input[type=hidden],[contenteditable=true],[role=textbox],textarea,[role=switch],.cindy-switch)';
 const chosen=':is([aria-current]:not([aria-current=false]),[aria-selected=true],[aria-checked=true],[aria-pressed=true],[data-selected=true],[data-state=active],[data-state=checked],[data-state=on],[data-active=true],[class~="bg-sidebar-item-active"],[class~="bg-[var(--settings-menu-bg-selected)]"])';
 const hover=':is(:hover,:focus-visible,[data-highlighted],[data-menu-active])';

@@ -79,6 +79,7 @@ import { AgentActionRow } from './AgentActionRow';
 import { WorkStepSheen } from './ToolActivityRow';
 import { ThinkingCard, formatDuration } from './ThinkingCard';
 import { ThinkingSheenText, ThinkingText } from './ThinkingText';
+import { HanddrawnStatusMark } from '@/features/cc-agent/HanddrawnStatusMark';
 import './handdrawnPlanCard.css';
 import {
   projectLiveWorkPreview,
@@ -185,12 +186,19 @@ export interface WorkGroupBlockProps {
 const LOCATED_STEP_CLASS = 'bg-[var(--msg-code-inline-bg)]';
 
 /** The two rail segments span the entire row, including opened tool details. */
-function WorkStepFrame({ node, children }: { node?: WorkTimelineNode; children: ReactNode }) {
+function WorkStepFrame({ node, phase, children }: {
+  node?: WorkTimelineNode;
+  phase: 'thinking' | 'tool';
+  children: ReactNode;
+}) {
   if (!node) return <>{children}</>;
   return (
     <div className="work-step" data-step-state={node.state} data-step-live={node.live || undefined}
       data-step-last={node.last || undefined} aria-current={node.live ? 'step' : undefined}>
       <span className="work-step-dot" aria-hidden="true" />
+      {node.live && (phase === 'thinking' || node.state === 'running') && (
+        <span className="work-step-ink"><HanddrawnStatusMark phase={phase} still={false} /></span>
+      )}
       {children}
     </div>
   );
@@ -201,7 +209,7 @@ function ToolActivityRow({ activity, node, pluginUi, located = false }: {
   located?: boolean;
 }) {
   return (
-    <WorkStepFrame node={node}>
+    <WorkStepFrame node={node} phase="tool">
       <div
         data-live-work-activity="tool"
         data-located={located || undefined}
@@ -250,7 +258,7 @@ function ThinkingActivityRow({ activity, node, located = false }: {
   }, [activity.content, expanded, hasExplicitLineBreak]);
 
   return (
-    <WorkStepFrame node={node}>
+    <WorkStepFrame node={node} phase="thinking">
       <button
         type="button"
         data-live-work-activity="thinking"
@@ -336,7 +344,7 @@ function ToolLineRow({
     [line.key, line.toolName, line.ghost],
   );
   return (
-    <WorkStepFrame node={node}>
+    <WorkStepFrame node={node} phase="tool">
       <div data-live-work-activity="tool" className="w-full min-w-0">
         <AgentActionRow
           pluginUi={pluginUi}
@@ -365,7 +373,7 @@ function ThinkingLineRow({
   onActivate: () => void;
 }) {
   return (
-    <WorkStepFrame node={node}>
+    <WorkStepFrame node={node} phase="thinking">
       <button
         type="button"
         data-live-work-activity="thinking"
