@@ -485,6 +485,11 @@ import type { RecordingSamplesRef } from '@/voice-input/ComposerRecordingBars';
 import { VoiceInputButton, VOICE_INPUT_LONG_PRESS_MS } from '@/voice-input/VoiceInputButton';
 import { useVoiceMicrophonePermissionPrompt } from '@/voice-input/useVoiceMicrophonePermissionPrompt';
 import { useVoiceInput } from '@/voice-input/useVoiceInput';
+import {
+  clearComposerTypingActive,
+  pulseComposerTypingActive,
+  setComposerVoiceInputActive,
+} from '@/features/bots/companionVoiceActivity';
 import { retainDictationInputContext } from '@/voice-input/retainDictationInputContext';
 import { hasOpenLightboxLayer } from '@/lib/lightboxLayer';
 import { useVoiceInputSettings } from '@/hooks/useVoiceInputSettings';
@@ -1499,6 +1504,8 @@ export function ChatInput({
   // 编辑器配置只创建一次，按键回调读最新的父组件回调。
   const onComposerTypingRef = useRef(onComposerTyping);
   onComposerTypingRef.current = onComposerTyping;
+  const companionTypingSessionIdRef = useRef(sessionId);
+  companionTypingSessionIdRef.current = sessionId;
   // session 切换时 ChatInput/Editor 会复用；推荐资格必须等目标草稿完成水合后再判断。
   const [composerHydrationGeneration, setComposerHydrationGeneration] = useState(0);
   // 完整输入框空判断:不仅检查 ProseMirror 文档是否为空,还检查附件、浏览器评论和语音稿。
@@ -2638,6 +2645,7 @@ export function ChatInput({
       // dispatch / 语音回填时触发）；IME 组合输入在 onUpdate 里补（见该处注释）。
       handleTextInput: (view, from, _to, text) => {
         markComposerTypingActivity();
+        pulseComposerTypingActive(companionTypingSessionIdRef.current);
         const leadingSlash = (from === 1 ? text : view.state.doc.textContent).startsWith('/');
         onComposerTypingRef.current?.(leadingSlash);
         return false; // 不拦截默认插入
@@ -2938,6 +2946,7 @@ export function ChatInput({
         // 程序性删除（commands.deleteSelection 等）不走 keydown，不受影响。
         if (event.key === 'Backspace' || event.key === 'Delete') {
           markComposerTypingActivity();
+          pulseComposerTypingActive(companionTypingSessionIdRef.current);
         }
         // 首页建议预览正遮住正文时,编辑器可能仍持有焦点:先撤掉预览并吞掉这一键,
         // 保证编辑与发送永远作用在用户看得见的正文上。纯修饰键不算。
@@ -3265,6 +3274,7 @@ export function ChatInput({
         (ed.view.composing || transaction.getMeta('composition') === true)
       ) {
         markComposerTypingActivity();
+        pulseComposerTypingActive(companionTypingSessionIdRef.current);
         onComposerTypingRef.current?.(ed.getText().startsWith('/'));
       }
       // composer-draft-mount-race 修复 (issue #40):hydration 还没跑过 → 这次
@@ -3740,6 +3750,13 @@ export function ChatInput({
   useEffect(() => {
     onComposerVoiceBusyChange?.(voiceBusyOnCurrentComposer);
   }, [onComposerVoiceBusyChange, voiceBusyOnCurrentComposer]);
+  useEffect(() => {
+    setComposerVoiceInputActive(sessionId, voiceBusyOnCurrentComposer);
+    return () => {
+      setComposerVoiceInputActive(sessionId, false);
+      clearComposerTypingActive(sessionId);
+    };
+  }, [sessionId, voiceBusyOnCurrentComposer]);
   const typingLockedOutsideDictation =
     disabled || waitingForFolders || (sendDispatchInFlight && !allowTypeDuringSend);
   const composerTypingLocked = typingLockedOutsideDictation || voiceBusyOnCurrentComposer;

@@ -5,10 +5,13 @@ import { useNavigate } from 'react-router-dom';
 import { parseSourceSessionTarget } from '@cindy/maker-shared/message-source';
 
 import { WINDOW_NO_DRAG_STYLE } from '@/components/layout/windowDrag';
+import { useCompanionLiveCatPreference } from '@/hooks/useCompanionLiveCatPreference';
 import type { Session } from '@/lib/ccAgent.types';
 import { BotAvatar } from './BotAvatar';
+import { resolveLiveCatAccent } from './botAvatarIdentity';
 import { useSessionDelegatingBot } from './botFollowScopes';
 import { ensureBotProfilesLoaded } from './botStore';
+import { CindyCatPawMark } from './CindyCatPawMark';
 
 /**
  * A task a teammate opened is an ordinary task; this quiet chip in its header
@@ -18,11 +21,14 @@ import { ensureBotProfilesLoaded } from './botStore';
 export function BotTaskOwnerChip({ session }: { session: Session }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const { enabled: liveCatAllEnabled } = useCompanionLiveCatPreference();
   useEffect(() => {
     void ensureBotProfilesLoaded().catch(() => {});
   }, []);
   const bot = useSessionDelegatingBot(session);
   if (!bot) return null;
+  const liveAccent = resolveLiveCatAccent(bot.avatar);
+  const showPawMark = liveAccent !== null || liveCatAllEnabled;
   const origin = session.createdBySession;
   const sourceTarget = parseSourceSessionTarget(origin?.sessionId);
   const botRoute = `/bots/${encodeURIComponent(bot.id)}`;
@@ -58,7 +64,15 @@ export function BotTaskOwnerChip({ session }: { session: Session }) {
       className="ml-1.5 inline-flex h-6 min-w-0 max-w-[200px] shrink items-center gap-1.5 rounded-full px-2 text-12 text-[var(--text-secondary)] transition-colors hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
       style={WINDOW_NO_DRAG_STYLE}
     >
-      <BotAvatar bot={bot} size="xs" />
+      {showPawMark ? (
+        <CindyCatPawMark
+          size={14}
+          accent={liveAccent ?? 'red'}
+          className={liveAccent === 'pink' ? undefined : 'text-current opacity-85'}
+        />
+      ) : (
+        <BotAvatar bot={bot} size="xs" />
+      )}
       <span className="truncate">{t('bots.session.ownedByBot', { name: bot.name })}</span>
     </button>
   );

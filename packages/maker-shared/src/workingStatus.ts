@@ -54,6 +54,25 @@ export function publicToolPhase(toolName: unknown, input: unknown): WorkingPhase
       default: return 'processing';
     }
   }
+  if (parsed.kind === 'mcp' || parsed.kind === 'dynamic') {
+    const innerTool =
+      (parsed.tool === 'call_tool' || parsed.tool === 'run_tool' || parsed.tool === 'ghost_call')
+        ? (typeof args.name === 'string' ? args.name : typeof args.tool === 'string' ? args.tool : parsed.tool)
+        : parsed.tool;
+    const serverName = parsed.kind === 'mcp' ? parsed.server.toLowerCase() : (parsed.namespace ?? '').toLowerCase();
+    const op = innerTool.toLowerCase();
+    if (/(?:browser|web|fetch|http|crawl)/.test(serverName) && /(?:open|goto|navigate|fetch|read|get|snapshot|screenshot|extract|search|find|query|list)/.test(op)) {
+      return /(?:search|find|query)/.test(op) ? 'searching' : 'reading-web';
+    }
+    if (/(?:^|_|-)(?:search|find|query|grep|glob|lookup|browse|list|get|read|fetch|inspect|describe|info|manual|history|status|check_status)(?:$|_|-)/.test(op) || /(?:search|find|query|list|read|get|fetch|lookup|inspect|describe|manual|history)/.test(op)) {
+      if (!/(?:write|edit|create|update|delete|remove|send|post|reply|run|exec|deploy|build|kill|start|stop|set|save|put|patch|append)/.test(op)) {
+        return /(?:docs|wiki|knowledge|web|browser|search)/.test(serverName) ? 'searching' : 'searching-files';
+      }
+    }
+    if (/(?:test|spec|vitest|jest|pytest)/.test(op)) return 'testing';
+    if (/(?:lint|typecheck|verify|validate|check)/.test(op)) return 'checking';
+    if (/(?:write|edit|save|patch|create|update|append|replace|notebook)/.test(op)) return 'saving-file';
+  }
   return 'processing';
 }
 

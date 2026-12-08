@@ -517,6 +517,7 @@ function RemoteBotSettingsContent({ bot, beforeCloseRef, onDeleted, initialPage 
       {item.id === 'avatar' ? (
         <BotPortraitPicker
           disabled={disabled}
+          allowLiveAvatar={false}
           onPreparingChange={(pending) => {
             portraitPreparing.current = pending;
             if (current()) setPreparingPortrait(pending);

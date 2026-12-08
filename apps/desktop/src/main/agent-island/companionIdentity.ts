@@ -30,6 +30,8 @@ const COMPANION_SPEAKING_ROLES = ['canonical', 'history', 'thread', 'group', 'ch
  */
 const PRESET_AVATAR_FILES: Readonly<Record<string, string>> = {
   'cindy://avatar/preset/cindy': 'companion-preset-avatars/cindy.png',
+  'cindy://avatar/live/blackcat': 'companion-preset-avatars/cindy.png',
+  'cindy://avatar/live/blackcat-pink': 'companion-preset-avatars/cindy.png',
   'cindy://avatar/preset/dash': 'legacy-teammate-avatars/dash.png',
   'cindy://avatar/preset/lizi': 'legacy-teammate-avatars/lizi.png',
 };

@@ -23,7 +23,7 @@ import { TEAMMATE_AVATAR } from '@cindy/maker-shared/teammate-status';
  * it renders as artwork too. Only a single grapheme is ever painted as text.
  */
 import { rewriteToRemoteMediaOrigin } from '@/../shared/remoteMediaUrl';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import cindyPresetAvatar from '@/assets/bot-presets/cindy.png';
 // Upgrade failure/older remote-host fallback only; migrated profiles use cindy-media.
@@ -38,13 +38,36 @@ import {
   normalizeBotAvatarHue,
   type BotAvatarHue,
 } from '../../../shared/botAvatarHue';
-import { CINDY_AVATAR_SCHEME_PREFIX, isCindyAvatarSentinel } from './botAvatarIdentity';
+import {
+  CINDY_AVATAR_SCHEME_PREFIX,
+  LIVE_BLACK_CAT_AVATAR,
+  LIVE_PINK_CAT_AVATAR,
+  isCindyAvatarSentinel,
+  isLiveBlackCatAvatar,
+  isLivePinkCatAvatar,
+  resolveLiveCatAccent,
+  type LiveCatAccent,
+} from './botAvatarIdentity';
 import { useCachedCompanionAvatar, type CompanionAvatarSource } from './companionAvatarCache';
+import type { CompanionCatState } from './companionCatState';
+import { useReportSidebarCompanionVisibility } from './companionSidebarVisibility';
+import { useIsDarkMode } from '@/components/markdown/useIsDarkMode';
+import { CindyCatSdfPet, CindyCatStaticSvg } from '@/features/cc-agent/CindyCatSdfPet';
+import { useCompanionLiveCatPreference } from '@/hooks/useCompanionLiveCatPreference';
 
 // The sentinel lives in an asset-free leaf module (see botAvatarIdentity.ts) but
 // stays part of this module's public surface: UI code imports the avatar
 // vocabulary from BotAvatar.
-export { CINDY_AVATAR_SCHEME_PREFIX, isCindyAvatarSentinel };
+export {
+  CINDY_AVATAR_SCHEME_PREFIX,
+  LIVE_BLACK_CAT_AVATAR,
+  LIVE_PINK_CAT_AVATAR,
+  isCindyAvatarSentinel,
+  isLiveBlackCatAvatar,
+  isLivePinkCatAvatar,
+  resolveLiveCatAccent,
+  type LiveCatAccent,
+};
 // Hue and initial are shared with the main process (Agent Island) and re-exported here.
 export { BOT_AVATAR_HUES, botAvatarHueForSeed, botAvatarInitial, normalizeBotAvatarHue, type BotAvatarHue };
 
@@ -100,15 +123,46 @@ export function botAvatarHueToken(value: string | null | undefined): string {
   return HUE_TOKENS[normalizeBotAvatarHue(value)];
 }
 
+const LIVE_CAT_SIZE_PX: Record<BotAvatarSize, number> = {
+  xs: 24,
+  sm: 30,
+  strip: 38,
+  md: 44,
+  row: 44,
+  lg: 56,
+  xl: 64,
+};
+
 export interface BotAvatarProps {
   /** Bot-shaped source; only these three fields are read. */
   bot: { avatarUrl?: string | null; deviceId?: string; name: string; avatar?: string | null; avatarColor?: string | null };
   size?: BotAvatarSize;
   className?: string;
+  /** When provided, supplies the companion's live state to the SDF Cindy Black Cat (when active). */
+  liveState?: CompanionCatState;
+  /** Allow click/double-click/triple-click/drag tricks directly on the live cat avatar. */
+  interactive?: boolean;
+  /** Slot priority when many live black cat instances are mounted concurrently. */
+  livePriority?: 'high' | 'normal';
+  /** When set on a sidebar avatar, reports viewport/collapse visibility so the chat header avoids rendering a duplicate live cat. */
+  sidebarPresenceKey?: string;
 }
 
-export function BotAvatar({ bot, size = 'md', className }: BotAvatarProps) {
+export function BotAvatar({ bot, size = 'md', className, liveState, interactive, livePriority, sidebarPresenceKey }: BotAvatarProps) {
+  const { enabled: liveCatAllEnabled } = useCompanionLiveCatPreference();
+  const isDark = useIsDarkMode();
+  const rootRef = useRef<HTMLSpanElement>(null);
   const emoji = (bot.avatar ?? '').trim();
+  const liveAccent = resolveLiveCatAccent(emoji);
+  const isLiveCatAvatar = liveAccent !== null;
+  const resolvedAccent: LiveCatAccent = liveAccent ?? 'red';
+  // Only mount animated WebGL2 <CindyCatSdfPet> on real companion live surfaces that pass `liveState`
+  // (sidebar companion rows, top chat header, glance popover). Incidental avatars without `liveState`
+  // (e.g. message bubbles, filter dropdowns, profile headers) render the lightweight static black-cat SVG
+  // with zero WebGL2 contexts so the sidebar/header live cats never face slot contention or visual noise.
+  const renderAnimatedLiveCat = liveState !== undefined && (isLiveCatAvatar || liveCatAllEnabled);
+  const renderStaticCat = !renderAnimatedLiveCat && isLiveCatAvatar;
+  useReportSidebarCompanionVisibility(renderAnimatedLiveCat ? sidebarPresenceKey : undefined, rootRef);
   const bundledArtwork = BUNDLED_AVATAR_BY_SENTINEL[emoji.toLowerCase()] ?? null;
   const publicArtwork = [bot.avatarUrl, emoji].find((value) => value?.startsWith('https://')) ?? null;
   // Avatars held elsewhere (another computer, the cloud) are read from this computer's copy first.
@@ -124,6 +178,62 @@ export function BotAvatar({ bot, size = 'md', className }: BotAvatarProps) {
   const candidateKey = candidates.join('\n');
   const [failed, setFailed] = useState<readonly string[]>([]);
   useEffect(() => setFailed([]), [candidateKey]);
+
+  if (renderAnimatedLiveCat) {
+    const resolvedState: CompanionCatState = liveState;
+    return (
+      <span
+        ref={rootRef}
+        aria-hidden={interactive ? undefined : true}
+        data-companion-live-cat={resolvedState}
+        data-companion-cat-accent={resolvedAccent}
+        data-companion-cat-interactive={interactive ? 'true' : undefined}
+        draggable={false}
+        onDragStart={
+          interactive
+            ? (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+              }
+            : undefined
+        }
+        className={cn(
+          'inline-flex shrink-0 select-none items-center justify-center overflow-visible leading-none',
+          SIZE_CLASSES[size],
+          className,
+        )}
+        style={(size === 'row' || size === 'strip') ? { width: TEAMMATE_AVATAR[size], height: TEAMMATE_AVATAR[size] } : undefined}
+      >
+        <CindyCatSdfPet
+          mode="companion"
+          companionState={resolvedState}
+          accent={resolvedAccent}
+          size={LIVE_CAT_SIZE_PX[size]}
+          interactive={interactive}
+          priority={livePriority}
+        />
+      </span>
+    );
+  }
+
+  if (renderStaticCat) {
+    return (
+      <span
+        aria-hidden
+        data-companion-static-cat="true"
+        data-companion-cat-accent={resolvedAccent}
+        className={cn(
+          'inline-flex shrink-0 select-none items-center justify-center overflow-visible leading-none',
+          SIZE_CLASSES[size],
+          className,
+        )}
+        style={(size === 'row' || size === 'strip') ? { width: TEAMMATE_AVATAR[size], height: TEAMMATE_AVATAR[size] } : undefined}
+      >
+        <CindyCatStaticSvg size={LIVE_CAT_SIZE_PX[size]} isDark={isDark} accent={resolvedAccent} />
+      </span>
+    );
+  }
+
   const visibleArtwork = candidates.find((candidate) => !failed.includes(candidate)) ?? null;
   // Anything that is not one grapheme (an unresolved sentinel, an address whose image failed)
   // falls through to the initial rather than painting the raw string.

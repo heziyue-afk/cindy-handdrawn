@@ -279,7 +279,7 @@ export function BotImportForm({ api = window.electronAPI.companionImport, initia
       {filtered.length > 20 ? <div className="flex items-center justify-between gap-3"><Button variant="secondary" disabled={page === 0} onClick={() => setPage(page - 1)}>{tr('previous')}</Button><span className="text-13 text-[var(--text-secondary)]">{page + 1} / {Math.ceil(filtered.length / 20)}</span><Button variant="secondary" disabled={(page + 1) * 20 >= filtered.length} onClick={() => setPage(page + 1)}>{tr('next')}</Button></div> : null}
     </section> : <>
       <div className="flex items-center gap-5">
-        <BotPortraitPicker value={portrait} onChange={setPortrait} disabled={locked} />
+        <BotPortraitPicker value={portrait} allowLiveAvatar={false} onChange={setPortrait} disabled={locked} />
         <label className="min-w-0 flex-1 text-13 text-[var(--text-secondary)]">{t('bots.creationName')}
           <input autoFocus maxLength={200} value={name} disabled={locked} onChange={event => setName(event.target.value)} className="mt-2 h-11 w-full rounded-full border border-[var(--border-default)] bg-[var(--confirm-bg)] px-3 text-16 text-[var(--text-primary)] outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]" />
         </label>

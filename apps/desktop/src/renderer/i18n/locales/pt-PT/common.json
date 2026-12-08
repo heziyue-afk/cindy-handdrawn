@@ -2750,7 +2750,9 @@
         "resetFailed": "Não foi possível repor a disposição dos painéis.",
         "saved": "Posição do painel guardada. Reponha a disposição predefinida em Definições → Aspeto.",
         "saveFailed": "Não foi possível guardar as posições dos painéis."
-      }
+      },
+      "companionLiveCat": "Usar gato preto ao vivo para todos os companheiros",
+      "companionLiveCatHint": "Desativado, cada companheiro mantém o seu avatar e pode escolher o Gato Preto individualmente"
     },
     "notifications": {
       "title": "Notificações",
@@ -6417,6 +6419,10 @@
       "label": "Aparecimento gradual do texto",
       "hint": "Quando ativado, o texto das novas respostas aparece gradualmente; quando desativado, aparece de imediato. Este efeito permanece desativado se o sistema reduzir o movimento.",
       "toggleAria": "Ativar/desativar o aparecimento gradual do texto das respostas",
+      "companionLiveCat": {
+        "label": "Gato preto animado para parceiros",
+        "hint": "Mostra os parceiros na barra lateral, cabeçalho e resumo como um gato preto animado que reage ao estado em tempo real."
+      },
       "runningIndicator": {
         "label": "Animação de estado",
         "hint": "A animação junto ao estado, acima da caixa de entrada, enquanto a Cindy responde. Muda a cada passo. É apresentada uma imagem estática se o sistema reduzir o movimento.",
@@ -6425,6 +6431,7 @@
           "sparkle": "Desenho à mão",
           "orb": "Orbe",
           "cat": "Gato pixelizado",
+          "sdfCat": "Gato preto",
           "matrix": "Matriz de pontos"
         }
       },
@@ -14817,7 +14824,12 @@
       "portrait": "Retrato {{number}}",
       "upload": "Carregar imagem",
       "generateAvatar": "Gerar retrato",
-      "useAvatar": "Utilizar este retrato"
+      "useAvatar": "Utilizar este retrato",
+      "liveAvatars": "Avatares ao vivo",
+      "liveBlackCat": "Gato Preto Minimalista",
+      "liveBlackCatHint": "Reage ao vivo aos estados da conversa",
+      "liveBlackCatPink": "Gato Minimalista · Pêssego",
+      "liveBlackCatPinkHint": "Destaque pêssego artesanal · ao vivo"
     },
     "import": {
       "title": "Importar um amigo",

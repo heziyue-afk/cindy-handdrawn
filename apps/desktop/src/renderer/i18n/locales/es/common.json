@@ -2750,7 +2750,9 @@
         "resetFailed": "No se pudo restaurar el diseño del panel.",
         "saved": "Posición del panel guardada. Puedes restaurar el diseño predeterminado en Configuración → Apariencia.",
         "saveFailed": "No se pudieron guardar las posiciones del panel."
-      }
+      },
+      "companionLiveCat": "Usar gato negro en vivo para todos los compañeros",
+      "companionLiveCatHint": "Si está desactivado, cada compañero conserva su avatar y puede elegir el gato negro individualmente"
     },
     "notifications": {
       "title": "Notificaciones",
@@ -6417,6 +6419,10 @@
       "label": "Aparición gradual",
       "hint": "Si está activado, el texto nuevo de la respuesta aparece gradualmente; si está desactivado, aparece al instante. Este efecto permanece desactivado cuando el sistema tiene activada la reducción de movimiento.",
       "toggleAria": "Alternar la aparición gradual del texto de respuesta",
+      "companionLiveCat": {
+        "label": "Gato negro animado para compañeros",
+        "hint": "Muestra a tus compañeros en la barra lateral, cabecera y vista rápida como un gato negro animado según su estado."
+      },
       "runningIndicator": {
         "label": "Animación de estado",
         "hint": "La animación junto al estado, sobre el cuadro de entrada, mientras Cindy responde. Cambia en cada paso. Se muestra una imagen fija cuando el sistema tiene activada la reducción de movimiento.",
@@ -6425,6 +6431,7 @@
           "sparkle": "Dibujo a mano",
           "orb": "Orbe",
           "cat": "Gato pixelado",
+          "sdfCat": "Gato negro",
           "matrix": "Matriz de puntos"
         }
       },
@@ -14817,7 +14824,12 @@
       "portrait": "Retrato {{number}}",
       "upload": "Subir imagen",
       "generateAvatar": "Generar retrato",
-      "useAvatar": "Usar este retrato"
+      "useAvatar": "Usar este retrato",
+      "liveAvatars": "Avatares en vivo",
+      "liveBlackCat": "Gato negro minimalista",
+      "liveBlackCatHint": "Reacciona en vivo a los estados de la conversación",
+      "liveBlackCatPink": "Gato minimalista · Melocotón",
+      "liveBlackCatPinkHint": "Acento melocotón artesanal · en vivo"
     },
     "import": {
       "title": "Importar un amigo",

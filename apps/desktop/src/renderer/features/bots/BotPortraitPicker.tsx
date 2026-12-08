@@ -14,6 +14,13 @@ import {
   exportAvatarCrop,
   type AvatarSource,
 } from '@/components/settings/avatarCropImage';
+import { cn } from '@/lib/utils';
+import { CindyCatSdfPet } from '@/features/cc-agent/CindyCatSdfPet';
+import {
+  LIVE_BLACK_CAT_AVATAR,
+  LIVE_PINK_CAT_AVATAR,
+  resolveLiveCatAccent,
+} from './botAvatarIdentity';
 
 export const BOT_PORTRAIT_COUNT = 26;
 
@@ -48,6 +55,7 @@ export function BotPortraitPicker({
   value,
   token,
   disabled,
+  allowLiveAvatar = true,
   onChange,
   onPreparingChange,
   trigger,
@@ -56,6 +64,8 @@ export function BotPortraitPicker({
   value?: string;
   token?: string;
   disabled?: boolean;
+  /** Show the built-in live avatar radio section (e.g. minimalist SDF black cat). Defaults to true. */
+  allowLiveAvatar?: boolean;
   onChange: (value: string) => void;
   /** Synchronous navigation guard while decoding a selection or reading a file. */
   onPreparingChange?: (pending: boolean) => void;
@@ -212,11 +222,30 @@ export function BotPortraitPicker({
                 aria-label={t('bots.profile.changeAvatar')}
                 className="relative flex h-24 w-24 items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
               >
-                {value ? (
-                  <img src={value} alt="" className="h-full w-full rounded-full object-cover" />
-                ) : (
-                  (fallback ?? <Camera size={24} />)
-                )}
+                {(() => {
+                  const activeLiveAccent = resolveLiveCatAccent(value);
+                  if (activeLiveAccent) {
+                    return (
+                      <span
+                        data-testid="portrait-picker-live-cat"
+                        data-cat-accent={activeLiveAccent}
+                        className="flex h-full w-full items-center justify-center overflow-visible rounded-full bg-[var(--surface-hover)]"
+                      >
+                        <CindyCatSdfPet
+                          mode="companion"
+                          companionState="idle"
+                          accent={activeLiveAccent}
+                          size={76}
+                          priority="high"
+                        />
+                      </span>
+                    );
+                  }
+                  if (value) {
+                    return <img src={value} alt="" className="h-full w-full rounded-full object-cover" />;
+                  }
+                  return fallback ?? <Camera size={24} />;
+                })()}
                 <span className="absolute bottom-0 right-0 flex h-8 w-8 items-center justify-center rounded-full border border-[var(--border-default)] bg-[var(--confirm-bg)]">
                   <ChevronDown size={14} />
                 </span>
@@ -231,6 +260,81 @@ export function BotPortraitPicker({
             collisionPadding={16}
             className="z-dropdown w-[360px] max-w-[calc(100vw-32px)] rounded-xl border border-[var(--border-default)] bg-[var(--confirm-bg)] p-3"
           >
+            {allowLiveAvatar && (
+              <div
+                role="radiogroup"
+                aria-label={t('bots.guided.liveAvatars')}
+                className="mb-3 border-b border-[var(--border-default)] pb-3"
+              >
+                <div className="mb-2 text-11 font-medium text-[var(--text-tertiary)]">
+                  {t('bots.guided.liveAvatars')}
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  {(
+                    [
+                      {
+                        sentinel: LIVE_BLACK_CAT_AVATAR,
+                        accent: 'red' as const,
+                        testId: 'live-avatar-blackcat',
+                        labelKey: 'bots.guided.liveBlackCat',
+                        hintKey: 'bots.guided.liveBlackCatHint',
+                      },
+                      {
+                        sentinel: LIVE_PINK_CAT_AVATAR,
+                        accent: 'pink' as const,
+                        testId: 'live-avatar-blackcat-pink',
+                        labelKey: 'bots.guided.liveBlackCatPink',
+                        hintKey: 'bots.guided.liveBlackCatPinkHint',
+                      },
+                    ] as const
+                  ).map((option) => {
+                    const selected = resolveLiveCatAccent(value) === option.accent;
+                    return (
+                      <button
+                        key={option.sentinel}
+                        type="button"
+                        role="radio"
+                        aria-checked={selected}
+                        data-testid={option.testId}
+                        onClick={() => {
+                          generation.current++;
+                          setError(false);
+                          onChange(option.sentinel);
+                          setOpen(false);
+                        }}
+                        className={cn(
+                          'flex w-full items-center gap-3 rounded-lg border px-2.5 py-2 text-left transition-colors outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]',
+                          selected
+                            ? 'border-[var(--text-primary)] bg-[var(--surface-hover)]'
+                            : 'border-[var(--border-default)] hover:bg-[var(--surface-hover)]',
+                        )}
+                      >
+                        <span className="flex h-10 w-10 shrink-0 items-center justify-center overflow-visible">
+                          <CindyCatSdfPet
+                            mode="companion"
+                            companionState="idle"
+                            accent={option.accent}
+                            size={38}
+                            priority="high"
+                          />
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-13 font-medium text-[var(--text-primary)]">
+                            {t(option.labelKey)}
+                          </span>
+                          <span className="block truncate text-11 text-[var(--text-secondary)]">
+                            {t(option.hintKey)}
+                          </span>
+                        </span>
+                        {selected && (
+                          <Check size={15} className="shrink-0 text-[var(--text-primary)]" aria-hidden="true" />
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
             <div className="grid grid-cols-4 gap-2 min-[400px]:grid-cols-6">
               {Array.from({ length: BOT_PORTRAIT_COUNT }, (_, index) => {
                 const label = index === 0 ? 'Cindy' : t('bots.guided.portrait', { number: index });

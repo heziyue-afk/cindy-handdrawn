@@ -22,7 +22,7 @@ import {
   type SparkleColorChoice,
 } from '@/features/cc-agent/lib/runningIndicatorPalette';
 
-export type RunningIndicatorStyle = 'sparkle' | 'orb' | 'matrix' | 'cat';
+export type RunningIndicatorStyle = 'sparkle' | 'orb' | 'matrix' | 'cat' | 'sdf-cat';
 
 interface PreferenceStore<T> {
   read: () => T;
@@ -129,7 +129,7 @@ function usePreference<T extends string>(store: PreferenceStore<T>): [T, (next: 
 }
 
 const styleStore = createPreferenceStore<RunningIndicatorStyle>('chat.runningIndicatorStyle', 'sparkle', (raw) =>
-  raw === 'sparkle' || raw === 'orb' || raw === 'matrix' || raw === 'cat' ? raw : null,
+  raw === 'sparkle' || raw === 'orb' || raw === 'matrix' || raw === 'cat' || raw === 'sdf-cat' ? raw : null,
 );
 
 // 颜色:取色器拖动时连续触发,界面立即跟随,落盘去抖 300ms。

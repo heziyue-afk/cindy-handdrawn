@@ -325,6 +325,16 @@ export const appearanceSettings = defineSettings({
     aliases: ['fade in', '流式淡入'],
     descriptionKey: 'settings.streamFade.hint',
   },
+  companionLiveCatLabel: {
+    id: 'settings.streamFade.companionLiveCat.label',
+    fallbackTargetId: 'settings-search-target-appearance-stream-fade',
+    tab: 'appearance',
+    targetId: 'settings-search-target-appearance-companion-live-cat',
+    titleKey: 'settings.streamFade.companionLiveCat.label',
+    sectionKey: 'settings.sections.streamFade',
+    aliases: ['companion cat', 'live cat', 'black cat', '伙伴黑猫', '动态黑猫', '伙伴动画', '猫'],
+    descriptionKey: 'settings.streamFade.companionLiveCat.hint',
+  },
   runningIndicatorLabel: {
     id: 'settings.streamFade.runningIndicator.label',
     fallbackTargetId: 'settings-search-target-appearance-stream-fade',
@@ -343,12 +353,13 @@ export const appearanceSettings = defineSettings({
       ...['orange', 'green', 'crimson', 'ocean', 'violet', 'silver'].map((id) => `settings.streamFade.matrixColor.presets.${id}`),
       'settings.streamFade.colorPicker.custom',
     ],
-    aliases: ['orb', 'orb color', 'sparkle color', 'pixel cat', 'dot matrix', 'led', 'thinking animation', '光球', '光球颜色', '闪光颜色', '像素猫', '点阵', '点阵颜色', '运行动画', '思考动画'],
+    aliases: ['orb', 'orb color', 'sparkle color', 'pixel cat', 'black cat', 'sdf cat', 'dot matrix', 'led', 'thinking animation', '光球', '光球颜色', '闪光颜色', '像素猫', '极简黑猫', '黑猫', '点阵', '点阵颜色', '运行动画', '思考动画'],
     options: [
       { value: 'sparkle', labelKey: 'settings.streamFade.runningIndicator.options.sparkle' },
       { value: 'orb', labelKey: 'settings.streamFade.runningIndicator.options.orb' },
       { value: 'matrix', labelKey: 'settings.streamFade.runningIndicator.options.matrix' },
       { value: 'cat', labelKey: 'settings.streamFade.runningIndicator.options.cat' },
+      { value: 'sdf-cat', labelKey: 'settings.streamFade.runningIndicator.options.sdfCat' },
     ],
   },
 });

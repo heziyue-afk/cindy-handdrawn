@@ -2699,7 +2699,9 @@
         "resetFailed": "Tidak dapat memulihkan tata letak panel.",
         "saved": "Posisi panel tersimpan. Pulihkan tata letak bawaan di “Pengaturan → Tampilan”.",
         "saveFailed": "Tidak dapat menyimpan posisi panel."
-      }
+      },
+      "companionLiveCat": "Gunakan kucing hitam langsung untuk semua rekan",
+      "companionLiveCatHint": "Saat mati, tiap rekan mempertahankan avatarnya dan dapat memilih Kucing Hitam Minimalis secara terpisah"
     },
     "notifications": {
       "title": "Notifikasi",
@@ -6323,6 +6325,10 @@
       "label": "Teks muncul bertahap",
       "hint": "Teks balasan baru muncul bertahap ketika aktif dan langsung tampil ketika nonaktif. Efek ini tidak dipakai jika sistem mengurangi animasi.",
       "toggleAria": "Alihkan efek teks balasan muncul bertahap",
+      "companionLiveCat": {
+        "label": "Kucing hitam animasi untuk rekan",
+        "hint": "Tampilkan rekan di bilah samping, tajuk obrolan, dan pratinjau sebagai kucing hitam animasi yang mengikuti status langsung."
+      },
       "runningIndicator": {
         "label": "Animasi status",
         "hint": "Animasi di samping status di atas kotak input saat Cindy membalas. Animasi berubah di setiap langkah. Gambar diam ditampilkan jika sistem mengurangi animasi.",
@@ -6331,6 +6337,7 @@
           "sparkle": "Sketsa tangan",
           "orb": "Bola cahaya",
           "cat": "Kucing piksel",
+          "sdfCat": "Kucing hitam",
           "matrix": "Matriks titik"
         }
       },
@@ -14667,7 +14674,12 @@
       "portrait": "Avatar {{number}}",
       "upload": "Unggah gambar",
       "generateAvatar": "Buat avatar",
-      "useAvatar": "Pakai ini"
+      "useAvatar": "Pakai ini",
+      "liveAvatars": "Avatar langsung",
+      "liveBlackCat": "Kucing Hitam Minimalis",
+      "liveBlackCatHint": "Bereaksi langsung terhadap status percakapan",
+      "liveBlackCatPink": "Kucing Minimalis · Persik",
+      "liveBlackCatPinkHint": "Aksen persik gambar tangan · langsung"
     },
     "import": {
       "title": "Impor Rekan",

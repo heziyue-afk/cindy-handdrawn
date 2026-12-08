@@ -12,20 +12,27 @@
  * plus, for local teammates, the IM-style "add people" entry that turns this chat
  * into a group or brings the teammate into one.
  */
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Settings2 } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 
+import { cn } from '@/lib/utils';
 import { WINDOW_NO_DRAG_STYLE } from '@/components/layout/windowDrag';
 import { ChromeIconButton } from '@/components/title-bar/ChromeIconButton';
+import { useCompanionLiveCatPreference } from '@/hooks/useCompanionLiveCatPreference';
 import { useRegisterContentHeader } from '../feature-context';
 import { BotAddToGroupMenu } from './BotAddToGroupMenu';
 import { BotAvatar } from './BotAvatar';
+import { isLiveBlackCatAvatar } from './botAvatarIdentity';
+import { companionPresenceKey, useIsCompanionVisibleInSidebar } from './companionSidebarVisibility';
+import { useCompanionLiveCatState } from './useCompanionLiveCatState';
 import { BotChatContentActions } from './BotChatContentActions';
 import { BotGlanceButton } from './BotGlancePopover';
 import { preloadBotSettingsDrawer } from './botRoutePreload';
+import { useBotProfiles } from './botStore';
 import { useCompanionCloud } from './companionCloudStore';
+import { useRemoteBots } from './useRemoteBots';
 
 export interface BotChatIdentity {
   id: string;
@@ -82,24 +89,86 @@ function BotSessionActions({ bot }: { bot: BotChatIdentity }) {
 export function BotSessionContentHeader({ bot, showActions = true }: { bot: BotChatIdentity; showActions?: boolean }) {
   const { t } = useTranslation();
   const openSettings = useOpenBotSettings();
+  const localProfiles = useBotProfiles();
+  const remoteBots = useRemoteBots();
+  // Always overlay live roster identity (avatar/name/color) onto the route prop so the
+  // header stays 100% in sync with the sidebar immediately after avatar edits or reconnects.
+  const effectiveBot = useMemo<BotChatIdentity>(() => {
+    const live = bot.deviceId
+      ? remoteBots.find((candidate) => candidate.id === bot.id && candidate.deviceId === bot.deviceId)
+      : localProfiles.find((candidate) => candidate.id === bot.id);
+    if (!live) return bot;
+    return {
+      ...bot,
+      name: live.name || bot.name,
+      avatar: live.avatar !== undefined ? live.avatar : bot.avatar,
+      avatarColor: live.avatarColor !== undefined ? live.avatarColor : bot.avatarColor,
+    };
+  }, [bot, localProfiles, remoteBots]);
+
+  const liveCatState = useCompanionLiveCatState(effectiveBot);
+  const { enabled: liveCatAllEnabled } = useCompanionLiveCatPreference();
+  const isLiveCat = isLiveBlackCatAvatar(effectiveBot.avatar) || liveCatAllEnabled;
+  const presenceKey = isLiveCat ? companionPresenceKey(effectiveBot.id, effectiveBot.deviceId) : undefined;
+  const visibleInSidebar = useIsCompanionVisibleInSidebar(presenceKey);
+  const showHeaderAvatar = !isLiveCat || !visibleInSidebar;
+
+  // Smoothly glide the live cat into the header from the left when the sidebar collapses
+  // or scrolls past the companion row, and unmount its WebGL2 canvas after collapsing back
+  // so only ONE live black cat ever exists on screen at a time.
+  const [headerCatMounted, setHeaderCatMounted] = useState(showHeaderAvatar);
+  useEffect(() => {
+    if (!isLiveCat) {
+      setHeaderCatMounted(true);
+      return;
+    }
+    if (showHeaderAvatar) {
+      setHeaderCatMounted(true);
+      return;
+    }
+    const timer = window.setTimeout(() => setHeaderCatMounted(false), 210);
+    return () => window.clearTimeout(timer);
+  }, [isLiveCat, showHeaderAvatar]);
+
   return (
     <div
       data-testid="bot-session-content-header"
-      className="flex h-full w-full min-w-0 items-center gap-2 pr-2"
+      className="flex h-full w-full min-w-0 items-center gap-1 pr-2"
     >
+      {isLiveCat ? (
+        <span
+          data-testid="header-live-cat-slot"
+          data-visible={showHeaderAvatar ? 'true' : 'false'}
+          aria-hidden={!showHeaderAvatar || undefined}
+          className={cn(
+            'flex h-9 shrink-0 items-center overflow-hidden transition-[width,opacity,transform,padding] duration-[var(--motion-base,200ms)] ease-[var(--motion-ease-out)] motion-reduce:transition-none',
+            showHeaderAvatar
+              ? 'w-[36px] translate-x-0 scale-100 pl-1 opacity-100'
+              : 'pointer-events-none w-0 -translate-x-3 scale-75 pl-0 opacity-0',
+          )}
+          style={WINDOW_NO_DRAG_STYLE}
+        >
+          {headerCatMounted ? (
+            <BotAvatar bot={effectiveBot} size="sm" liveState={liveCatState} livePriority="high" interactive />
+          ) : null}
+        </span>
+      ) : (
+        <span className="flex shrink-0 items-center pl-1" style={WINDOW_NO_DRAG_STYLE}>
+          <BotAvatar bot={effectiveBot} size="sm" liveState={liveCatState} livePriority="high" interactive />
+        </span>
+      )}
       <button
         type="button"
         onClick={openSettings}
         onMouseEnter={preloadBotSettingsDrawer}
         onFocus={preloadBotSettingsDrawer}
-        title={bot.deviceName || t('bots.settings')}
+        title={effectiveBot.deviceName || t('bots.settings')}
         className="flex min-w-0 items-center gap-2 rounded-full px-2 py-1 text-13 font-medium text-[var(--text-primary)] hover:bg-[var(--surface-hover)]"
         style={WINDOW_NO_DRAG_STYLE}
       >
-        <BotAvatar bot={bot} size="xs" />
-        <span className="min-w-0 truncate">{bot.name}</span>
+        <span className="min-w-0 truncate">{effectiveBot.name}</span>
       </button>
-      {showActions && <BotSessionActions bot={bot} />}
+      {showActions && <BotSessionActions bot={effectiveBot} />}
     </div>
   );
 }

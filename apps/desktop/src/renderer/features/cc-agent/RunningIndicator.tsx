@@ -21,6 +21,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { useIsDarkMode } from '@/components/markdown/useIsDarkMode';
 import { HIDDEN_ANIMATION_ATTR, isWindowHidden } from '@/lib/hiddenAnimationGate';
 import { HanddrawnStatusMark } from './HanddrawnStatusMark';
+import { CindyCatSdfPet } from './CindyCatSdfPet';
 import { orbColorRamp, orbGlow, resolveAccentColor, resolveOrbStops } from './lib/runningIndicatorPalette';
 import {
   useMatrixColorPreference,
@@ -987,10 +988,11 @@ export function RunningIndicator({
 }
 
 function HeldIndicator({ variant, phase, still }: {
-  variant: 'orb' | 'matrix' | 'cat'; phase: RunningIndicatorPhase; still: boolean;
+  variant: 'orb' | 'matrix' | 'cat' | 'sdf-cat'; phase: RunningIndicatorPhase; still: boolean;
 }) {
   const heldPhase = useHeldPhase(phase);
   if (variant === 'orb') return <OrbIndicator phase={heldPhase} still={still} />;
   if (variant === 'matrix') return <MatrixIndicator phase={heldPhase} still={still} />;
+  if (variant === 'sdf-cat') return <CindyCatSdfPet mode="indicator" size={22} phase={heldPhase} still={still} />;
   return <CatIndicator phase={heldPhase} still={still} />;
 }

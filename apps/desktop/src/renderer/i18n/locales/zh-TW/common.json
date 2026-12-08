@@ -2664,7 +2664,9 @@
         "resetFailed": "無法恢復面板佈局",
         "saved": "面板位置已儲存；可在「設定 → 外觀」恢復預設佈局",
         "saveFailed": "無法儲存面板位置"
-      }
+      },
+      "companionLiveCat": "全部夥伴統一用動態黑貓",
+      "companionLiveCatHint": "關閉時各自保留原頭像，可在單個夥伴的頭像選擇器中單獨選用「極簡黑貓」"
     },
     "notifications": {
       "title": "通知",
@@ -6241,6 +6243,10 @@
       "label": "文字漸顯",
       "hint": "回覆中的新文字逐漸顯示。關閉後直接顯示；系統開啟減少動態效果時不啟用。",
       "toggleAria": "切換回覆文字漸顯效果",
+      "companionLiveCat": {
+        "label": "夥伴動態黑貓",
+        "hint": "在左側欄、夥伴對話頂欄與近況中將夥伴顯示為極簡黑貓，隨思考、回覆、搜尋、等待確認、報錯與閒置狀態即時變換表情。"
+      },
       "runningIndicator": {
         "label": "狀態動畫",
         "hint": "回覆過程中，輸入框上方狀態旁的動畫，會隨目前步驟變換動作；系統開啟減少動態效果時顯示靜態畫面。",
@@ -6249,6 +6255,7 @@
           "sparkle": "手繪",
           "orb": "光球",
           "cat": "像素貓",
+          "sdfCat": "極簡黑貓",
           "matrix": "點陣"
         }
       },
@@ -14614,7 +14621,12 @@
       "portrait": "頭像 {{number}}",
       "upload": "上傳圖片",
       "generateAvatar": "產生頭像",
-      "useAvatar": "使用這張"
+      "useAvatar": "使用這張",
+      "liveAvatars": "動態形象",
+      "liveBlackCat": "極簡黑貓",
+      "liveBlackCatHint": "隨對話狀態即時互動",
+      "liveBlackCatPink": "極簡黑貓 · 主題粉",
+      "liveBlackCatPinkHint": "手繪蜜桃粉點綴 · 即時互動"
     },
     "import": {
       "title": "匯入夥伴",

@@ -2664,7 +2664,9 @@
         "resetFailed": "패널 레이아웃을 복원하지 못했습니다.",
         "saved": "패널 위치를 저장했습니다. 설정 → 외관에서 기본 레이아웃으로 복원할 수 있습니다.",
         "saveFailed": "패널 위치를 저장하지 못했습니다."
-      }
+      },
+      "companionLiveCat": "모든 파트너에 라이브 검은 고양이 적용",
+      "companionLiveCatHint": "끄면 각 파트너의 기존 아바타를 유지하며 개별적으로 미니멀 검은 고양이를 선택할 수 있습니다"
     },
     "notifications": {
       "title": "알림",
@@ -6276,6 +6278,10 @@
       "label": "글자 서서히 표시",
       "hint": "새 답변 글자를 서서히 표시합니다. 끄면 바로 표시합니다. 시스템에서 동작 줄이기를 켜면 사용하지 않습니다.",
       "toggleAria": "답변 글자 서서히 표시 전환",
+      "companionLiveCat": {
+        "label": "파트너 검은 고양이 애니메이션",
+        "hint": "사이드바, 대화 헤더, 근황 카드의 파트너를 생각·응답·검색·대기 등 실시간 상태에 반응하는 검은 고양이로 표시합니다."
+      },
       "runningIndicator": {
         "label": "상태 애니메이션",
         "hint": "답변하는 동안 입력창 위 상태 옆에 표시되는 애니메이션입니다. 단계마다 동작이 바뀝니다. 시스템에서 동작 줄이기를 켜면 정지 화면을 표시합니다.",
@@ -6284,6 +6290,7 @@
           "sparkle": "손그림",
           "orb": "오브",
           "cat": "픽셀 고양이",
+          "sdfCat": "검은 고양이",
           "matrix": "도트 매트릭스"
         }
       },
@@ -14614,7 +14621,12 @@
       "portrait": "프로필 사진 {{number}}",
       "upload": "이미지 업로드",
       "generateAvatar": "프로필 사진 생성",
-      "useAvatar": "이 사진 사용"
+      "useAvatar": "이 사진 사용",
+      "liveAvatars": "라이브 아바타",
+      "liveBlackCat": "미니멀 검은 고양이",
+      "liveBlackCatHint": "대화 상태에 따라 실시간 반응",
+      "liveBlackCatPink": "미니멀 검은 고양이 · 테마 핑크",
+      "liveBlackCatPinkHint": "손그림 피치 핑크 · 실시간 반응"
     },
     "import": {
       "title": "동반자 가져오기",

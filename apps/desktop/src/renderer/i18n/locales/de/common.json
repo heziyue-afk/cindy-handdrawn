@@ -2702,7 +2702,9 @@
         "resetFailed": "Panel-Layout konnte nicht wiederhergestellt werden.",
         "saved": "Panelposition gespeichert. Das Standardlayout kannst du unter Einstellungen → Darstellung wiederherstellen.",
         "saveFailed": "Panel-Positionen konnten nicht gespeichert werden."
-      }
+      },
+      "companionLiveCat": "Live-Schwarze-Katze für alle Gefährten",
+      "companionLiveCatHint": "Wenn aus, behält jeder Gefährte seinen eigenen Avatar und kann die schwarze Katze einzeln wählen"
     },
     "notifications": {
       "title": "Benachrichtigungen",
@@ -6338,6 +6340,10 @@
       "label": "Text einblenden",
       "hint": "Wenn aktiviert, wird neuer Antworttext sanft eingeblendet, andernfalls erscheint er sofort. Dieser Effekt bleibt deaktiviert, wenn dein System Bewegungen reduziert.",
       "toggleAria": "Sanftes Einblenden von Antworttext umschalten",
+      "companionLiveCat": {
+        "label": "Animierte schwarze Katze für Partner",
+        "hint": "Partner in Seitenleiste, Kopfzeile und Übersicht reagieren live auf Denken, Antworten, Suchen, Warten und Leerlauf."
+      },
       "runningIndicator": {
         "label": "Statusanimation",
         "hint": "Die Animation neben dem Status über dem Eingabefeld, während Cindy antwortet. Sie wechselt mit jedem Schritt. Wenn dein System Bewegungen reduziert, wird ein Standbild angezeigt.",
@@ -6346,6 +6352,7 @@
           "sparkle": "Handzeichnung",
           "orb": "Kugel",
           "cat": "Pixelkatze",
+          "sdfCat": "Schwarze Katze",
           "matrix": "Punktmatrix"
         }
       },
@@ -14683,7 +14690,12 @@
       "portrait": "Porträt {{number}}",
       "upload": "Bild hochladen",
       "generateAvatar": "Porträt generieren",
-      "useAvatar": "Dieses Porträt verwenden"
+      "useAvatar": "Dieses Porträt verwenden",
+      "liveAvatars": "Live-Avatare",
+      "liveBlackCat": "Minimalistische schwarze Katze",
+      "liveBlackCatHint": "Reagiert live auf Gesprächszustände",
+      "liveBlackCatPink": "Minimalistische Katze · Pfirsich",
+      "liveBlackCatPinkHint": "Handgezeichneter Pfirsich-Akzent · live"
     },
     "import": {
       "title": "Freund importieren",

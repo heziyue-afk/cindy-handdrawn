@@ -26,6 +26,7 @@ import { Input } from '@/components/ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { SettingsCard, SettingsField, SettingsRow, SettingsSection } from '@/components/ui/settings-rows';
 import { useStreamFadePreference } from '@/hooks/useStreamFadePreference';
+import { useCompanionLiveCatPreference } from '@/hooks/useCompanionLiveCatPreference';
 import { useReducedMotion } from '@/hooks/useReducedMotion';
 import { useInViewport } from '@/hooks/useInViewport';
 import { useHueDrag } from './useHueDrag';
@@ -159,7 +160,7 @@ function ColorPickerPanel({ value, choice, onPick }: { value: string; choice: st
 }
 
 type ColorableStyle = 'sparkle' | 'orb' | 'matrix';
-const isColorable = (style: RunningIndicatorStyle): style is ColorableStyle => style !== 'cat';
+const isColorable = (style: RunningIndicatorStyle): style is ColorableStyle => style !== 'cat' && style !== 'sdf-cat';
 const PRESET_IDS: Record<ColorableStyle, readonly string[]> = {
   sparkle: SPARKLE_PRESET_IDS,
   orb: ORB_PRESET_IDS,
@@ -240,8 +241,10 @@ export function StreamFadeSection() {
   const { t } = useTranslation();
   const { preference, setPreference } = useStreamFadePreference();
   const { style, setStyle } = useRunningIndicatorPreference();
+  const { enabled: companionLiveCat, setEnabled: setCompanionLiveCat } = useCompanionLiveCatPreference();
   const enabled = preference === 'on';
   const indicatorSetting = appearanceSettings.runningIndicatorLabel;
+  const companionCatSetting = appearanceSettings.companionLiveCatLabel;
 
   return (
     <SettingsSection title={t('settings.streamFade.title')} headingLevel={3}>
@@ -254,6 +257,19 @@ export function StreamFadeSection() {
               checked={enabled}
               onCheckedChange={(next) => setPreference(next ? 'on' : 'off')}
               aria-label={t('settings.streamFade.toggleAria')}
+            />
+          }
+        />
+        <SettingsRow
+          id={companionCatSetting.targetId}
+          title={t(companionCatSetting.titleKey)}
+          hint={t(companionCatSetting.descriptionKey)}
+          trailing={
+            <Switch
+              data-setting-id={companionCatSetting.id}
+              checked={companionLiveCat}
+              onCheckedChange={setCompanionLiveCat}
+              aria-label={t(companionCatSetting.titleKey)}
             />
           }
         />

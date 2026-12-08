@@ -2750,7 +2750,9 @@
         "resetFailed": "Impossible de rétablir la disposition des panneaux.",
         "saved": "Position du panneau enregistrée. Rétablissez la disposition par défaut dans Paramètres → Apparence.",
         "saveFailed": "Impossible d'enregistrer les positions des panneaux."
-      }
+      },
+      "companionLiveCat": "Chat noir animé pour tous les compagnons",
+      "companionLiveCatHint": "Désactivé, chaque compagnon garde son avatar et peut choisir le chat noir individuellement"
     },
     "notifications": {
       "title": "Notifications",
@@ -6417,6 +6419,10 @@
       "label": "Apparition progressive du texte",
       "hint": "Activé, le texte des nouvelles réponses apparaît en fondu ; désactivé, il s'affiche immédiatement. Cet effet reste désactivé lorsque votre système réduit les animations.",
       "toggleAria": "Activer ou désactiver l'apparition progressive du texte des réponses",
+      "companionLiveCat": {
+        "label": "Chat noir animé pour les compagnons",
+        "hint": "Affiche les compagnons dans la barre latérale, l’en-tête et l’aperçu en chat noir animé réagissant à leur état en temps réel."
+      },
       "runningIndicator": {
         "label": "Animation d'état",
         "hint": "L'animation à côté de l'état, au-dessus de la zone de saisie, pendant que Cindy répond. Elle change à chaque étape. Une image fixe s'affiche lorsque votre système réduit les animations.",
@@ -6425,6 +6431,7 @@
           "sparkle": "Croquis",
           "orb": "Orbe",
           "cat": "Chat pixel",
+          "sdfCat": "Chat noir",
           "matrix": "Matrice de points"
         }
       },
@@ -14817,7 +14824,12 @@
       "portrait": "Portrait {{number}}",
       "upload": "Importer une image",
       "generateAvatar": "Générer un portrait",
-      "useAvatar": "Utiliser ce portrait"
+      "useAvatar": "Utiliser ce portrait",
+      "liveAvatars": "Avatars animés",
+      "liveBlackCat": "Chat noir minimaliste",
+      "liveBlackCatHint": "Réagit en direct aux états de conversation",
+      "liveBlackCatPink": "Chat minimaliste · Pêche",
+      "liveBlackCatPinkHint": "Accent pêche dessiné · en direct"
     },
     "import": {
       "title": "Importer un ami",

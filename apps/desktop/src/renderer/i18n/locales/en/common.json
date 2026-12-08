@@ -2702,7 +2702,9 @@
         "resetFailed": "Could not restore the panel layout.",
         "saved": "Panel position saved. Restore the default layout in Settings → Appearance.",
         "saveFailed": "Could not save panel positions."
-      }
+      },
+      "companionLiveCat": "Use live black cat for all companions",
+      "companionLiveCatHint": "When off, each companion keeps its own avatar and can pick Minimalist Black Cat individually"
     },
     "notifications": {
       "title": "Notifications",
@@ -6337,6 +6339,10 @@
       "label": "Fade In Text",
       "hint": "New reply text fades in when enabled and appears immediately when disabled. This effect stays off when your system reduces motion.",
       "toggleAria": "Toggle fading in reply text",
+      "companionLiveCat": {
+        "label": "Animated black cat for companions",
+        "hint": "Render companions in the sidebar, chat header, and glance card as a live black cat that reacts to thinking, replying, searching, waiting, and idle states."
+      },
       "runningIndicator": {
         "label": "Status Animation",
         "hint": "The animation beside the status above the composer while Cindy replies. It changes with each step. A still image appears when your system reduces motion.",
@@ -6345,6 +6351,7 @@
           "sparkle": "Ink sketch",
           "orb": "Orb",
           "cat": "Pixel Cat",
+          "sdfCat": "Black Cat",
           "matrix": "Dot Matrix"
         }
       },
@@ -14682,7 +14689,12 @@
       "portrait": "Portrait {{number}}",
       "upload": "Upload image",
       "generateAvatar": "Generate portrait",
-      "useAvatar": "Use this portrait"
+      "useAvatar": "Use this portrait",
+      "liveAvatars": "Live avatars",
+      "liveBlackCat": "Minimalist Black Cat",
+      "liveBlackCatHint": "Reacts live to conversation states",
+      "liveBlackCatPink": "Minimalist Black Cat · Peach",
+      "liveBlackCatPinkHint": "Handdrawn peach accent · live reactions"
     },
     "import": {
       "title": "Import a buddy",

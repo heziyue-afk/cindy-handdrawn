@@ -322,4 +322,30 @@ describe('custom portrait crop confirmation', () => {
     expect(closeBitmap).toHaveBeenCalledOnce();
     expect(onChange).not.toHaveBeenCalled();
   });
+
+  it('selects both classic red and handdrawn peach-pink minimalist black cat live avatars and renders live preview', () => {
+    const onChange = vi.fn();
+    const { rerender } = render(<BotPortraitPicker onChange={onChange} />);
+    fireEvent.click(screen.getByRole('button', { name: 'bots.profile.changeAvatar' }));
+    const redRadio = screen.getByTestId('live-avatar-blackcat');
+    const pinkRadio = screen.getByTestId('live-avatar-blackcat-pink');
+    expect(redRadio.getAttribute('aria-checked')).toBe('false');
+    expect(pinkRadio.getAttribute('aria-checked')).toBe('false');
+
+    fireEvent.click(redRadio);
+    expect(onChange).toHaveBeenCalledWith('cindy://avatar/live/blackcat');
+
+    rerender(<BotPortraitPicker value="cindy://avatar/live/blackcat" onChange={onChange} />);
+    expect(screen.getByTestId('portrait-picker-live-cat').getAttribute('data-cat-accent')).toBe('red');
+
+    // Switch to handdrawn peach-pink live companion
+    fireEvent.click(screen.getByRole('button', { name: 'bots.profile.changeAvatar' }));
+    expect(screen.getByTestId('live-avatar-blackcat').getAttribute('aria-checked')).toBe('true');
+    expect(screen.getByTestId('live-avatar-blackcat-pink').getAttribute('aria-checked')).toBe('false');
+    fireEvent.click(screen.getByTestId('live-avatar-blackcat-pink'));
+    expect(onChange).toHaveBeenCalledWith('cindy://avatar/live/blackcat-pink');
+
+    rerender(<BotPortraitPicker value="cindy://avatar/live/blackcat-pink" onChange={onChange} />);
+    expect(screen.getByTestId('portrait-picker-live-cat').getAttribute('data-cat-accent')).toBe('pink');
+  });
 });

@@ -2664,7 +2664,9 @@
         "resetFailed": "无法复面板配置",
         "saved": "面板位置已存；可于「规制 → 仪容」复预设配置",
         "saveFailed": "面板之位未能存"
-      }
+      },
+      "companionLiveCat": "诸友皆显灵动玄猫",
+      "companionLiveCatHint": "闭则各存本像，亦可于友之头像处独择「玄猫极简」"
     },
     "notifications": {
       "title": "告",
@@ -6241,6 +6243,10 @@
       "label": "字渐现",
       "hint": "应答中之新文字渐次显现。阖则径显；系统打开减少动态效果时不启。",
       "toggleAria": "切换应答文字渐显之效",
+      "companionLiveCat": {
+        "label": "伙伴动态玄猫",
+        "hint": "于侧栏、对话顶栏及近况中以玄猫示伙伴，随思、言、寻、候、警与闲态实时化形。"
+      },
       "runningIndicator": {
         "label": "状态动画",
         "hint": "应答之际，输入框上方状态旁之动画，随当前步骤易其动作；系统打开减少动态效果时示静态之画。",
@@ -6249,6 +6255,7 @@
           "sparkle": "手绘",
           "orb": "光球",
           "cat": "像素猫",
+          "sdfCat": "玄猫",
           "matrix": "点阵"
         }
       },
@@ -14614,7 +14621,12 @@
       "portrait": "像 {{number}}",
       "upload": "上呈图",
       "generateAvatar": "造像",
-      "useAvatar": "用此"
+      "useAvatar": "用此",
+      "liveAvatars": "灵动之象",
+      "liveBlackCat": "玄猫极简",
+      "liveBlackCatHint": "随语境实时应答",
+      "liveBlackCatPink": "玄猫 · 桃笺粉",
+      "liveBlackCatPinkHint": "手绘桃粉点缀 · 实时应答"
     },
     "import": {
       "title": "纳同伴",

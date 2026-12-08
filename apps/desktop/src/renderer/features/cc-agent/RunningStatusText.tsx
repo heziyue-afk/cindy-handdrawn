@@ -27,6 +27,7 @@ export function runningTextClass(style: RunningIndicatorStyle, state: RunningTex
   if (style === 'orb') return state === 'active' ? 'status-text-sweep' : 'text-[var(--text-primary)]';
   if (style === 'matrix') return 'text-[var(--status-bar-accent)]';
   if (style === 'cat') return 'status-text-cat';
+  if (style === 'sdf-cat') return 'text-[var(--text-primary)]';
   return undefined;
 }
 
@@ -68,7 +69,7 @@ export function RunningText({
       </>
     );
   }
-  const ellipsis = (style === 'cat' || style === 'matrix') && state === 'active' ? /(?:\.{3}|…)$/.exec(text) : null;
+  const ellipsis = (style === 'cat' || style === 'matrix' || style === 'sdf-cat') && state === 'active' ? /(?:\.{3}|…)$/.exec(text) : null;
   if (!ellipsis) return text;
   return (
     <>

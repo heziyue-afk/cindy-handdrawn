@@ -30,6 +30,7 @@ import { toast } from '@/lib/toast';
 import { cn } from '@/lib/utils';
 import { shouldShowOpenPathError } from '../../../shared/openPathResult';
 import { BotAvatar } from './BotAvatar';
+import { useCompanionLiveCatState } from './useCompanionLiveCatState';
 import { isBotKnownOffline } from './BotConnectionStatus';
 import { HomeSwitchConfirm, useCompanionHomeSwitch, type HomeSwitch } from './BotHomeComputerSetting';
 import type { BotChatIdentity } from './BotSessionContentHeader';
@@ -489,6 +490,7 @@ function PrOutput({ pr }: { pr: SessionPrRef }) {
 export function BotGlanceButton({ bot, cloudHome }: { bot: BotChatIdentity; cloudHome: boolean }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
+  const liveCatState = useCompanionLiveCatState(bot);
   const homeSwitch = useCompanionHomeSwitch({ id: bot.id, name: bot.name }, 'toast');
   const sessionId = bot.sessionId ?? '';
   if (!sessionId) return null;
@@ -521,7 +523,13 @@ export function BotGlanceButton({ bot, cloudHome }: { bot: BotChatIdentity; clou
         style={{ maxHeight: 'var(--radix-popover-content-available-height, calc(100dvh - 24px))', ...WINDOW_NO_DRAG_STYLE }}
       >
         <div className="flex items-center gap-3 px-4 pb-1 pt-3">
-          <BotAvatar bot={bot} size="md" />
+          <BotAvatar
+            bot={bot}
+            size="lg"
+            liveState={liveCatState}
+            livePriority="high"
+            interactive
+          />
           <span className="min-w-0 truncate text-15 font-medium text-[var(--text-primary)]">{bot.name}</span>
         </div>
         <Section label={t('bots.glance.computers')} divided={false}>

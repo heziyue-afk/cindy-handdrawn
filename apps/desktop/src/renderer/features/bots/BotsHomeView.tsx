@@ -47,6 +47,7 @@ import { useBotSettingsTarget } from './useBotSettingsTarget';
 import { displayedModelChain, followsDefaultModel } from './botModelChainPatch';
 import { BotRosterView } from './BotRosterView';
 import { BotAvatar } from './BotAvatar';
+import { isLiveBlackCatAvatar } from './botAvatarIdentity';
 import { BotBasicProfileFields } from './BotBasicProfileFields';
 import { normalizeBotName } from '../../../shared/botCreation';
 import {
@@ -494,8 +495,10 @@ export function BotSettings({
     try {
       await autosave.flush();
       if (autosave.isDirty()) return;
-      // The picker chooses and crops on this computer; the teammate's own computer saves the image.
-      const next = await target.profile.chooseAvatar(bot.id, portrait.split(',')[1]);
+      // Built-in live avatars save their reserved sentinel directly; uploaded/preset images save bytes.
+      const next = isLiveBlackCatAvatar(portrait)
+        ? await target.profile.update(bot.id, { avatar: portrait.trim().toLowerCase() })
+        : await target.profile.chooseAvatar(bot.id, portrait.split(',')[1]);
       if (!next) return;
       setAvatar(next.avatar);
       setAvatarColor(next.avatarColor);
@@ -509,6 +512,7 @@ export function BotSettings({
 
   const avatarPicker = (
     <BotPortraitPicker
+      value={isLiveBlackCatAvatar(avatar) ? avatar!.trim().toLowerCase() : undefined}
       disabled={avatarBusy}
       onChange={portrait => void handleChooseAvatar(portrait)}
       trigger={
@@ -518,7 +522,7 @@ export function BotSettings({
           aria-label={t('bots.profile.changeAvatar')}
           className="relative rounded-full outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] disabled:opacity-50"
         >
-          <BotAvatar bot={{ name: displayName, avatar, avatarColor, deviceId: target.deviceId }} size="xl" />
+          <BotAvatar bot={{ name: displayName, avatar, avatarColor, deviceId: target.deviceId }} size="xl" livePriority="high" />
           <span className="absolute bottom-0 right-0 flex h-6 w-6 items-center justify-center rounded-full border border-[var(--border-default)] bg-[var(--surface-elevated)]">
             <Camera size={12} aria-hidden="true" />
           </span>
@@ -849,7 +853,7 @@ export function BotSettings({
                     {t('bots.homeFolder.open')}
                   </Button>
                 </SettingsBlock>
-              ) : null}
+              ) : null}
               {!isRemote && folderError ? (
                 <SettingsBlock className="px-5 py-3">
                   <p className="text-12 text-[var(--text-danger)]" role="alert">

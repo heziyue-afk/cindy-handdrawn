@@ -2664,7 +2664,9 @@
         "resetFailed": "未能恢复面板布局",
         "saved": "面板位置已保存；可在“设置 → 外观”恢复默认布局",
         "saveFailed": "未能保存面板位置"
-      }
+      },
+      "companionLiveCat": "全部伙伴统一用动态黑猫",
+      "companionLiveCatHint": "关闭时各自保留原头像，可在单个伙伴的头像选择器里单独选用「极简黑猫」"
     },
     "notifications": {
       "title": "通知",
@@ -6241,6 +6243,10 @@
       "label": "文字渐显",
       "hint": "回复中的新文字逐渐显示。关闭后直接显示；系统开启减少动效时不启用。",
       "toggleAria": "切换回复文字渐显效果",
+      "companionLiveCat": {
+        "label": "伙伴动态黑猫",
+        "hint": "在左侧栏、伙伴对话顶栏与近况中将伙伴显示为极简黑猫，随思考、回复、搜索、等待确认、报错与空闲状态实时变幻表情。"
+      },
       "runningIndicator": {
         "label": "状态动画",
         "hint": "回复过程中，输入框上方状态旁的动画，会随当前步骤换动作；系统开启减少动效时显示静态画面。",
@@ -6249,6 +6255,7 @@
           "sparkle": "手绘",
           "orb": "光球",
           "cat": "像素猫",
+          "sdfCat": "极简黑猫",
           "matrix": "点阵"
         }
       },
@@ -14614,7 +14621,12 @@
       "portrait": "头像 {{number}}",
       "upload": "上传图片",
       "generateAvatar": "生成头像",
-      "useAvatar": "使用这张"
+      "useAvatar": "使用这张",
+      "liveAvatars": "动态形象",
+      "liveBlackCat": "极简黑猫",
+      "liveBlackCatHint": "随对话状态实时互动",
+      "liveBlackCatPink": "极简黑猫 · 主题粉",
+      "liveBlackCatPinkHint": "手绘蜜桃粉点缀 · 实时互动"
     },
     "import": {
       "title": "导入伙伴",
