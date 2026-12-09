@@ -16,7 +16,10 @@ import type { TeammateStatus } from '@cindy/maker-shared/teammate-status';
 import { CindyDevicePicker } from './CindyDevicePicker';
 import type { CindyDeviceOption } from './cindyDeviceRoster';
 
+import { canonicalBotSessionId } from './botStore';
+
 /** One visual row, with separate sibling buttons for opening chat and choosing its device. */
+
 export function CindyDeviceRow({
   current,
   options,
@@ -88,6 +91,7 @@ export function CindyDeviceRow({
         <BotAvatar
           bot={bot}
           size="row"
+          miniSessionId={'deviceId' in bot ? bot.sessionId : canonicalBotSessionId(bot)}
           liveState={catState ?? resolveCompanionCatState({ status, online: !('deviceId' in bot) || bot.online })}
           livePriority={selected ? 'high' : 'normal'}
           sidebarPresenceKey={companionPresenceKey(bot.id, 'deviceId' in bot ? bot.deviceId : undefined)}

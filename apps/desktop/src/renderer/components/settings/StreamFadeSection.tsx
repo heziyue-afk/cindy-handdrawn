@@ -39,6 +39,7 @@ import {
 } from '@/hooks/useRunningIndicatorPreference';
 import { useIsDarkMode } from '@/components/markdown/useIsDarkMode';
 import { cn } from '@/lib/utils';
+import { useDesktopCatSwitch } from '@/features/bots/useDesktopCatSwitch';
 import { RunningIndicator } from '@/features/cc-agent/RunningIndicator';
 import { RunningText, runningTextClass, useIndicatorAccent } from '@/features/cc-agent/RunningStatusText';
 import {
@@ -245,6 +246,7 @@ export function StreamFadeSection() {
   const enabled = preference === 'on';
   const indicatorSetting = appearanceSettings.runningIndicatorLabel;
   const companionCatSetting = appearanceSettings.companionLiveCatLabel;
+  const desktopCat = useDesktopCatSwitch();
 
   return (
     <SettingsSection title={t('settings.streamFade.title')} headingLevel={3}>
@@ -273,6 +275,21 @@ export function StreamFadeSection() {
             />
           }
         />
+        {desktopCat.supported && (
+          <SettingsRow
+            id="settings-desktop-black-cat"
+            title="桌面悬浮黑猫"
+            hint="开启后，聊天栏里的黑猫会游到桌面常驻，可直接发消息、留语音、看待办；关闭或右键黑猫选「收回」，它会游回聊天栏。"
+            trailing={
+              <Switch
+                data-setting-id="appearance.desktopBlackCat"
+                checked={desktopCat.on}
+                onCheckedChange={desktopCat.toggle}
+                aria-label="桌面悬浮黑猫"
+              />
+            }
+          />
+        )}
         <SettingsField
           id={appearanceSettings.runningIndicatorLabel.targetId}
           title={t(indicatorSetting.titleKey)}

@@ -12,6 +12,7 @@ import {
   LayoutList,
   AlertTriangle,
   AppWindow,
+  Cat,
   Archive,
   ArchiveRestore,
   ChevronDown,
@@ -63,6 +64,9 @@ import { BotConnectionStatus } from './BotConnectionStatus';
 import { CindyDeviceRow } from './CindyDeviceRow';
 import { cindyDeviceKey, cindyDeviceOptions } from './cindyDeviceRoster';
 import { BotAvatar } from './BotAvatar';
+import { useDesktopCatSwitch } from './useDesktopCatSwitch';
+import { preferDesktopCatKey } from './desktopCatHome';
+import { miniKey } from '@/features/cc-agent/sidebar/miniRowStatus';
 import { resolveCompanionCatState } from './companionCatState';
 import { companionPresenceKey } from './companionSidebarVisibility';
 import {
@@ -614,6 +618,23 @@ export function TeammatesSection() {
   );
 
   const newWindowShortcut = t(getSidebarNewWindowShortcutKey());
+  const desktopCat = useDesktopCatSwitch();
+  // Same switch as 「近况 · 桌面悬浮」: out → this companion's cat swims to the desktop; on → it swims home.
+  const desktopCatKey = (sessionId?: string | null, deviceId?: string) => (sessionId ? miniKey(sessionId, deviceId) : null);
+  const renderDesktopCatItem = (catKey: string | null) =>
+    desktopCat.supported ? (
+      <DropdownMenuItem
+        data-testid="bot-menu-desktop-cat"
+        onSelect={() => {
+          if (!desktopCat.on) preferDesktopCatKey(catKey);
+          // Let the menu close first so the cat is seen leaving its row.
+          desktopCat.toggle(!desktopCat.on, 160);
+        }}
+      >
+        <Cat size={14} className="mr-2" />
+        {desktopCat.on ? '游回聊天栏' : '桌面悬浮'}
+      </DropdownMenuItem>
+    ) : null;
 
   const renderBotContextMenu = (bot: BotProfile, selected: boolean) => renderContextMenu('bot', bot.id, <>
         <DropdownMenuItem onSelect={() => rosterAction(setBotPinned(bot.id, !bot.pinnedAt), 'bots.list.pinFailed')}>
@@ -625,6 +646,7 @@ export function TeammatesSection() {
           {t('ccAgent.sidebar.sessionMenu.openInNewWindow')}
           <DropdownMenuShortcut aria-hidden>{newWindowShortcut}</DropdownMenuShortcut>
         </DropdownMenuItem>
+        {renderDesktopCatItem(desktopCatKey(canonicalBotSessionId(bot)))}
         <DropdownMenuItem
           onSelect={() => {
             rosterAction(setBotHidden(bot.id, true).then(() => {
@@ -955,6 +977,7 @@ export function TeammatesSection() {
               {t('ccAgent.sidebar.sessionMenu.openInNewWindow')}
               <DropdownMenuShortcut aria-hidden>{newWindowShortcut}</DropdownMenuShortcut>
             </DropdownMenuItem>
+            {renderDesktopCatItem(desktopCatKey(menuRemoteBot.sessionId, menuRemoteBot.deviceId))}
             <DropdownMenuItem onSelect={() => setRemoteBotHidden(menuRemoteBot, true, selected)}>
               <EyeOff size={14} className="mr-2" />
               {t('bots.list.hide')}
@@ -1156,6 +1179,7 @@ export function TeammatesSection() {
                           return (
                             <BotAvatar
                               bot={stripBot}
+                              miniSessionId={stripSessionId}
                               size="strip"
                               livePriority={selected ? 'high' : 'normal'}
                               sidebarPresenceKey={companionPresenceKey(stripBot.id, 'deviceId' in stripBot ? stripBot.deviceId : undefined)}
@@ -1342,6 +1366,7 @@ export function TeammatesSection() {
                         bot={bot}
                         size="row"
                         livePriority={selected ? 'high' : 'normal'}
+                        miniSessionId={bot.sessionId}
                         sidebarPresenceKey={companionPresenceKey(bot.id, bot.deviceId)}
                         liveState={resolveCompanionCatState({
                           status,
@@ -1451,6 +1476,7 @@ export function TeammatesSection() {
                         bot={bot}
                         size="row"
                         livePriority={selected ? 'high' : 'normal'}
+                        miniSessionId={canonicalBotSessionId(bot)}
                         sidebarPresenceKey={companionPresenceKey(bot.id)}
                         liveState={resolveCompanionCatState({
                           status,

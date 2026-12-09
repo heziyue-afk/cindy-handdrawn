@@ -1,3 +1,4 @@
+import { getRemoteSessionActivity, getRemoteSessionActivityRevision, subscribeRemoteSessionActivity } from '@/features/device-link/remoteSessionActivityStore';
 import { useEffect, useSyncExternalStore } from 'react';
 import {
   REMOTE_RESOURCE_CHANGED_CHANNEL,
@@ -56,9 +57,35 @@ export function readRemoteBots(): readonly RemoteBot[] {
   return owner ? snapshot : empty;
 }
 
+let projectedFrom: readonly RemoteBot[] | undefined;
+let projectedRevision = -1;
+let projected: readonly RemoteBot[] = [];
+function liveRemoteRoster(): readonly RemoteBot[] {
+  const rev = getRemoteSessionActivityRevision();
+  if (projectedFrom === snapshot && projectedRevision === rev) return projected;
+  projectedFrom = snapshot;
+  projectedRevision = rev;
+  // Resource snapshots include delegation ownership. The sessions stream can arrive first,
+  // particularly when an async question and the turn's final text arrive back to back.
+  projected = snapshot.map(bot => {
+    const live = [bot.sessionId, ...(bot.delegatedSessionIds ?? [])].flatMap(id => {
+      const state = id && getRemoteSessionActivity(id, bot.deviceId);
+      return state ? [state] : [];
+    });
+    const activity = live.find(a => a.phase === 'needs-interaction') ??
+      live.find(a => a.phase === 'error') ?? live.find(a => a.phase === 'running');
+    return activity ? {...bot, teammateActivity:activity} : bot;
+  });
+  return projected;
+}
+const subscribeLiveRoster = (listener: () => void) => {
+  const stopRoster = subscribe(listener);
+  const stopSessions = subscribeRemoteSessionActivity(listener);
+  return () => { stopRoster(); stopSessions(); };
+};
 export function useRemoteBots(): readonly RemoteBot[] {
   const { dataOwnerId, isAuthenticated } = useAuth();
-  const rows = useSyncExternalStore(subscribe, () => snapshot);
+  const rows = useSyncExternalStore(subscribeLiveRoster, liveRemoteRoster);
   return isAuthenticated && owner === dataOwnerId ? rows : empty;
 }
 

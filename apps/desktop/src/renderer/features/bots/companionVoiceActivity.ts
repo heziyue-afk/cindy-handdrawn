@@ -17,6 +17,13 @@ const composerVoiceSessions = new Set<string>();
 const readAloudKeys = new Set<string>();
 const listeners = new Set<() => void>();
 
+let voiceNoteSessionId: string | null = null;
+export function setVoiceNoteRecording(id: string | null) {
+  if (id === voiceNoteSessionId) return;
+  voiceNoteSessionId = id;
+  refreshAndNotify();
+}
+
 let voiceCallSessionId: string | null = null;
 let voiceCallBotId: string | null = null;
 let voiceCallUnsub: (() => void) | null = null;
@@ -24,7 +31,7 @@ let snapshot: ReadonlySet<string> = EMPTY_SET;
 
 function computeSnapshot(): ReadonlySet<string> {
   if (
-    composerVoiceSessions.size === 0 &&
+    !voiceNoteSessionId && composerVoiceSessions.size === 0 &&
     readAloudKeys.size === 0 &&
     !voiceCallSessionId &&
     !voiceCallBotId
@@ -32,6 +39,7 @@ function computeSnapshot(): ReadonlySet<string> {
     return EMPTY_SET;
   }
   const next = new Set<string>();
+  if (voiceNoteSessionId) next.add(voiceNoteSessionId);
   for (const id of composerVoiceSessions) next.add(id);
   for (const key of readAloudKeys) next.add(key);
   if (voiceCallSessionId) next.add(voiceCallSessionId);

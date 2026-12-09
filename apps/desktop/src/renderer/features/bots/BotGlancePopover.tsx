@@ -1,6 +1,8 @@
 /** Partner glance: existing computer controls, attributed tasks and outputs.
  * Task attention and PR state are read-only projections of the ordinary task list stores.
  */
+import { Switch } from '@/components/ui/switch';
+import { useDesktopCatSwitch } from './useDesktopCatSwitch';
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
 import { Check, ChevronDown, LayoutGrid, Monitor, MessageCircle, GitPullRequest } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
@@ -492,6 +494,7 @@ export function BotGlanceButton({ bot, cloudHome }: { bot: BotChatIdentity; clou
   const [open, setOpen] = useState(false);
   const liveCatState = useCompanionLiveCatState(bot);
   const homeSwitch = useCompanionHomeSwitch({ id: bot.id, name: bot.name }, 'toast');
+  const desktopCat = useDesktopCatSwitch();
   const sessionId = bot.sessionId ?? '';
   if (!sessionId) return null;
 
@@ -530,7 +533,25 @@ export function BotGlanceButton({ bot, cloudHome }: { bot: BotChatIdentity; clou
             livePriority="high"
             interactive
           />
-          <span className="min-w-0 truncate text-15 font-medium text-[var(--text-primary)]">{bot.name}</span>
+          <span className="min-w-0 flex-1 truncate text-15 font-medium text-[var(--text-primary)]">{bot.name}</span>
+          {desktopCat.supported && (
+            <label
+              className="flex shrink-0 cursor-pointer items-center gap-2 text-12 text-[var(--text-secondary)]"
+              title="让黑猫游到桌面常驻；关闭后游回聊天栏"
+            >
+              桌面悬浮
+              <Switch
+                data-testid="bot-glance-desktop-cat"
+                checked={desktopCat.on}
+                aria-label="桌面悬浮黑猫"
+                onCheckedChange={(next) => {
+                  // Close first so the cat in the chat column is on screen when it swims out/in.
+                  setOpen(false);
+                  desktopCat.toggle(next, 180);
+                }}
+              />
+            </label>
+          )}
         </div>
         <Section label={t('bots.glance.computers')} divided={false}>
           <Computers

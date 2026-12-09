@@ -1797,3 +1797,36 @@ it('opens local Cindy directly to canonical chat from the merged device row', as
     state: { botDirectEntry: true },
   });
 });
+
+describe('desktop cat from the companion right-click menu', () => {
+  const away = (deviceId: string) => ({
+    id: 'nengong', deviceId, deviceName: 'A-AAA-202611-35', name: '能工智人', avatar: '🤖', avatarColor: 'violet',
+    description: '', preview: 'remote preview', activityAt: 1, sessionId: 'nengong-chat', online: true,
+  });
+  function withSwitch(initial: boolean) {
+    let on = initial;
+    const toggle = vi.fn(async (action: 'read' | 'toggle') => (action === 'toggle' ? (on = !on) : on));
+    Object.assign(window.electronAPI, { catMiniSwitch: toggle, onCatMiniVisible: () => () => {} });
+    return toggle;
+  }
+
+  it('offers 「桌面悬浮」 on a companion living on another computer and sends its cat out', async () => {
+    const toggle = withSwitch(false);
+    mocks.remoteBots = [away('desk-35')];
+    await renderSidebar();
+    fireEvent.contextMenu(screen.getByText('能工智人').closest('button')!, { clientX: 20, clientY: 30 });
+    const item = await screen.findByRole('menuitem', { name: '桌面悬浮' });
+    fireEvent.click(item);
+    await waitFor(() => expect(toggle).toHaveBeenCalledWith('toggle'));
+  });
+
+  it('reads 「游回聊天栏」 while the cat is out and brings it home', async () => {
+    const toggle = withSwitch(true);
+    mocks.profiles = [bot({ id: 'mate', name: 'Mate' })];
+    await renderSidebar();
+    await waitFor(() => expect(toggle).toHaveBeenCalledWith('read'));
+    fireEvent.contextMenu(screen.getByText('Mate').closest('button')!, { clientX: 20, clientY: 30 });
+    fireEvent.click(await screen.findByRole('menuitem', { name: '游回聊天栏' }));
+    await waitFor(() => expect(toggle).toHaveBeenCalledWith('toggle'));
+  });
+});

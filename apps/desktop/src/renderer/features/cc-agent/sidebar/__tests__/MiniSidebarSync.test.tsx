@@ -1,0 +1,145 @@
+// @vitest-environment jsdom
+import { act, render, waitFor } from '@testing-library/react';
+import { describe, it, expect, vi } from 'vitest';
+import type { Session } from '@/lib/ccAgent.types';
+import type { MiniSidebarRow } from '../../../../../shared/catMini';
+import { MiniSidebarSync } from '../MiniSidebarSync';
+import { miniKey, useMiniRowStatus, useMiniHeaderCat } from '../miniRowStatus';
+import type { SidebarRightStatusKind } from '../sidebarRightStatus';
+const stores = vi.hoisted(() => ({
+  owner: { dataOwnerId: 'scope', generation: 1 },
+  running: new Set(['lead']),
+  local: new Map(),
+  kinds: new Map(),
+  remote: new Map(),
+  listeners: new Set<() => void>(),
+  profiles: [] as { id: string; name: string; sessionId: string }[],
+  cloud: { enabled: false, selfDeviceId: null, humanActorId: null, actors: [], demotedBotIds: [] as string[] },
+}));
+vi.mock('@/features/bots/useCompanionLiveCatState', () => ({
+  useCompanionLiveCatState: () => 'idle',
+}));
+vi.mock('@/features/bots/botStore', () => ({
+  useBotProfiles: () => stores.profiles,
+  useBotUnreadCounts: () => ({}),
+  canonicalBotSessionId: (p: { sessionId?: string }) => p.sessionId,
+}));
+vi.mock('@/features/bots/companionCloudStore', () => ({
+  useCompanionCloud: () => stores.cloud,
+}));
+vi.mock('@/contexts/dataOwnerGeneration', () => ({
+  getDataOwnerGeneration: () => stores.owner,
+  subscribeDataOwnerGeneration: () => () => {},
+}));
+vi.mock('../../hooks/useLocalSessionDisplayActivity', () => ({
+  useLocalSessionDisplayActivity: () => ({
+    displayRunningSessionIds: stores.running,
+    localActivities: stores.local,
+  }),
+}));
+vi.mock('../../lib/orcaLeadWorkerAttention', () => ({
+  useSessionAttentionKindsWithOrcaLeads: () => stores.kinds,
+}));
+vi.mock('@/features/device-link/remoteSessionActivityStore', () => ({
+  useRemoteSessionActivityRevision: () => stores.remote.size,
+  getRemoteSessionActivity: (id: string, device: string) => stores.remote.get(miniKey(id, device)),
+}));
+describe('primary sidebar to desktop cat', () => {
+  it('publishes the rendered row, companion handoff, remote owner, and underlying running set on change', async () => {
+    let latest: MiniSidebarRow[] = [];
+    Object.defineProperty(window, 'electronAPI', {
+      configurable: true,
+      value: {
+        onCatMiniVisible: () => () => {},
+        catMiniSwitch: async () => true,
+        catMiniPublish: (_owner: unknown, rows: MiniSidebarRow[]) => {
+          latest = rows;
+        },
+      },
+    });
+    stores.remote.set(miniKey('r', 'laptop'), {
+      phase: 'needs-interaction',
+      attention: true,
+      compactDetail: '等你批准',
+    });
+    const sessions = ['lead', 'r', 'schedule'].map((id) => ({
+      id,
+      status: 'active',
+      title: id,
+      updatedAt: '2026-01-01',
+      ...(id === 'r' ? { deviceLinkDeviceId: 'laptop' } : {}),
+    })) as Session[];
+    const set = new Set<string>(['schedule']);
+    function Fixture({ row }: { row: SidebarRightStatusKind }) {
+      useMiniRowStatus('lead', undefined, row);
+      useMiniHeaderCat('buddy', null, row === 'error' ? 'error' : 'working', '伙伴');
+      return (
+        <MiniSidebarSync
+          sessions={sessions}
+          viewed="r"
+          notifications={set}
+          urgent={set}
+          schedules={set}
+        />
+      );
+    }
+    const rendered = render(<Fixture row="running" />);
+    await waitFor(() => expect(latest.find((s) => s.id === 'lead')?.phase).toBe('running'));
+    expect(latest[0]).toMatchObject({
+      id: 'r',
+      deviceId: 'laptop',
+      local: false,
+      current: true,
+      phase: 'needs-interaction',
+      cat: 'awaiting',
+    });
+    expect(latest.find((s) => s.id === 'buddy')?.cat).toBe('working');
+    expect(latest.find((s) => s.id === 'schedule')).toMatchObject({ phase: 'error', cat: 'error' });
+    for (const [row, phase, cat] of [
+      ['awaiting', 'needs-interaction', 'awaiting'],
+      ['error', 'error', 'error'],
+      ['done', 'completed', 'done'],
+      ['time', 'idle', 'idle'],
+    ] as const) {
+      await act(async () => rendered.rerender(<Fixture row={row} />));
+      await waitFor(() =>
+        expect(latest.find((s) => s.id === 'lead')).toMatchObject({ rowStatus: row, phase, cat }),
+      );
+    }
+    rendered.unmount();
+  });
+
+  it('offers a local companion to the desktop cat, but not a read-only copy of one living on another computer', async () => {
+    let latest: MiniSidebarRow[] = [];
+    Object.defineProperty(window, 'electronAPI', {
+      configurable: true,
+      value: {
+        onCatMiniVisible: () => () => {},
+        catMiniSwitch: async () => true,
+        catMiniPublish: (_owner: unknown, rows: MiniSidebarRow[]) => {
+          latest = rows;
+        },
+      },
+    });
+    stores.profiles = [
+      { id: 'home-bot', name: '本机伙伴', sessionId: 'home-s' },
+      { id: 'away-bot', name: '能工智人', sessionId: 'away-s' },
+    ];
+    stores.cloud = { ...stores.cloud, demotedBotIds: ['away-bot'] };
+    const sessions = ['home-s', 'away-s'].map((id) => ({
+      id,
+      status: 'active',
+      title: id,
+      updatedAt: '2026-01-01',
+    })) as Session[];
+    const none = new Set<string>();
+    const rendered = render(
+      <MiniSidebarSync sessions={sessions} viewed="away-s" notifications={none} urgent={none} schedules={none} />,
+    );
+    await waitFor(() => expect(latest.find((r) => r.id === 'home-s')?.companion).toBe('本机伙伴'));
+    expect(latest.find((r) => r.id === 'away-s')?.companion).toBeUndefined();
+    rendered.unmount();
+    stores.profiles = [];
+    stores.cloud = { ...stores.cloud, demotedBotIds: [] };
+  });
+});

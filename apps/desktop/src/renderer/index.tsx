@@ -28,7 +28,7 @@ const isQuotaTray = urlParams.get('quotaTray') === '1';
 
 void i18nReady
   .then(() =>
-    isVoiceInputOverlayView
+    urlParams.get('catMini') === '1' ? import('./cat-mini-entry') : isVoiceInputOverlayView
       ? import('./voice-input-overlay-entry')
       : isCloudLoginWindow
       ? import('./cloud-login-entry')

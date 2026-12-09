@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { useRemoteMediaUrl } from '@/hooks/useRemoteMediaUrl';
 import { Download } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
@@ -33,12 +34,13 @@ export function UserAttachmentChip({
   file,
   onOpenTextPreview,
 }: {
-  file: { name: string; path: string };
+  file: { name: string; path: string; url?: string };
   /** 文本预览分支的回调:父组件记录 chip 元素(关闭预览后焦点复位)并开 lightbox。 */
   onOpenTextPreview: (chip: HTMLElement) => void;
 }) {
   const { t } = useTranslation();
   const sessionFileCtx = useChatSessionFile();
+  const audioUrl = useRemoteMediaUrl(file.url ?? '', sessionFileCtx.sessionId);
   const downloadOnly = isSafetyDowngradedAttachment(file);
   // Rules-of-hooks:两个菜单 hook/状态都无条件建,按 downloadOnly 选用其一。
   const ctxMenu = useFileChipContextMenu({
@@ -48,6 +50,10 @@ export function UserAttachmentChip({
   });
   const [saveMenuPos, setSaveMenuPos] = useState<{ x: number; y: number } | null>(null);
   const saveMenuTriggerRef = useRef<HTMLButtonElement | null>(null);
+
+  if (!downloadOnly && file.name === '语音留言.wav' && /^cindy-media:\/\/blobs\/[0-9a-f]{64}\.wav$/.test(file.url ?? '')) {
+    return <audio aria-label="播放语音留言" controls preload="metadata" src={audioUrl} style={{maxWidth:'100%', height:36}} />;
+  }
 
   const saveOnlyMenu = (
     <DropdownMenu

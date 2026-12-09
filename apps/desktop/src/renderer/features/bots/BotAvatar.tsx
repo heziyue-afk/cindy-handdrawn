@@ -49,6 +49,8 @@ import {
   type LiveCatAccent,
 } from './botAvatarIdentity';
 import { useCachedCompanionAvatar, type CompanionAvatarSource } from './companionAvatarCache';
+import { miniKey, useMiniHeaderCat } from '../cc-agent/sidebar/miniRowStatus';
+import { useDesktopCatAway } from './desktopCatHome';
 import type { CompanionCatState } from './companionCatState';
 import { useReportSidebarCompanionVisibility } from './companionSidebarVisibility';
 import { useIsDarkMode } from '@/components/markdown/useIsDarkMode';
@@ -134,6 +136,9 @@ const LIVE_CAT_SIZE_PX: Record<BotAvatarSize, number> = {
 };
 
 export interface BotAvatarProps {
+  miniSessionId?: string | null;
+  /** Identity of this live cat for the desktop-cat hand-off when no `miniSessionId` is given. */
+  miniCatKey?: string | null;
   /** Bot-shaped source; only these three fields are read. */
   bot: { avatarUrl?: string | null; deviceId?: string; name: string; avatar?: string | null; avatarColor?: string | null };
   size?: BotAvatarSize;
@@ -148,7 +153,10 @@ export interface BotAvatarProps {
   sidebarPresenceKey?: string;
 }
 
-export function BotAvatar({ bot, size = 'md', className, liveState, interactive, livePriority, sidebarPresenceKey }: BotAvatarProps) {
+export function BotAvatar({ bot, size = 'md', className, liveState, interactive, livePriority, sidebarPresenceKey, miniSessionId, miniCatKey }: BotAvatarProps) {
+  useMiniHeaderCat(liveState ? miniSessionId : null, bot.deviceId, liveState ?? 'idle', bot.name);
+  const deskKey = liveState === undefined ? null : miniCatKey ?? (miniSessionId ? miniKey(miniSessionId, bot.deviceId) : null);
+  const onDesktop = useDesktopCatAway(deskKey);
   const { enabled: liveCatAllEnabled } = useCompanionLiveCatPreference();
   const isDark = useIsDarkMode();
   const rootRef = useRef<HTMLSpanElement>(null);
@@ -188,6 +196,8 @@ export function BotAvatar({ bot, size = 'md', className, liveState, interactive,
         data-companion-live-cat={resolvedState}
         data-companion-cat-accent={resolvedAccent}
         data-companion-cat-interactive={interactive ? 'true' : undefined}
+        data-mini-cat-key={deskKey ?? undefined}
+        data-on-desktop={onDesktop ? 'true' : undefined}
         draggable={false}
         onDragStart={
           interactive
@@ -202,7 +212,14 @@ export function BotAvatar({ bot, size = 'md', className, liveState, interactive,
           SIZE_CLASSES[size],
           className,
         )}
-        style={(size === 'row' || size === 'strip') ? { width: TEAMMATE_AVATAR[size], height: TEAMMATE_AVATAR[size] } : undefined}
+        style={{
+          ...((size === 'row' || size === 'strip') ? { width: TEAMMATE_AVATAR[size], height: TEAMMATE_AVATAR[size] } : {}),
+          // The same cat is out on the desktop: keep its slot (no layout shift) but do not draw it.
+          // Hiding is instant (the desktop cat already covers it); returning fades in underneath.
+          opacity: onDesktop ? 0 : 1,
+          transition: onDesktop ? 'none' : 'opacity var(--motion-fast) var(--motion-ease-out)',
+          pointerEvents: onDesktop ? 'none' : undefined,
+        }}
       >
         <CindyCatSdfPet
           mode="companion"

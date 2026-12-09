@@ -16,6 +16,7 @@ interface SessionActivityRelayOptions {
 interface SessionActivityRelayEntry {
   lastSentAt: number;
   lastSignature: string;
+  lastPhase: SessionActivityPayload['phase'];
   pending: SessionActivityPayload | null;
   timer: Timer | null;
 }
@@ -151,7 +152,9 @@ export class SessionActivityRelay {
     // 停留在过期的 running 活动上 —— 与 clear() 即时发收尾包同一理由。signature
     // 去重仍然生效,同一终态不会重复发。
     const isUnreadTerminal = payload.phase === 'completed' || payload.phase === 'error';
-    if (!entry || isUnreadTerminal || now - entry.lastSentAt >= this.minIntervalMs) {
+    // Deliver entering/leaving a question immediately; only progress detail may be coalesced.
+    const waitChanged = entry && (entry.lastPhase === 'needs-interaction') !== (payload.phase === 'needs-interaction');
+    if (!entry || isUnreadTerminal || waitChanged || now - entry.lastSentAt >= this.minIntervalMs) {
       this.emitNow(payload, signature, now, entry);
       return;
     }
@@ -199,6 +202,7 @@ export class SessionActivityRelay {
     this.entries.set(payload.sessionId, {
       lastSentAt: now,
       lastSignature: signature,
+      lastPhase: payload.phase,
       pending: null,
       timer: null,
     });

@@ -113,6 +113,7 @@ import {
 } from '../lib/orcaLeadWorkerAttention';
 import { useSessionAttentionUrgency } from '../contexts/SessionAttentionUrgencyContext';
 import { useRemoteSessionScheduleInfo } from '@/features/device-link/remoteProjectsStore';
+import { useMiniRowStatus } from './miniRowStatus';
 import { useRemoteSessionActivity } from '@/features/device-link/remoteSessionActivityStore';
 import { useAgentIslandActivity } from '@/state/agentIslandActivity';
 import {
@@ -563,6 +564,7 @@ export const SessionItem = withSidebarNavigation<SessionItemProps>(function Sess
     hasQueuedInput,
     isSessionAutoContinueWaiting(session),
   );
+  useMiniRowStatus(session.id, session.deviceLinkDeviceId, rightStatusKind);
   const showRightStatus = rightStatusKind !== 'time';
   const [tagEditorOpen, setTagEditorOpen] = useState(false);
   const renderTagMenu = (shortcut: string | undefined) => (
@@ -1084,6 +1086,7 @@ export const SessionItem = withSidebarNavigation<SessionItemProps>(function Sess
     <div
       ref={rowRef}
       data-session-id={session.id}
+      data-session-status={rightStatusKind}
       data-sidebar-session-row={navigationOnly ? undefined : 'true'}
       data-sidebar-navigation-row={navigationOnly ? 'true' : undefined}
       data-split-group-drag-source={splitDragEnabled ? 'true' : undefined}

@@ -110,6 +110,7 @@ import {
 } from '../lib/orcaLeadWorkerAttention';
 import { useSessionAttentionUrgency } from '../contexts/SessionAttentionUrgencyContext';
 import { useRemoteSessionScheduleInfo } from '@/features/device-link/remoteProjectsStore';
+import { useMiniRowStatus } from './miniRowStatus';
 import { useRemoteSessionActivity } from '@/features/device-link/remoteSessionActivityStore';
 import { useSessionBoundSchedules } from '@/features/scheduler/lib/scheduleSessionBinding';
 import {
@@ -256,6 +257,7 @@ export const SessionCard = withSidebarNavigation<SessionCardProps>(function Sess
     hasQueuedInput,
     isSessionAutoContinueWaiting(session),
   );
+  useMiniRowStatus(session.id, session.deviceLinkDeviceId, rightStatusKind);
   const isPinned = session.pinnedAt != null;
   const isEmpty = isEmptyDraftSession(session);
   const activityIso = inboxMode && session.status === 'archived'
@@ -814,6 +816,7 @@ export const SessionCard = withSidebarNavigation<SessionCardProps>(function Sess
     <div
       ref={cardRef}
       data-session-id={session.id}
+      data-session-status={rightStatusKind}
       // 多选范围选取靠 getVisibleSidebarSessionIds 扫 [data-sidebar-session-row][data-session-id];
       // 卡片也打这个标记,shift 范围选才能把卡片纳入"可见行"。
       data-sidebar-session-row={navigationOnly ? undefined : 'true'}

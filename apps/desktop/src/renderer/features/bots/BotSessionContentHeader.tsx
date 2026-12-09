@@ -26,6 +26,7 @@ import { BotAddToGroupMenu } from './BotAddToGroupMenu';
 import { BotAvatar } from './BotAvatar';
 import { isLiveBlackCatAvatar } from './botAvatarIdentity';
 import { companionPresenceKey, useIsCompanionVisibleInSidebar } from './companionSidebarVisibility';
+import { miniKey, useMiniHeaderCat } from '../cc-agent/sidebar/miniRowStatus';
 import { useCompanionLiveCatState } from './useCompanionLiveCatState';
 import { BotChatContentActions } from './BotChatContentActions';
 import { BotGlanceButton } from './BotGlancePopover';
@@ -107,6 +108,7 @@ export function BotSessionContentHeader({ bot, showActions = true }: { bot: BotC
   }, [bot, localProfiles, remoteBots]);
 
   const liveCatState = useCompanionLiveCatState(effectiveBot);
+  useMiniHeaderCat(effectiveBot.sessionId,effectiveBot.deviceId,liveCatState,effectiveBot.name);
   const { enabled: liveCatAllEnabled } = useCompanionLiveCatPreference();
   const isLiveCat = isLiveBlackCatAvatar(effectiveBot.avatar) || liveCatAllEnabled;
   const presenceKey = isLiveCat ? companionPresenceKey(effectiveBot.id, effectiveBot.deviceId) : undefined;
@@ -149,12 +151,12 @@ export function BotSessionContentHeader({ bot, showActions = true }: { bot: BotC
           style={WINDOW_NO_DRAG_STYLE}
         >
           {headerCatMounted ? (
-            <BotAvatar bot={effectiveBot} size="sm" liveState={liveCatState} livePriority="high" interactive />
+            <BotAvatar bot={effectiveBot} size="sm" liveState={liveCatState} livePriority="high" interactive miniCatKey={effectiveBot.sessionId ? miniKey(effectiveBot.sessionId, effectiveBot.deviceId) : null} />
           ) : null}
         </span>
       ) : (
         <span className="flex shrink-0 items-center pl-1" style={WINDOW_NO_DRAG_STYLE}>
-          <BotAvatar bot={effectiveBot} size="sm" liveState={liveCatState} livePriority="high" interactive />
+          <BotAvatar bot={effectiveBot} size="sm" liveState={liveCatState} livePriority="high" interactive miniCatKey={effectiveBot.sessionId ? miniKey(effectiveBot.sessionId, effectiveBot.deviceId) : null} />
         </span>
       )}
       <button

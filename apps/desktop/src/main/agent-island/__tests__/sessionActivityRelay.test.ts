@@ -130,6 +130,17 @@ describe('SessionActivityRelay', () => {
     }));
   });
 
+  it('immediately relays both edges of a question even inside the progress throttle window', () => {
+    const emit = vi.fn();
+    const relay = new SessionActivityRelay(emit, {minIntervalMs: 1500, now: () => 100});
+    const running = activity('same','Working');
+    relay.publish([running]);
+    relay.publish([{...running, phase:'needs-interaction', interactionKind:'ask_user_question', attention:true}]);
+    relay.publish([running]);
+    expect(emit.mock.calls.map(([a]) => a.phase)).toEqual(['running','needs-interaction','running']);
+    relay.dispose();
+  });
+
   it('filters unchanged snapshots and clears stale activity when a session disappears', () => {
     const emit = vi.fn();
     const relay = new SessionActivityRelay(emit, { minIntervalMs: 1_500 });

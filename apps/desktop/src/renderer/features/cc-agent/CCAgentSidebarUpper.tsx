@@ -91,6 +91,7 @@ import { matchesPluginSessionSource } from '@cindy/maker-shared/mcp-apps';
 import { useAgentIslandActivityMap } from '@/state/agentIslandActivity';
 import { MainListScopeHeader } from './sidebar/MainListScopeHeader';
 import { aggregateDeviceLamps } from './sidebar/deviceChips';
+import { MiniSidebarSync } from './sidebar/MiniSidebarSync';
 import { DeviceLampsContext } from './sidebar/deviceLampsContext';
 import { useSidebarDeviceView } from './sidebar/deviceViewPrefs';
 import { useEnvironmentHealthAlerts } from './sidebar/useEnvironmentHealthAlerts';
@@ -773,6 +774,7 @@ export function CCAgentSidebarUpper() {
     }
     return next;
   }, [scheduleSessionIndex, remoteScheduleIndex]);
+  const miniScheduleUnread = useMemo(() => new Set([...scheduleSessionIndex,...remoteScheduleIndex].filter(([,s])=>s.hasUnreadRun).map(([id])=>id)),[scheduleSessionIndex,remoteScheduleIndex]);
   const navigate = useNavigate();
 
   // Workdir-browse mode (skillhub Market sidebar pattern). When the user
@@ -980,6 +982,7 @@ export function CCAgentSidebarUpper() {
     <Tooltip.Provider skipDelayDuration={1500}>
       <PluginSessionCatalog devices={remotePluginDevices}>
       <SessionAttentionUrgencyProvider urgentSessionIds={unreadFailedScheduleSessionIds}>
+        {!isSecondaryWindow() && typeof window.electronAPI?.catMiniPublish === 'function' && <MiniSidebarSync sessions={projectAliasMembers} viewed={viewedSessionId ?? viewedBotSessionId} notifications={attentionNotifications} urgent={unreadFailedScheduleSessionIds} schedules={miniScheduleUnread} />}
         <div ref={sidebarRootRef} className="relative flex flex-1 flex-col overflow-hidden">
           {/* Expanded — fade out when collapsed.
           min-w-0 让内层跟着外层 aside 的实际宽度走，配合 SessionItem 里的

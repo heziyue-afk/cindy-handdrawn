@@ -112,6 +112,7 @@ import { onBotRemoteResourceChanged, scheduleBotRemoteResourceChangedForFollowed
 import { onBotReadStateChanged } from './botReadStateStore.js';
 import { assertBotTaskCoordination } from './botTaskCoordination.js';
 import type { BotTaskCoordination } from '../../shared/botTaskCoordination.js';
+import { miniLocalSendFailure, setMiniTaskActions } from '../cat-mini/tasks.js';
 import { openSession, setSessionOpeningModelAdmission } from '../localDb/sessionOpening.js';
 import type { OrcaMcpDeps } from '@cindy/mcps';
 import { createUserSession } from '../localDb/ipc/createUserSession.js';
@@ -28413,6 +28414,35 @@ export function registerMakerIpc(maker: Maker, options: RegisterMakerIpcOptions)
       return { accepted: false };
     },
   );
+  const storeMiniVoice = async (voice: Uint8Array, assertCurrent: () => void) => {
+    if (sniffMediaMime(voice) !== 'audio/wav') throw Error('录音格式无效');
+    const db = getCurrentDbClientSnapshot()!.client.drizzle;
+    const media = await ingestMedia({ buffer: voice, mimeType: 'audio/wav', refs: [], assertStillValid: assertCurrent }, db);
+    const path = resolveCindyMediaUrl(media.url).absPath;
+    return { id: media.hash, ext: '.wav', size: voice.byteLength, name: '语音留言.wav', path, url: media.url, mimeType: 'audio/wav' };
+  };
+  setMiniTaskActions({
+    async send(target, text, voice) {
+      const assertCurrent = captureSessionOwner();
+      assertCurrent();
+      let files: AgentInputQueuedMessage['files'];
+      if (voice) files = [{ ...(await storeMiniVoice(voice, assertCurrent)), category: 'file' }];
+      assertCurrent();
+      const result = await sendToSessionInternal({ targetSessionId: target, message: text, files,
+        assertDispatchCurrent: assertCurrent, forceQueue: true, resumeWithStoredPermissionMode: true,
+        inheritTargetPlanMode: true });
+      if (!result.ok) {
+        log.warn('cat-mini: companion send rejected', { errorCode: result.errorCode, message: result.message });
+        throw Error(miniLocalSendFailure(result));
+      }
+      return target;
+    },
+    async storeVoice(voice) {
+      const assertCurrent = captureSessionOwner();
+      assertCurrent();
+      return storeMiniVoice(voice, assertCurrent);
+    },
+  });
 
   ipcMain.handle(MAKER_INVOKE.PLUGIN_SETUP_SUBMIT_INLINE, async (event, raw: unknown) => {
     assertTrustedAppRendererEvent(event);

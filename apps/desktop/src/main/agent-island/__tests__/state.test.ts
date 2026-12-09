@@ -344,6 +344,35 @@ describe('group message cards', () => {
 
 type PermissionInteractionRequest = Extract<InteractionRequest, { kind: 'permission' }>;
 
+describe('asynchronous question activity', () => {
+  it('keeps unanswered cards through tool results and turn completion until the last card is settled', () => {
+    const state = createAgentIslandState();
+    const meta = {sessionId:'async-card'};
+    const phase = () => buildAllSessionActivitySnapshots(state).find(s=>s.sessionId===meta.sessionId)?.phase;
+    applyAgentIslandUserPrompt(state,meta,'Choose a colour',1);
+    for (const id of ['a','b']) {
+      applyAgentIslandInteractionRequest(state, meta, {kind:'ask_user_question',requestId:id,questions:[],delivery:'async'},2);
+      applyAgentIslandEvent(state,meta,{type:'tool_result',source:'codex',data:{toolUseId:id}},3);
+      expect(phase()).toBe('needs-interaction');
+    }
+    applyAgentIslandEvent(state,meta,statusEvent(false,'Done'),4);
+    applyAgentIslandEvent(state,meta,doneEvent(),5);
+    expect(phase()).toBe('needs-interaction');
+    applyAgentIslandInteractionDismissed(state,meta.sessionId,'a',6);
+    expect(phase()).toBe('needs-interaction');
+    applyAgentIslandUserPrompt(state,meta,'Continue separately',7);
+    expect(phase()).toBe('running');
+    applyAgentIslandEvent(state,meta,doneEvent(),8);
+    expect(phase()).toBe('needs-interaction');
+    applyAgentIslandEvent(state,meta,statusEvent(true,'Generating'),9);
+    expect(phase()).toBe('running');
+    applyAgentIslandEvent(state,meta,doneEvent(),10);
+    expect(phase()).toBe('needs-interaction');
+    applyAgentIslandInteractionDismissed(state,meta.sessionId,'b',11);
+    expect(phase()).not.toBe('needs-interaction');
+  });
+});
+
 function statusEvent(isRunning: boolean, status: string, turnContinuationId?: number): AgentEvent {
   return {
     type: 'status',

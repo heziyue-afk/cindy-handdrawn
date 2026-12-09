@@ -13,8 +13,14 @@ function cmp(a, b) {
   return 0;
 }
 const json = (f, fb) => {
-  if (!fs.existsSync(f)) return fb;
-  return JSON.parse(fs.readFileSync(f, 'utf8').replace(/^\uFEFF/, ''));
+  try {
+    return JSON.parse(fs.readFileSync(f, 'utf8').replace(/^\uFEFF/, ''));
+  } catch (err) {
+    if (err.code === 'ENOENT' || err.code === 'ENOTDIR') return fb;
+    // Preserve the old fallback for paths the process cannot access.
+    if (err.code && !fs.existsSync(f)) return fb;
+    throw err;
+  }
 };
 function write(f, obj) {
   fs.mkdirSync(path.dirname(f), { recursive: true });

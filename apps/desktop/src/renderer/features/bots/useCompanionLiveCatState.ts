@@ -60,7 +60,8 @@ export function useCompanionLiveCatState(bot: BotChatIdentity): CompanionCatStat
   if (bot.deviceId) {
     const remote = remoteBots.find((candidate) => candidate.id === bot.id && candidate.deviceId === bot.deviceId);
     const sessionId = bot.sessionId ?? remote?.sessionId ?? null;
-    const directActivity = sessionId ? islandActivity.get(sessionId) : undefined;
+    // Remote sessions are keyed by device in the shared roster projection.
+    const directActivity = remote?.teammateActivity;
     const unread = remote ? isRemoteBotUnread(remote) : false;
     const status = remote
       ? resolveTeammateStatus({
@@ -75,7 +76,7 @@ export function useCompanionLiveCatState(bot: BotChatIdentity): CompanionCatStat
     return resolveCompanionCatState({
       status,
       activity: directActivity ?? remote?.teammateActivity,
-      workingPhase: directActivity?.workingPhase ?? remote?.generation?.phase,
+      workingPhase: remote?.generation?.phase,
       online,
       voiceActive: isCompanionVoiceActive(voiceActiveIds, sessionId, bot.id),
       typingActive: isCompanionTypingActive(typingActiveIds, sessionId),

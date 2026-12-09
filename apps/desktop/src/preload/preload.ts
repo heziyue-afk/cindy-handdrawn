@@ -2705,6 +2705,12 @@ contextBridge.exposeInMainWorld('electronAPI', {
 
   // ── 资源用量独立子窗口 ──────────────────────────────────────────────
   // 主窗口只持有打开能力；资源窗口的关闭与就绪能力在专用 preload 中暴露。
+  onCatMiniVisible: (listener:(visible:boolean)=>void) => { const cb=(_event:unknown,visible:boolean)=>listener(visible);ipcRenderer.on('cat-mini:visible',cb);return ()=>{ipcRenderer.removeListener('cat-mini:visible',cb);}; },
+  onCatMiniListening: (listener:(id:string|null)=>void) => { const cb=(_event:unknown,id:string|null)=>listener(id);ipcRenderer.on('cat-mini:listening',cb);return ()=>{ipcRenderer.removeListener('cat-mini:listening',cb);}; },
+  catMiniPublish: (owner: unknown, rows: unknown, dark: boolean) => ipcRenderer.send('cat-mini:sidebar',owner,rows,dark),
+  catMiniSwitch: (action: 'read' | 'toggle') => ipcRenderer.invoke('cat-mini:switch', action),
+  onCatMiniDeliver: (handler: (request: unknown) => Promise<unknown>) => { const cb=(_event:unknown,seq:number,request:unknown)=>{ void Promise.resolve().then(()=>handler(request)).then((result)=>result,(error:unknown)=>({ok:false,error:error instanceof Error?error.message:'发送失败，请重试'})).then((result)=>ipcRenderer.send('cat-mini:deliver-reply',seq,result)); }; ipcRenderer.on('cat-mini:deliver',cb); return ()=>{ipcRenderer.removeListener('cat-mini:deliver',cb);}; },
+  onCatMiniHomeRequest: (handler: () => unknown) => { const cb=(_event:unknown,seq:number)=>{ let reply: unknown = null; try { reply = handler(); } catch { reply = null; } ipcRenderer.send('cat-mini:home-reply',seq,reply); }; ipcRenderer.on('cat-mini:home-request',cb); return ()=>{ipcRenderer.removeListener('cat-mini:home-request',cb);}; },
   resourceUsageWindow: {
     open: (): Promise<void> => ipcRenderer.invoke(RESOURCE_USAGE_WINDOW_OPEN_CHANNEL),
   },

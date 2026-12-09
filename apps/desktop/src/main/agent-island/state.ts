@@ -178,6 +178,8 @@ interface AgentIslandSessionState {
   agentKind: string;
   interactionKind?: AgentIslandInteractionKind;
   pendingInteractionIds: Set<string>;
+  /** Async cards outlive their tool result and their originating turn. */
+  pendingAsyncQuestions: Map<string, string>;
   pendingInteractionKinds: Map<string, AgentIslandInteractionKind>;
   pendingInteractionDetails: Map<string, string>;
   pendingPermissionCanAllowForSession: Map<string, boolean>;
@@ -625,6 +627,7 @@ export function applyAgentIslandUserPrompt(
   if (!text || isSyntheticTriggerText(text)) return false;
   const session = getOrCreateSession(state, meta, now);
   applyMeta(session, meta);
+  suspendAsyncQuestionWait(session);
   markSessionRunning(state, session, now);
   session.phase = 'running';
   session.workingPhase = 'thinking';
@@ -786,7 +789,11 @@ export function applyAgentIslandEvent(
     if (isRunning === true) {
       state.turnInboxPolicies.delete(session.sessionId);
       session.backgroundWork = false;
-      if (!session.running) { session.workingPhase = 'thinking'; session.workingTools.clear(); }
+      if (!session.running) {
+        suspendAsyncQuestionWait(session);
+        session.workingPhase = 'thinking';
+        session.workingTools.clear();
+      }
       if (isCompactingWorkingStatus(status)) session.workingPhase = 'compacting';
       else if (status && session.workingPhase === 'compacting') session.workingPhase = 'thinking';
       markSessionRunning(state, session, now);
@@ -808,6 +815,7 @@ export function applyAgentIslandEvent(
         session.detail = '';
         session.detailSource = null;
       }
+      if (status === 'Done') restoreAsyncQuestionWait(session);
       if (session.pendingInteractionIds.size === 0 && status === 'Done') {
         completeAgentIslandSession(state, session, now, {
           suppressAttention: options.suppressCompletionAttention === true,
@@ -866,7 +874,8 @@ export function applyAgentIslandEvent(
       session.toolDetailUntil = session.detail ? now + AGENT_ISLAND_TOOL_DETAIL_LINGER_MS : null;
     }
     for (const toolUseId of toolUseIds) {
-      dismissPendingInteraction(state, session, toolUseId, now, { requirePending: true });
+      if (!session.pendingAsyncQuestions.has(toolUseId))
+        dismissPendingInteraction(state, session, toolUseId, now, { requirePending: true });
     }
     return true;
   }
@@ -877,6 +886,7 @@ export function applyAgentIslandEvent(
     session.backgroundWork = false;
     session.currentToolUseId = null;
     session.toolDetailUntil = null;
+    restoreAsyncQuestionWait(session);
     // Codex ask_user / plan_review can outlive a successful turn, and an input
     // handoff never blocks it (the agent usually ends the turn right after
     // asking). Permission cards belong to the dead turn and must not keep the
@@ -976,7 +986,11 @@ export function applyAgentIslandInteractionRequest(
   session.reconnectStatus = null;
   session.pendingInteractionIds.add(request.requestId);
   session.pendingInteractionKinds.set(request.requestId, request.kind);
-  session.pendingInteractionDetails.set(request.requestId, detailForInteraction(request, state.toolWording));
+  const detail = detailForInteraction(request, state.toolWording);
+  session.pendingInteractionDetails.set(request.requestId, detail);
+  if (request.kind === 'ask_user_question' && request.delivery === 'async') {
+    session.pendingAsyncQuestions.set(request.requestId, detail);
+  }
   markSessionRunning(state, session, now);
   session.completionAllowedAfterTerminalError = false;
   const activateRequest = request.kind !== 'permission' || session.permissionRequestId === null;
@@ -1022,6 +1036,7 @@ export function applyAgentIslandInteractionDismissed(
 ): void {
   const session = state.sessions.get(sessionId);
   if (!session) return;
+  session.pendingAsyncQuestions.delete(requestId);
   // Dismissal broadcasts can arrive after the turn has already completed
   // (plugin setup intentionally keeps terminal UI visible for a short grace).
   // A request that is no longer pending must not clear newer completion/error
@@ -1255,6 +1270,7 @@ export function completeAgentIslandSessionWithoutAttention(
   if (!session) return false;
 
   session.running = false;
+  if (restoreAsyncQuestionWait(session)) return true;
   session.pendingInteractionIds.clear();
   clearPendingInteractionMetadata(session);
   session.permissionRequestId = null;
@@ -2998,6 +3014,7 @@ function createSession(meta: AgentIslandSessionMeta, now: number): AgentIslandSe
     workingTools: new Map(),
     agentKind: meta.agentKind ?? 'agent',
     pendingInteractionIds: new Set(),
+    pendingAsyncQuestions: new Map(),
     pendingInteractionKinds: new Map(),
     pendingInteractionDetails: new Map(),
     pendingPermissionCanAllowForSession: new Map(),
@@ -3035,6 +3052,7 @@ function cloneSession(session: AgentIslandSessionState): AgentIslandSessionState
     ...session,
     workingTools: new Map(session.workingTools),
     pendingInteractionIds: new Set(session.pendingInteractionIds),
+    pendingAsyncQuestions: new Map(session.pendingAsyncQuestions),
     pendingInteractionKinds: new Map(session.pendingInteractionKinds),
     pendingInteractionDetails: new Map(session.pendingInteractionDetails),
     pendingPermissionCanAllowForSession: new Map(session.pendingPermissionCanAllowForSession),
@@ -3072,6 +3090,32 @@ function restorePendingPermissionAction(session: AgentIslandSessionState): void 
     session.detail = session.pendingInteractionDetails.get(requestId) ?? session.detail;
     session.detailSource = 'interaction';
   }
+}
+
+function suspendAsyncQuestionWait(session: AgentIslandSessionState): void {
+  // A new turn owns the indicator while it works. Existing questions remain answerable.
+  for (const id of session.pendingAsyncQuestions.keys()) {
+    session.pendingInteractionIds.delete(id);
+    session.pendingInteractionKinds.delete(id);
+    session.pendingInteractionDetails.delete(id);
+  }
+}
+
+function restoreAsyncQuestionWait(session: AgentIslandSessionState): boolean {
+  if (!session.pendingAsyncQuestions.size || session.phase === 'error') return false;
+  for (const [id, detail] of session.pendingAsyncQuestions) {
+    session.pendingInteractionIds.add(id);
+    session.pendingInteractionKinds.set(id, 'ask_user_question');
+    session.pendingInteractionDetails.set(id, detail);
+  }
+  session.phase = 'needs-interaction';
+  restorePendingInteractionKind(session);
+  if (session.interactionKind === 'ask_user_question') {
+    session.detail = [...session.pendingAsyncQuestions.values()].at(-1) ?? session.detail;
+    session.detailSource = 'interaction';
+  }
+  session.completedUntil = null;
+  return true;
 }
 
 function restorePendingInteractionKind(session: AgentIslandSessionState): void {
