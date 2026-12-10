@@ -18,9 +18,9 @@ const stores = vi.hoisted(() => ({
   kinds: new Map(),
   remote: new Map(),
   listeners: new Set<() => void>(),
-  profiles: [] as { id: string; name: string; sessionId: string }[],
+  profiles: [] as { id: string; name: string; sessionId: string; lastMessagePreview?: string | null; lastMessageRole?: string | null; lastMessageAt?: number | null }[],
   unread: {} as Record<string, number>,
-  remoteBots: [] as Pick<RemoteBot, 'id' | 'name' | 'sessionId' | 'deviceId' | 'lastReplyAt' | 'readAt'>[],
+  remoteBots: [] as Pick<RemoteBot, 'id' | 'name' | 'sessionId' | 'deviceId' | 'lastReplyAt' | 'readAt' | 'preview'>[],
   cloud: { enabled: false, selfDeviceId: null, humanActorId: null, actors: [], demotedBotIds: [] as string[] },
 }));
 vi.mock('@/features/bots/useCompanionLiveCatState', () => ({
@@ -162,11 +162,19 @@ describe('primary sidebar to desktop cat', () => {
         catMiniPublish: (_owner: unknown, rows: MiniSidebarRow[]) => { latest = rows; },
       },
     });
-    stores.profiles = [{ id: 'bot', name: 'Local buddy', sessionId: 'chat' }];
+    stores.profiles = [{
+      id: 'bot',
+      name: 'Local buddy',
+      sessionId: 'chat',
+      lastMessageRole: 'assistant',
+      lastMessagePreview: '**本机伙伴**已完成检查，见 [报告](https://example.com/r)',
+      lastMessageAt: 180,
+    }];
     stores.unread = { bot: 1 };
     stores.remoteBots = [{
       id: 'bot', deviceId: 'laptop', name: 'Remote buddy', sessionId: 'chat',
       lastReplyAt: 200, readAt: 100,
+      preview: '### 远端回复\n![图](cindy-media://blobs/x.png) 已同步更新到最新构建',
     }];
     const sessions = ['chat', 'task'].map(id => ({
       id, status: 'active', title: id, updatedAt: '2026-01-01',
@@ -182,6 +190,8 @@ describe('primary sidebar to desktop cat', () => {
     const unreadKeys = () => miniTodos(latest).unread.map(row => row.sessionId);
     try {
       await waitFor(() => expect(unreadKeys()).toEqual([miniKey('chat'), miniKey('chat', 'laptop')]));
+      expect(latest.find(row => row.sessionId === miniKey('chat'))?.preview).toBe('本机伙伴已完成检查，见 报告');
+      expect(latest.find(row => row.sessionId === miniKey('chat', 'laptop'))?.preview).toBe('远端回复 已同步更新到最新构建');
       expect(latest.find(row => row.id === 'chat')?.cat).toBe('listening');
       expect(latest.find(row => row.id === 'task')).toMatchObject({ phase: 'completed', unread: false });
 

@@ -105,7 +105,12 @@ export interface LiquidDragState {
   /** Previous frame velocity for acceleration / jerk detection. */
   prevVelX: number;
   prevVelY: number;
-  /** Last reliable travel unit direction. */
+  /** Low-pass filtered inertial acceleration (su/s²) so single-frame OS polling jitter never false-triggers. */
+  accX: number;
+  accY: number;
+  /** Continuous inertial surface-tension breach envelope [0..1] (strictly 0 during steady/slow drags). */
+  liquidEnergy: number;
+  /** Last reliable travel / inertial impulse unit direction. */
   axisX: number;
   axisY: number;
   /** Snappy elastic body stretch/squash spring (positive = streamline stretch, negative = impact squash). */
@@ -155,19 +160,25 @@ export const DROP1_BASE_R = 0.112;
 export const DROP2_BASE_R = 0.064;
 
 /**
- * Two-tier Disney drag speed thresholds (shader units/sec; 1 su/s ≈ 54.72 CSS px/s at 76px pet):
- * - Below LIQUID_ONSET_SPEED (~740 px/s): everyday soft weighted carry (pure round plush cat with
- *   pendulum lag & soft jelly cushion — strictly ZERO teardrop taper and ZERO detached droplets).
- * - Above LIQUID_ONSET_SPEED -> LIQUID_FULL_SPEED (~740..1200 px/s): C1-smooth ramp into
- *   hydrodynamic streamline, crisp Plateau-Rayleigh pinch-off, and Fast-In snap-back.
+ * High-threshold inertia / acceleration-driven Disney drag constants
+ * (shader units; 1 su = 54.72 CSS px at 76px pet):
+ *
+ * Physics principle: surface tension is broken by INERTIAL FORCE (F = -m * a), NOT gentle
+ * constant-velocity motion!
+ * - Slow, medium, and steady constant-velocity drags (even brisk glides up to ~1,500 px/s with
+ *   smooth acceleration < ACCEL_LIQUID_ONSET) keep liquidEnergy === 0 -> pure plump round plush
+ *   cat with weighted pendulum sway, ZERO teardrop taper, and ZERO detached droplets.
+ * - Sudden high-acceleration whips, flicks, or sharp direction reversals (sustained |dv/dt| above
+ *   ACCEL_LIQUID_ONSET / ACCEL_DETACH1 with real momentum >= INERTIA_MIN_SPEED), or extreme sprints
+ *   above EXTREME_FLING_SPEED (~1,750 px/s), cleanly breach surface tension -> sleek streamline,
+ *   crisp Plateau-Rayleigh pinch-off (k -> 0), and explosive Fast-In snap-back!
  */
-export const LIQUID_ONSET_SPEED = 13.5; // ~740 px/s: strictly zero waterdrop/teardrop below this
-const LIQUID_FULL_SPEED = 22.0; // ~1200 px/s: full hydrodynamic streamline
-export const DETACH1_SPEED = 15.5; // ~850 px/s: high-speed fling detaches primary ink drop
-const DETACH1_ACCEL = 145.0; // sharp high-speed whip/flick or hard brake
-const DETACH2_SPEED = 20.5; // ~1120 px/s: energetic sprint spawns rhythmic 2nd micro-drop
-const DETACH2_ACCEL = 200.0;
-const ACCEL_DETACH_MIN_SPEED = 12.5; // ~685 px/s floor so slow/everyday moves never shed drops
+export const INERTIA_MIN_SPEED = 17.5; // ~960 px/s floor so slow/everyday moves & OS jitter never trigger
+export const ACCEL_LIQUID_ONSET = 145.0; // ~7,930 px/s² sustained inertial acceleration onset
+export const ACCEL_DETACH1 = 175.0; // ~9,580 px/s² crisp whip / sharp reversal detaches primary ink drop
+export const ACCEL_DETACH2 = 245.0; // ~13,400 px/s² violent whip / reversal spawns 2nd micro-drop
+export const EXTREME_FLING_SPEED = 32.0; // ~1,750 px/s extreme sprint aerodynamic shear floor
+export const EXTREME_DROP2_SPEED = 40.0; // ~2,190 px/s extreme sprint 2nd micro-drop
 
 /** Approximate cat body radius along the trailing silhouette. */
 const BODY_SURFACE_R = 0.415;
@@ -206,6 +217,9 @@ export function createLiquidDragState(): LiquidDragState {
     velY: 0,
     prevVelX: 0,
     prevVelY: 0,
+    accX: 0,
+    accY: 0,
+    liquidEnergy: 0,
     axisX: 1,
     axisY: 0,
     stretch: 0,
@@ -311,8 +325,10 @@ export function stepLiquidDrag(
   const ivx = instMag > maxInst ? (instVelX / instMag) * maxInst : instVelX;
   const ivy = instMag > maxInst ? (instVelY / instMag) * maxInst : instVelY;
 
-  // Frame-coherent velocity filter: ultra-fast response on acceleration & immediate braking on stop.
-  const velTau = dragging && instMag > 0.25 ? 0.022 : 0.016;
+  // Frame-coherent velocity + smoothed inertial acceleration filter:
+  // Keeps a uniform velocity tau while dragging so 1-frame Windows pointermove coalescing gaps
+  // (dx=0 followed by 2*dx) cancel cleanly instead of producing fake acceleration spikes.
+  const velTau = dragging ? 0.042 : 0.018;
   const velAlpha = 1 - Math.exp(-dt / velTau);
   st.prevVelX = st.velX;
   st.prevVelY = st.velY;
@@ -322,22 +338,29 @@ export function stepLiquidDrag(
   const prevSpeed = Math.hypot(st.prevVelX, st.prevVelY);
   const speed = Math.hypot(st.velX, st.velY);
   const peakSpeed = Math.max(speed, prevSpeed);
-  const accX = !wasDragging && dragging ? 0 : dt > 1e-4 ? (st.velX - st.prevVelX) / dt : 0;
-  const accY = !wasDragging && dragging ? 0 : dt > 1e-4 ? (st.velY - st.prevVelY) / dt : 0;
+  const rawAccX = !wasDragging && dragging ? 0 : dt > 1e-4 ? (st.velX - st.prevVelX) / dt : 0;
+  const rawAccY = !wasDragging && dragging ? 0 : dt > 1e-4 ? (st.velY - st.prevVelY) / dt : 0;
+  const accAlpha = 1 - Math.exp(-dt / (dragging ? 0.055 : 0.022));
+  st.accX += (rawAccX - st.accX) * accAlpha;
+  st.accY += (rawAccY - st.accY) * accAlpha;
+  const accX = st.accX;
+  const accY = st.accY;
   const accMag = Math.hypot(accX, accY);
 
   // Gentle pickup breath when first lifted by the top.
   if (!wasDragging && dragging) {
     st.liftVel += 1.4;
+    st.accX = 0;
+    st.accY = 0;
   }
 
-  // Release settle pulse: soft plush vertical cushion on gentle set-down; high-speed tosses also
-  // whip any airborne droplets home and transfer forward momentum squash.
+  // Release settle pulse: soft plush vertical cushion on everyday set-down; only genuine high-energy
+  // whips / tosses throw a quick forward inertial bead and directional landing squash.
   if (wasDragging && !dragging) {
     st.liftVel -= 2.6 + Math.min(2.0, speed * 0.065);
-    if (st.drop1.phase === 'idle' && speed >= DETACH1_SPEED) {
-      // High-speed toss release: inertia briefly throws a small droplet forward in the throw direction,
-      // then whips it right back home!
+    const highEnergyRelease = speed >= EXTREME_FLING_SPEED * 0.82 || (st.liquidEnergy >= 0.30 && speed >= INERTIA_MIN_SPEED);
+    if (st.drop1.phase === 'idle' && highEnergyRelease) {
+      // High-energy toss release: forward inertia briefly throws a small droplet ahead, then whips it home!
       const ux = st.velX / Math.max(speed, 1e-4);
       const uy = st.velY / Math.max(speed, 1e-4);
       launchDroplet(st.drop1, ux, uy, clamp(5.8 + speed * 0.16, 5.8, 10.2), 0);
@@ -354,21 +377,22 @@ export function stepLiquidDrag(
         st.drop2.age = 0;
       }
     }
-    if (speed > LIQUID_ONSET_SPEED) {
-      // Forward momentum squash only on high-speed fling landings (slow set-down stays plump & round).
-      const ux = st.velX / speed;
-      const uy = st.velY / speed;
+    if (highEnergyRelease) {
+      // Forward momentum squash ONLY after high-energy fling/whip releases (everyday set-down stays plump & round).
+      const ux = st.velX / Math.max(speed, 1e-4);
+      const uy = st.velY / Math.max(speed, 1e-4);
       st.impactAxisX = ux;
       st.impactAxisY = uy;
-      st.impactWeight = Math.max(st.impactWeight, clamp((speed - LIQUID_ONSET_SPEED) / 20, 0.2, 0.65));
-      st.stretchVel = Math.max(st.stretchVel - clamp((speed - LIQUID_ONSET_SPEED) * 0.14, 0.8, 2.8), -4.5);
+      st.impactWeight = Math.max(st.impactWeight, clamp(st.liquidEnergy * 0.65, 0.22, 0.65));
+      st.stretchVel = Math.max(st.stretchVel - clamp(speed * 0.085, 0.9, 2.8), -4.5);
     }
   }
 
-  // Update reliable travel axis when moving clearly.
+  // Update reliable travel / inertial axis when moving clearly.
   if (speed > 1.2) {
-    const tx = st.velX / speed;
-    const ty = st.velY / speed;
+    const useAccAxis = dragging && peakSpeed >= INERTIA_MIN_SPEED && accMag >= ACCEL_LIQUID_ONSET;
+    const tx = useAccAxis ? accX / accMag : st.velX / speed;
+    const ty = useAccAxis ? accY / accMag : st.velY / speed;
     const axisAlpha = 1 - Math.exp(-dt * 26);
     const nx = st.axisX + (tx - st.axisX) * axisAlpha;
     const ny = st.axisY + (ty - st.axisY) * axisAlpha;
@@ -382,84 +406,103 @@ export function stepLiquidDrag(
     }
   }
 
-  // Check droplet detachment conditions (high speed or sharp whip/brake jerk).
+  // Check droplet detachment conditions:
+  // PRIMARY DRIVER = high inertial acceleration (sudden whip, flick, or sharp direction reversal
+  // with real momentum >= INERTIA_MIN_SPEED). Steady constant-speed drags stay strictly intact
+  // unless crossing the extreme sprint aerodynamic ceiling (EXTREME_FLING_SPEED).
   const stepImpactsBefore = st.totalImpacts;
   if (dragging) {
-    // Inertial throw direction is opposite to velocity during sustained fast fling,
-    // or opposite to acceleration during a sudden whip/brake!
     let throwX = 0;
     let throwY = 0;
     let energy = 0;
-    if (speed >= DETACH1_SPEED) {
-      throwX = -st.velX / speed;
-      throwY = -st.velY / speed;
-      energy = clamp((speed - DETACH1_SPEED) / 24, 0.15, 1.0);
+    if (peakSpeed >= INERTIA_MIN_SPEED && accMag >= ACCEL_DETACH1) {
+      throwX = -accX / accMag;
+      throwY = -accY / accMag;
+      energy = clamp((accMag - ACCEL_DETACH1) / 145, 0.22, 1.0);
     }
-    if (peakSpeed >= ACCEL_DETACH_MIN_SPEED && accMag >= DETACH1_ACCEL) {
-      const ax = -accX / accMag;
-      const ay = -accY / accMag;
-      const accE = clamp((accMag - DETACH1_ACCEL) / 140, 0.2, 1.0);
-      if (accE > energy) {
-        throwX = ax;
-        throwY = ay;
-        energy = accE;
+    if (speed >= EXTREME_FLING_SPEED) {
+      const spdE = clamp((speed - EXTREME_FLING_SPEED) / 22, 0.22, 1.0);
+      if (spdE > energy) {
+        throwX = -st.velX / speed;
+        throwY = -st.velY / speed;
+        energy = spdE;
       }
     }
 
-    if (energy > 0 && st.drop1.phase === 'idle' && (st.drop1.cooldown <= 0 || (peakSpeed >= ACCEL_DETACH_MIN_SPEED && accMag >= DETACH1_ACCEL * 1.35))) {
-      const launchV = clamp(7.4 + energy * 5.2, 7.4, 12.6);
+    if (
+      energy > 0 &&
+      st.drop1.phase === 'idle' &&
+      (st.drop1.cooldown <= 0 || (peakSpeed >= INERTIA_MIN_SPEED && accMag >= ACCEL_DETACH1 * 1.45))
+    ) {
+      const launchV = clamp(7.8 + energy * 5.0, 7.8, 12.8);
       // Slight cross-acceleration curvature gives a lively Disney arc instead of a rigid rail.
       const cross = (st.velX * accY - st.velY * accX) / Math.max(speed * accMag, 1);
       const curveAngle = clamp(cross * 0.18, -0.16, 0.16);
       launchDroplet(st.drop1, throwX, throwY, launchV, curveAngle);
-      st.drop1.maxFlight = clamp(0.27 + energy * 0.08, 0.27, 0.35);
+      st.drop1.maxFlight = clamp(0.26 + energy * 0.08, 0.26, 0.34);
       st.arcSign = -st.arcSign;
     }
 
-    // Secondary micro-drop launches on higher speed / sharper whips with a rhythmic offset arc.
+    // Secondary micro-drop launches on violent whip / sharp reversal or extreme sprint with rhythmic offset arc.
     const wantDrop2 =
-      (speed >= DETACH2_SPEED || (peakSpeed >= ACCEL_DETACH_MIN_SPEED && accMag >= DETACH2_ACCEL)) &&
+      ((peakSpeed >= INERTIA_MIN_SPEED && accMag >= ACCEL_DETACH2) || speed >= EXTREME_DROP2_SPEED) &&
       st.drop2.phase === 'idle' &&
       st.drop2.cooldown <= 0 &&
       st.drop1.phase !== 'idle' &&
       st.drop1.age >= 0.025;
 
     if (wantDrop2 && (throwX !== 0 || throwY !== 0)) {
-      const e2 = clamp(Math.max((speed - DETACH2_SPEED) / 26, (accMag - DETACH2_ACCEL) / 150), 0.15, 1.0);
+      const e2 = clamp(
+        Math.max((accMag - ACCEL_DETACH2) / 150, (speed - EXTREME_DROP2_SPEED) / 22),
+        0.18,
+        1.0,
+      );
       const offsetRad = st.arcSign * (0.26 + 0.14 * e2);
-      const launchV2 = clamp(8.2 + e2 * 5.4, 8.2, 13.6);
+      const launchV2 = clamp(8.4 + e2 * 5.2, 8.4, 13.6);
       launchDroplet(st.drop2, throwX, throwY, launchV2, offsetRad);
-      st.drop2.maxFlight = clamp(0.32 + e2 * 0.08, 0.32, 0.40);
+      st.drop2.maxFlight = clamp(0.30 + e2 * 0.08, 0.30, 0.38);
     }
   }
 
-  // Fixed-substep physics integration for springs, droplets, and ripples.
+  // Fixed-substep physics integration for inertial energy, springs, droplets, and ripples.
   const substeps = Math.min(MAX_SUBSTEPS, Math.max(1, Math.ceil(dt / MAX_SUBSTEP)));
   const h = dt / substeps;
 
-  // Two-tier smooth speed blend:
-  // - speed <= LIQUID_ONSET_SPEED (~740 px/s): highSpeedBlend === 0 -> strictly ZERO teardrop taper
-  //   and ZERO axial waterdrop stretch; pure soft weighted plush carry with pendulum follow-through!
-  // - speed in [LIQUID_ONSET_SPEED..LIQUID_FULL_SPEED]: C1-smooth ramp into hydrodynamic liquid fling.
-  const highSpeedBlend = dragging ? smoothstep(LIQUID_ONSET_SPEED, LIQUID_FULL_SPEED, speed) : 0;
-  const speedNorm = dragging
-    ? Math.pow(clamp((speed - LIQUID_ONSET_SPEED) / 22.0, 0, 1), 0.82)
-    : 0;
-  const targetStretch = dragging ? 0.26 * highSpeedBlend * (0.28 + 0.72 * speedNorm) : 0;
-  const targetTaper = dragging ? smoothstep(LIQUID_ONSET_SPEED, 26.5, speed) : 0;
-  const targetLift = dragging ? 1.0 : 0.0;
-  const swayTargetX = dragging
-    ? clamp(st.velX / 11.5, -1.0, 1.0) * (1 - 0.55 * highSpeedBlend)
-    : 0;
-  const swayTargetY = dragging
-    ? clamp(st.velY / 13.0, -1.0, 1.0) * (1 - 0.75 * highSpeedBlend)
-    : 0;
+  // Inertial surface-tension breach drive [0..1]:
+  // Strictly 0 for all slow, medium, and steady constant-velocity drags!
+  const accelDrive =
+    dragging && peakSpeed >= INERTIA_MIN_SPEED && accMag > ACCEL_LIQUID_ONSET
+      ? smoothstep(ACCEL_LIQUID_ONSET, 310.0, accMag) *
+        smoothstep(INERTIA_MIN_SPEED - 1.5, INERTIA_MIN_SPEED + 4.5, peakSpeed)
+      : 0;
+  const sprintDrive = dragging && speed > EXTREME_FLING_SPEED ? smoothstep(EXTREME_FLING_SPEED, 48.0, speed) : 0;
+  const energyDrive = Math.max(accelDrive, sprintDrive);
 
   // Determine whether deceleration / sharp direction reversal should snap airborne drops right back!
-  const decelDot = speed > 1.0 ? (st.velX * accX + st.velY * accY) / speed : 0;
+  const decelDot = speed > 1.0 ? (st.velX * rawAccX + st.velY * rawAccY) / speed : 0;
   const hardBraking = !dragging || speed < 5.5 || decelDot < -28.0;
+  const targetLift = dragging ? 1.0 : 0.0;
 
   for (let s = 0; s < substeps; s++) {
+    // 0. Inertial liquidEnergy integrator (smoothly charges on high-accel whip, decays briskly on steady glide/stop)
+    if (energyDrive > st.liquidEnergy) {
+      st.liquidEnergy += (energyDrive - st.liquidEnergy) * (1 - Math.exp(-h * 14.0));
+    } else {
+      const decayRate = dragging ? 4.8 : 7.5;
+      st.liquidEnergy *= Math.exp(-h * decayRate);
+      if (st.liquidEnergy < 0.002 && energyDrive === 0) st.liquidEnergy = 0;
+    }
+
+    const liquidBlend = st.liquidEnergy;
+    const targetStretch = dragging && liquidBlend > 0 ? 0.26 * liquidBlend : 0;
+    const targetTaper = dragging && liquidBlend > 0 ? smoothstep(0.08, 0.72, liquidBlend) : 0;
+    const swayTargetX = dragging
+      ? clamp(st.velX / 13.5, -1.0, 1.0) * (1 - 0.55 * liquidBlend)
+      : 0;
+    const swayTargetY = dragging
+      ? clamp(st.velY / 14.5, -1.0, 1.0) * (1 - 0.75 * liquidBlend)
+      : 0;
+
     // 1. Main body elastic stretch/squash spring (fast, energetic, decisive settle: omega=25, zeta=0.47)
     const stOmega = 25.0;
     const stZeta = 0.47;
@@ -467,9 +510,9 @@ export function stepLiquidDrag(
     st.stretchVel += stAcc * h;
     st.stretch = clamp(st.stretch + st.stretchVel * h, -0.155, 0.28);
 
-    // Taper eases in smoothly across the onset transition and drops briskly on impact squash or slow carry
+    // Taper eases in smoothly when liquidEnergy breaches threshold and drops briskly on impact/steady glide
     const taperTarget = st.stretch > 0.015 ? targetTaper * smoothstep(0.015, 0.18, st.stretch) : 0;
-    const taperRate = taperTarget > st.taper ? 9.5 : 26.0;
+    const taperRate = taperTarget > st.taper ? 10.5 : 26.0;
     st.taper += (taperTarget - st.taper) * (1 - Math.exp(-h * taperRate));
 
     // Decay impact axis dominance smoothly once squash rebound finishes
@@ -499,10 +542,10 @@ export function stepLiquidDrag(
 
     // 5. Soft phase-lagging collar spring (gently bounded so collar hugs chin cleanly)
     const colTargetX = dragging
-      ? clamp(-st.swayX * 0.020 * (1 - highSpeedBlend) - st.velX * 0.0022 * highSpeedBlend, -0.044, 0.044)
+      ? clamp(-st.swayX * 0.020 * (1 - liquidBlend) - st.velX * 0.0020 * liquidBlend, -0.044, 0.044)
       : 0;
     const colTargetY = dragging
-      ? clamp(-st.swayY * 0.014 * (1 - highSpeedBlend) - st.velY * 0.0020 * highSpeedBlend - 0.008, -0.042, 0.026)
+      ? clamp(-st.swayY * 0.014 * (1 - liquidBlend) - st.velY * 0.0018 * liquidBlend - 0.008, -0.042, 0.026)
       : 0;
     const colOmega = 15.0;
     const colZeta = 0.48;
@@ -515,6 +558,8 @@ export function stepLiquidDrag(
     stepOneDroplet(st, st.drop1, h, hardBraking, 1.0, false);
     stepOneDroplet(st, st.drop2, h, hardBraking, 0.52, st.drop1.phase === 'snap' && st.drop1.age < 0.052);
   }
+
+  const highSpeedBlend = st.liquidEnergy;
 
   // Compute exact capillary ripple waveform (signed dimple-rebound oscillation)
   const rippleAmp =
@@ -539,6 +584,7 @@ export function stepLiquidDrag(
   const isQuiet =
     !dragging &&
     speed < 0.04 &&
+    st.liquidEnergy < 0.002 &&
     Math.abs(st.stretch) < 0.0015 &&
     Math.abs(st.stretchVel) < 0.01 &&
     Math.abs(st.lift) < 0.0015 &&
@@ -554,6 +600,9 @@ export function stepLiquidDrag(
   if (isQuiet) {
     st.velX = 0;
     st.velY = 0;
+    st.accX = 0;
+    st.accY = 0;
+    st.liquidEnergy = 0;
     st.stretch = 0;
     st.stretchVel = 0;
     st.taper = 0;
@@ -598,7 +647,7 @@ export function stepLiquidDrag(
   const carryShear = isQuiet ? 0 : clamp(st.swayX * 0.092 * (1 - highSpeedBlend), -0.095, 0.095);
   const gazeBiasX = dragging ? clamp(st.velX / 20, -0.58, 0.58) : 0;
   const gazeBiasY = dragging ? clamp(st.velY / 20, -0.45, 0.45) : 0;
-  const eyeBoost = dragging ? smoothstep(LIQUID_ONSET_SPEED, 28.0, speed) * 0.07 : 0;
+  const eyeBoost = dragging ? st.liquidEnergy * 0.07 : 0;
   const earWindX = clamp(
     st.swayX * 0.85 * (1 - highSpeedBlend) + st.velX * 0.14 * highSpeedBlend - st.collarVX * 0.50,
     -3.5,
@@ -686,7 +735,7 @@ function stepOneDroplet(
     // Gentle inertial carry while the cat is flying fast away from the droplet so it trails
     // cleanly in open air at crisp separation, rather than collapsing mid-fling.
     const catSpeed = Math.hypot(st.velX, st.velY);
-    if (st.dragging && catSpeed > LIQUID_ONSET_SPEED * 0.85 && drop.age < drop.maxFlight * 0.85 && dist < drop.maxDist * 0.94) {
+    if (st.dragging && (st.liquidEnergy > 0.15 || catSpeed > EXTREME_FLING_SPEED * 0.8) && drop.age < drop.maxFlight * 0.85 && dist < drop.maxDist * 0.94) {
       const awayDot = -(st.velX * radX + st.velY * radY) / catSpeed;
       if (awayDot > 0.2) {
         const carry = clamp(catSpeed * 0.34 * awayDot, 0, 9.0);
@@ -750,7 +799,7 @@ function stepOneDroplet(
     // reaching apex when not in sustained fast flight, or exceeding maxFlight.
     const catTowardDrop = st.velX * radX + st.velY * radY;
     const reversed = catTowardDrop > 4.0 && drop.age > 0.032;
-    const cruisingFast = st.dragging && !hardBraking && !reversed && catSpeed > DETACH1_SPEED;
+    const cruisingFast = st.dragging && !hardBraking && !reversed && (st.liquidEnergy > 0.25 || catSpeed > EXTREME_FLING_SPEED * 0.85);
     const reachedApex = !cruisingFast && drop.age >= 0.05 && radialVel <= 0.45 && newDist >= 0.56;
     const shouldSnap =
       !staggerHold &&

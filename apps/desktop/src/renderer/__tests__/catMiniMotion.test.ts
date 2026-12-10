@@ -17,9 +17,11 @@ describe('desktop cat surface geometry', () => {
   });
   it('leaves room for the whole shadow inside the fixed window in every state', () => {
     for (const mode of modes) {
-      const s = islandTarget(mode, 50);
-      expect(s.y + s.h + SHADOW_REACH).toBeLessThanOrEqual(MINI_LAYOUT.height);
-      expect(s.w + 2 * MINI_EDGE).toBeLessThanOrEqual(MINI_LAYOUT.width);
+      for (const rowH of [30, 68]) {
+        const s = islandTarget(mode, 50, rowH);
+        expect(s.y + s.h + SHADOW_REACH).toBeLessThanOrEqual(MINI_LAYOUT.height);
+        expect(s.w + 2 * MINI_EDGE).toBeLessThanOrEqual(MINI_LAYOUT.width);
+      }
     }
     expect(MINI_EDGE).toBeGreaterThanOrEqual(32 - 10);
   });

@@ -60,14 +60,19 @@ export type IslandShape = { w: number; h: number; r: number; y: number; o: numbe
 export const ISLAND_Y = 134;
 export const REST_Y = 128;
 export const BAR_H = 40;
+export const TODO_W = 304;
 export const TODO_ROW = 30;
+export const TODO_UNREAD_ROW = 68;
 export const TODO_VISIBLE_ROWS = 5;
+/** Keeps full 34px soft-shadow reach inside the fixed 380px window (134 + 212 + 34 = 380). */
+export const TODO_MAX_H = 212;
+const TODO_CHROME_H = BAR_H + 4 + 32 + 8;
 
 /**
  * Target geometry of the one morphing surface for every state. The bar is a full capsule
  * (radius = h/2); the list keeps the same surface and only grows downward with a softer corner.
  */
-export function islandTarget(mode: IslandMode, rows: number): IslandShape {
+export function islandTarget(mode: IslandMode, rows: number, rowHeight = TODO_ROW): IslandShape {
   switch (mode) {
     case 'hidden':
       return { w: 22, h: 6, r: 3, y: REST_Y - 6, o: 0 };
@@ -77,8 +82,8 @@ export function islandTarget(mode: IslandMode, rows: number): IslandShape {
       return { w: 124, h: BAR_H, r: 20, y: ISLAND_Y, o: 1 };
     case 'todos': {
       const visible = Math.max(1, Math.min(TODO_VISIBLE_ROWS, rows));
-      const h = BAR_H + 6 + 30 + visible * TODO_ROW + 10;
-      return { w: 276, h: Math.min(206, h), r: 20, y: ISLAND_Y, o: 1 };
+      const listH = rows > 0 ? visible * rowHeight + Math.max(0, visible - 1) * 2 : TODO_ROW;
+      return { w: TODO_W, h: Math.min(TODO_MAX_H, TODO_CHROME_H + listH), r: 20, y: ISLAND_Y, o: 1 };
     }
     case 'write':
       return { w: 304, h: 44, r: 22, y: ISLAND_Y, o: 1 };

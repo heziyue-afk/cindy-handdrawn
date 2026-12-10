@@ -6,7 +6,7 @@ import {
   setDesktopCatAway,
 } from '@/features/bots/desktopCatHome';
 import type { Session } from '@/lib/ccAgent.types';
-import type { MiniSidebarRow } from '../../../../shared/catMini';
+import { formatMiniUnreadSummary, type MiniSidebarRow } from '../../../../shared/catMini';
 import {
   getDataOwnerGeneration,
   subscribeDataOwnerGeneration,
@@ -114,16 +114,30 @@ function PublishSidebar({
     const companions = new Map(miniCompanions().map(({ key, name }) => [key, name]));
     // Reply unread state can outlive the corresponding cat expression (e.g. while typing).
     const unreadCompanions = new Map<string, string>();
+    const companionPreviews = new Map<string, string>();
+    const companionActivityAt = new Map<string, number>();
     for (const profile of profiles) {
       const id = canonicalBotSessionId(profile);
-      if (id && (unreadByBot[profile.id] ?? 0) > 0 && !companionCopyIsReadOnly(cloud, profile.id)) {
-        unreadCompanions.set(miniKey(id), profile.name);
+      if (!id || companionCopyIsReadOnly(cloud, profile.id)) continue;
+      const key = miniKey(id);
+      const isUnread = (unreadByBot[profile.id] ?? 0) > 0;
+      if (isUnread) unreadCompanions.set(key, profile.name);
+      const rawReply =
+        profile.lastMessageRole === 'assistant' || isUnread ? profile.lastMessagePreview : null;
+      const summary = formatMiniUnreadSummary(rawReply);
+      if (summary) companionPreviews.set(key, summary);
+      if (typeof profile.lastMessageAt === 'number' && profile.lastMessageAt > 0) {
+        companionActivityAt.set(key, profile.lastMessageAt);
       }
     }
     for (const bot of cloudRemoteBots(cloud, remoteBots)) {
-      if (bot.sessionId && isRemoteBotUnread(bot)) {
-        unreadCompanions.set(miniKey(bot.sessionId, bot.deviceId), bot.name);
-      }
+      if (!bot.sessionId) continue;
+      const key = miniKey(bot.sessionId, bot.deviceId);
+      if (isRemoteBotUnread(bot)) unreadCompanions.set(key, bot.name);
+      const summary = formatMiniUnreadSummary(bot.preview);
+      if (summary) companionPreviews.set(key, summary);
+      const at = bot.lastReplyAt ?? bot.activityAt;
+      if (typeof at === 'number' && at > 0) companionActivityAt.set(key, at);
     }
     for (const [key, name] of unreadCompanions) companions.set(key, name);
     const lampContext = {
@@ -176,12 +190,13 @@ function PublishSidebar({
             activity: { phase, workingPhase: phase === 'running' ? live?.workingPhase : undefined },
             typingActive: typingIds.has(id),
           }),
-        preview: session.preview ?? '',
+        preview: companionPreviews.get(key) || formatMiniUnreadSummary(session.preview),
         compactDetail: live?.compactDetail || '',
-        lastActivityAt:
-          (!device && localActivities.get(id)?.lastActivityAtMs) ||
-          Date.parse(session.updatedAt) ||
-          0,
+        lastActivityAt: Math.max(
+          (!device && localActivities.get(id)?.lastActivityAtMs) || 0,
+          Date.parse(session.updatedAt) || 0,
+          companionActivityAt.get(key) || 0,
+        ),
         current: id === viewed,
         rowStatus: status,
       });
@@ -213,8 +228,9 @@ function PublishSidebar({
         cat,
         phase,
         rowStatus: cat,
+        preview: companionPreviews.get(key) ?? '',
         compactDetail: '',
-        lastActivityAt: 0,
+        lastActivityAt: companionActivityAt.get(key) ?? 0,
       });
     }
     rows.sort(

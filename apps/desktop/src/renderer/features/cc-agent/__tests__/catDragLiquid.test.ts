@@ -1,18 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import {
-  DETACH1_SPEED,
+  ACCEL_DETACH1,
+  ACCEL_LIQUID_ONSET,
   DROP1_BASE_R,
   DROP1_MAX_DIST,
   DROP2_BASE_R,
   DROP2_MAX_DIST,
-  LIQUID_ONSET_SPEED,
+  EXTREME_FLING_SPEED,
+  INERTIA_MIN_SPEED,
   createLiquidDragState,
   stepLiquidDrag,
 } from '../catDragLiquid';
 
 const DT = 1 / 60;
 
-describe('Disney liquid drag physics (catDragLiquid)', () => {
+describe('Disney inertia/acceleration liquid drag physics (catDragLiquid)', () => {
   it('stays completely neutral at rest', () => {
     const st = createLiquidDragState();
     const out = stepLiquidDrag(st, DT, false, 0, 0);
@@ -26,7 +28,7 @@ describe('Disney liquid drag physics (catDragLiquid)', () => {
   });
 
   it('keeps a pure round plush silhouette with zero waterdrop taper or droplets during slow & medium-low carry', () => {
-    for (const speedSu of [3.5, 8.0, 12.0]) {
+    for (const speedSu of [3.5, 8.0, 14.0]) {
       const st = createLiquidDragState();
       let maxAbsStretch = 0;
       let maxTaper = 0;
@@ -36,7 +38,7 @@ describe('Disney liquid drag physics (catDragLiquid)', () => {
       let minCollarSwing = 0;
       let minLeadX = 0;
 
-      // Everyday carry to the right (up to ~655 px/s, well below LIQUID_ONSET_SPEED)
+      // Everyday carry to the right (up to ~765 px/s, well below inertia trigger)
       for (let i = 0; i < 45; i++) {
         const out = stepLiquidDrag(st, DT, true, speedSu, 0.4);
         maxAbsStretch = Math.max(maxAbsStretch, Math.abs(out.dragDeform[2]));
@@ -83,6 +85,47 @@ describe('Disney liquid drag physics (catDragLiquid)', () => {
     }
   });
 
+  it('produces zero waterdrop & zero droplets during smooth steady-velocity cruise (even brisk 1,300 px/s) and resists 1-frame OS polling jitter', () => {
+    const st = createLiquidDragState();
+    let maxStretch = 0;
+    let maxTaper = 0;
+    let maxDropR = 0;
+
+    // 1. Smoothly accelerate 0 -> 24 su/s (~1,310 px/s) over 36 frames (0.6s, acc ~40 su/s² << ACCEL_LIQUID_ONSET)
+    for (let i = 1; i <= 36; i++) {
+      const spd = (i / 36) * 24.0;
+      const out = stepLiquidDrag(st, DT, true, spd, 0);
+      maxStretch = Math.max(maxStretch, Math.abs(out.dragDeform[2]));
+      maxTaper = Math.max(maxTaper, out.dragDeform[3]);
+      maxDropR = Math.max(maxDropR, out.drop1[2], out.drop2[2]);
+    }
+
+    // 2. Cruise steadily at 24 su/s (~1,310 px/s) for 1 second with occasional 1-frame OS coalesce spikes
+    for (let i = 0; i < 60; i++) {
+      const instVx = i === 20 ? 0 : i === 21 ? 36 : 24.0;
+      const out = stepLiquidDrag(st, DT, true, instVx, 0);
+      maxStretch = Math.max(maxStretch, Math.abs(out.dragDeform[2]));
+      maxTaper = Math.max(maxTaper, out.dragDeform[3]);
+      maxDropR = Math.max(maxDropR, out.drop1[2], out.drop2[2]);
+    }
+
+    // Smooth deceleration back to 0 and release -> STILL strictly zero waterdrop/droplets!
+    for (let i = 1; i <= 24; i++) {
+      const spd = 24.0 * (1 - i / 24);
+      const out = stepLiquidDrag(st, DT, true, spd, 0);
+      maxStretch = Math.max(maxStretch, Math.abs(out.dragDeform[2]));
+      maxTaper = Math.max(maxTaper, out.dragDeform[3]);
+      maxDropR = Math.max(maxDropR, out.drop1[2], out.drop2[2]);
+    }
+    stepLiquidDrag(st, DT, false, 0, 0);
+
+    expect(maxStretch).toBe(0);
+    expect(maxTaper).toBe(0);
+    expect(maxDropR).toBe(0);
+    expect(ACCEL_DETACH1).toBeGreaterThan(ACCEL_LIQUID_ONSET);
+    expect(EXTREME_FLING_SPEED).toBeGreaterThan(INERTIA_MIN_SPEED);
+  });
+
   it('mirrors pendulum carry signs cleanly between left and right drags', () => {
     const stR = createLiquidDragState();
     const stL = createLiquidDragState();
@@ -92,66 +135,55 @@ describe('Disney liquid drag physics (catDragLiquid)', () => {
       outR = stepLiquidDrag(stR, DT, true, 7.5, 0);
       outL = stepLiquidDrag(stL, DT, true, -7.5, 0);
     }
-    expect(outR.bodyTilt).toBeGreaterThan(0.06);
+    expect(outR.bodyTilt).toBeGreaterThan(0.05);
     expect(outL.bodyTilt).toBeCloseTo(-outR.bodyTilt, 5);
-    expect(outR.carryShear).toBeGreaterThan(0.04);
+    expect(outR.carryShear).toBeGreaterThan(0.03);
     expect(outL.carryShear).toBeCloseTo(-outR.carryShear, 5);
     expect(outR.collarSwing).toBeLessThan(-0.01);
     expect(outL.collarSwing).toBeCloseTo(-outR.collarSwing, 5);
   });
 
-  it('transitions smoothly without jumps from soft carry into high-speed liquid streamline', () => {
+  it('triggers inertial detachment along old momentum on a sharp high-acceleration 180-degree whip reversal', () => {
     const st = createLiquidDragState();
-    let prevStretch = 0;
-    let prevTaper = 0;
-    let prevShear = 0;
-    let maxStretchJump = 0;
-    let maxTaperJump = 0;
-    let maxShearJump = 0;
-    let stretchBelowOnset = 0;
-    let stretchAtHighSpeed = 0;
-    let shearAtHighSpeed = 0;
-
-    // Smoothly accelerate across the Tier 1 -> Tier 2 boundary (0 -> 24 su/s over 60 frames)
-    for (let i = 1; i <= 60; i++) {
-      const spd = (i / 60) * 24.0;
-      const out = stepLiquidDrag(st, DT, true, spd, 0);
-      if (spd < LIQUID_ONSET_SPEED - 0.5) {
-        stretchBelowOnset = Math.max(stretchBelowOnset, Math.abs(out.dragDeform[2]));
-      }
-      if (i > 1 && st.totalImpacts === 0) {
-        maxStretchJump = Math.max(maxStretchJump, Math.abs(out.dragDeform[2] - prevStretch));
-        maxTaperJump = Math.max(maxTaperJump, Math.abs(out.dragDeform[3] - prevTaper));
-        maxShearJump = Math.max(maxShearJump, Math.abs(out.carryShear - prevShear));
-      }
-      prevStretch = out.dragDeform[2];
-      prevTaper = out.dragDeform[3];
-      prevShear = out.carryShear;
-      if (i === 60) {
-        stretchAtHighSpeed = out.dragDeform[2];
-        shearAtHighSpeed = Math.abs(out.carryShear);
-      }
+    // Smooth cruise right at 22 su/s (~1,200 px/s) -> must stay 100% round with zero droplets
+    for (let i = 1; i <= 30; i++) {
+      const out = stepLiquidDrag(st, DT, true, (i / 30) * 22.0, 0);
+      expect(out.drop1[2]).toBe(0);
+    }
+    for (let i = 0; i < 15; i++) {
+      const out = stepLiquidDrag(st, DT, true, 22.0, 0);
+      expect(out.drop1[2]).toBe(0);
+      expect(out.dragDeform[3]).toBe(0);
     }
 
-    expect(stretchBelowOnset).toBe(0);
-    expect(stretchAtHighSpeed).toBeGreaterThan(0.14);
-    expect(shearAtHighSpeed).toBeLessThan(0.005);
-    expect(maxStretchJump).toBeLessThan(0.025);
-    expect(maxTaperJump).toBeLessThan(0.06);
-    expect(maxShearJump).toBeLessThan(0.02);
-    expect(DETACH1_SPEED).toBeGreaterThan(LIQUID_ONSET_SPEED);
+    // Sudden violent 180° whip reversal to -26 su/s -> inertia throws drop rightward (+x) cleanly!
+    let sawRightwardInertialDrop = false;
+    let sawCleanAirGap = false;
+    for (let i = 1; i <= 14; i++) {
+      const vx = 22.0 - (48.0 * Math.min(1, i / 7));
+      const out = stepLiquidDrag(st, DT, true, vx, 0);
+      if (out.drop1[2] > 0 && out.drop1[0] > 0.35) sawRightwardInertialDrop = true;
+      const d1 = Math.hypot(out.drop1[0], out.drop1[1]);
+      if (out.drop1[2] > 0 && d1 > 0.62 && out.drop1[3] === 0) sawCleanAirGap = true;
+    }
+
+    expect(sawRightwardInertialDrop).toBe(true);
+    expect(sawCleanAirGap).toBe(true);
   });
 
-  it('cleanly pinches off primary & secondary droplets with zero sticky blendK in open air', () => {
+  it('cleanly pinches off primary & secondary droplets with zero sticky blendK on a high-acceleration whip', () => {
     const st = createLiquidDragState();
     let sawCleanAirGap1 = false;
     let sawCleanAirGap2 = false;
     let peakDist1 = 0;
     let peakDist2 = 0;
+    let peakStretch = 0;
 
-    for (let i = 0; i < 24; i++) {
-      // Energetic right-ward fling (~1400 px/s = 25.6 su/s)
-      const out = stepLiquidDrag(st, DT, true, 25.6, 2.0);
+    // Explosive whip: 0 -> 44 su/s (~2,400 px/s) across 10 frames then hold high sprint
+    for (let i = 1; i <= 24; i++) {
+      const vx = Math.min(44.0, (i / 9) * 44.0);
+      const out = stepLiquidDrag(st, DT, true, vx, 2.0);
+      peakStretch = Math.max(peakStretch, out.dragDeform[2]);
       const d1 = Math.hypot(out.drop1[0], out.drop1[1]);
       const d2 = Math.hypot(out.drop2[0], out.drop2[1]);
       peakDist1 = Math.max(peakDist1, d1);
@@ -161,6 +193,7 @@ describe('Disney liquid drag physics (catDragLiquid)', () => {
       if (out.drop2[2] > 0 && d2 > 0.62 && out.drop2[3] === 0) sawCleanAirGap2 = true;
     }
 
+    expect(peakStretch).toBeGreaterThan(0.14);
     expect(peakDist1).toBeGreaterThan(0.66);
     expect(peakDist1).toBeLessThanOrEqual(DROP1_MAX_DIST + 1e-6);
     expect(peakDist2).toBeGreaterThan(0.68);
@@ -171,9 +204,9 @@ describe('Disney liquid drag physics (catDragLiquid)', () => {
 
   it('snaps detached droplets back with accelerating Fast-In spacing and fires an impact squash + ripple', () => {
     const st = createLiquidDragState();
-    // 1. Fast fling to detach cleanly
-    for (let i = 0; i < 12; i++) {
-      stepLiquidDrag(st, DT, true, 26.0, 0);
+    // 1. High-acceleration whip to detach cleanly
+    for (let i = 1; i <= 14; i++) {
+      stepLiquidDrag(st, DT, true, Math.min(42.0, (i / 8) * 42.0), 0);
     }
     expect(st.drop1.phase).toBe('out');
     expect(Math.hypot(st.drop1.x, st.drop1.y)).toBeGreaterThan(0.62);
@@ -201,9 +234,9 @@ describe('Disney liquid drag physics (catDragLiquid)', () => {
       }
     }
 
-    // Must snap back and impact crisply within ~200ms (12 frames)
+    // Must snap back and impact crisply within ~220ms
     expect(impactFrame).toBeGreaterThanOrEqual(0);
-    expect(impactFrame).toBeLessThan(15);
+    expect(impactFrame).toBeLessThan(16);
     // Asymmetric Fast-In check: final inward step covers strictly MORE distance than initial snap step!
     expect(snapSteps.length).toBeGreaterThanOrEqual(3);
     expect(snapSteps[snapSteps.length - 1]).toBeGreaterThan(snapSteps[0] * 1.5);

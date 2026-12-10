@@ -200,4 +200,71 @@ describe('desktop cat composer sends to the companion the player sees', () => {
     });
     await waitFor(() => expect(document.querySelector('main')?.dataset.listen).toBe(''));
   });
+
+  it('renders cleaned unread reply summaries for companions in To Read and keeps multi-item running lists scrollable', async () => {
+    const runningTasks = Array.from({ length: 7 }, (_, i) =>
+      row({
+        id: `run-${i}`,
+        sessionId: JSON.stringify([null, `run-${i}`]),
+        deviceId: undefined,
+        local: true,
+        companion: undefined,
+        title: `正在执行任务 #${i + 1}`,
+        phase: 'running',
+        rowStatus: 'running',
+        cat: 'working',
+      }),
+    );
+    const unreadWithSummary = row({
+      id: 's-remote',
+      sessionId: REMOTE_KEY,
+      companion: '能工智人',
+      title: '能工智人',
+      unread: true,
+      phase: 'completed',
+      preview: '### 已完成\n两项修复均已验证，详见 [实机报告](cindy://session/abc) ![图](cindy-media://blobs/x.png)',
+    });
+    const unreadNoText = row({
+      id: 's-local-empty',
+      sessionId: JSON.stringify([null, 's-local-empty']),
+      deviceId: undefined,
+      local: true,
+      companion: 'Cindy',
+      title: 'Cindy',
+      unread: true,
+      phase: 'completed',
+      preview: '',
+    });
+
+    await act(async () => {
+      for (const l of viewListeners) {
+        l({ ...view, tasks: [...runningTasks, unreadWithSummary, unreadNoText] });
+      }
+    });
+
+    // Open the todo popover
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /待办 9/, hidden: true }));
+    });
+    await waitFor(() => expect(document.querySelector('main')?.dataset.mode).toBe('todos'));
+
+    // Running tab renders all 7 items inside the scrollable .todo-list
+    const runningList = document.querySelector('.todo-list[aria-label="正在处理"]');
+    expect(runningList?.querySelectorAll('.todo-row').length).toBe(7);
+
+    // Switch to To Read tab -> shows cleaned reply summary & graceful fallback
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /待阅读/, hidden: true }));
+    });
+    const unreadList = document.querySelector('.todo-list[aria-label="待阅读"]');
+    const summaries = [...(unreadList?.querySelectorAll('.todo-summary') ?? [])].map((el) => el.textContent);
+    expect(summaries[0]).toBe('已完成 两项修复均已验证，详见 实机报告');
+    expect(summaries[1]).toBe('收到一条新回复');
+
+    // Close popover back to rest
+    await act(async () => {
+      fireEvent.keyDown(window, { key: 'Escape' });
+    });
+    await waitFor(() => expect(document.querySelector('main')?.dataset.mode).toBe('rest'));
+  });
 });

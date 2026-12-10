@@ -248,7 +248,8 @@ sup {
 /* To-do list grows out of the same surface below the bar. */
 .todos {
   top: 44px;
-  width: 276px;
+  bottom: 0;
+  width: 304px;
   padding: 0 8px 8px;
   display: flex;
   flex-direction: column;
@@ -296,14 +297,33 @@ sup {
   font-variant-numeric: tabular-nums;
 }
 .todo-list {
-  max-height: 150px;
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
   overflow-y: auto;
   overflow-x: hidden;
   overscroll-behavior: contain;
+  padding-right: 2px;
   scrollbar-width: thin;
   scrollbar-color: var(--divider) transparent;
 }
+.todo-list::-webkit-scrollbar {
+  width: 4px;
+}
+.todo-list::-webkit-scrollbar-track {
+  background: transparent;
+}
+.todo-list::-webkit-scrollbar-thumb {
+  background: var(--divider);
+  border-radius: 999px;
+}
+.todo-list::-webkit-scrollbar-thumb:hover {
+  background: var(--muted);
+}
 .todo-row {
+  flex: none;
   width: 100%;
   height: 30px;
   padding: 0 10px;
@@ -320,6 +340,37 @@ sup {
     background-color 140ms ease,
     opacity 220ms ease,
     transform 320ms var(--ease);
+}
+.todo-row.todo-row-unread {
+  height: auto;
+  min-height: 54px;
+  padding: 7px 10px;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 3px;
+}
+.todo-row-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.todo-row-unread .subject {
+  font-weight: 600;
+  font-size: 12.5px;
+  line-height: 1.3;
+}
+.todo-summary {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  padding-left: 14px;
+  padding-right: 12px;
+  color: var(--muted);
+  font-size: 11.5px;
+  line-height: 1.38;
+  word-break: break-word;
 }
 .todos[data-active='true'] .todo-row {
   opacity: 1;

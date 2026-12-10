@@ -45,6 +45,73 @@ export function miniTodos(rows: MiniTask[]) {
     count: new Set([...running, ...unread].map((row) => row.sessionId)).size,
   };
 }
+
+const ZERO_WIDTH_RE = /[\u200B-\u200D\u2060\uFEFF]/g;
+const BARE_URL_RE = /\b(?:https?|cindy-media|cindy|file|mailto):\/\/[^\s)>\]」》"'`]+|\blibrary:[^\s)>\]」》"'`]+/gi;
+
+/**
+ * Turns a companion's raw latest assistant reply (possibly Markdown with links, images, headings,
+ * or code fences) into a clean 1-2 line plain-text summary for the desktop cat's To Read list.
+ */
+export function formatMiniUnreadSummary(raw: string | null | undefined, maxChars = 110): string {
+  if (!raw || typeof raw !== 'string') return '';
+  let text = raw.replace(ZERO_WIDTH_RE, '').replace(/\r\n?/g, '\n');
+  let hadImage = false;
+  let hadCode = false;
+
+  // Strip Markdown images ![alt](url)
+  text = text.replace(/!\[[^\]]*\]\([^)]*\)/g, () => {
+    hadImage = true;
+    return ' ';
+  });
+  // Convert Markdown links [label](url) -> label (unless label itself is just a URL)
+  text = text.replace(/\[([^\]]+)\]\([^)]*\)/g, (_match, label: string) => {
+    const cleanLabel = label.trim();
+    if (!cleanLabel || /^(?:https?|cindy-media|cindy|file|mailto):\/\//i.test(cleanLabel)) return ' ';
+    return cleanLabel;
+  });
+  // Collapse fenced code blocks (keep very short single-line snippets, replace big blocks with space)
+  text = text.replace(/```[^\n]*\n?([\s\S]*?)```/g, (_match, body: string) => {
+    hadCode = true;
+    const single = body.replace(/\s+/g, ' ').trim();
+    return single.length > 0 && single.length <= 36 ? ` ${single} ` : ' ';
+  });
+  // Unwrap inline code backticks
+  text = text.replace(/`([^`]+)`/g, '$1');
+  // Strip bare URLs / managed media links
+  text = text.replace(BARE_URL_RE, ' ');
+  // Strip HTML tags
+  text = text.replace(/<\/?[a-zA-Z][^>]*>/g, ' ');
+  // Strip per-line Markdown structural prefixes (headings, quotes, bullets, numbered lists, rules)
+  text = text
+    .split('\n')
+    .map((line) =>
+      line
+        .replace(/^\s*[-*_]{3,}\s*$/, '')
+        .replace(/^\s*(?:#{1,6}\s+|>\s*|[-*+]\s+|\d+[.)]\s+)+/, '')
+        .trim(),
+    )
+    .filter(Boolean)
+    .join(' ');
+  // Strip Markdown inline emphasis while preserving snake_case identifiers
+  text = text
+    .replace(/\*\*|__|~~/g, '')
+    .replace(/\*([^*]+)\*/g, '$1')
+    .replace(/(^|[\s(（[【「『,，。!！?？:：;；])_([^_\s][^_]*?)_(?=$|[\s)）\]】」』,，。!！?？:：;；])/g, '$1$2');
+  // Clean empty parens/brackets left behind after removing URLs/images
+  text = text.replace(/\(\s*\)|（\s*）|\[\s*\]|【\s*】/g, '');
+  text = text.replace(/\s+/g, ' ').trim();
+
+  if (!text) {
+    if (hadImage) return '[图片]';
+    if (hadCode) return '[代码]';
+    return '';
+  }
+  if (text.length > maxChars) {
+    return text.slice(0, Math.max(1, maxChars - 1)).trimEnd() + '…';
+  }
+  return text;
+}
 export type MiniOffset = { dx: number; dy: number };
 export type MiniView = {
   petX?: number;

@@ -4,6 +4,7 @@ import { SquarePen, AudioLines, ArrowUp, Plus, ListTodo, Square, X, Undo2 } from
 import {
   MINI_EDGE,
   MINI_LAYOUT,
+  formatMiniUnreadSummary,
   miniSendErrorText,
   miniTodos,
   type MiniBridge,
@@ -19,7 +20,16 @@ import {
   listenDirectionFromScreenOffset,
 } from './features/cc-agent/catPose3d';
 import { beginVoiceNote } from './cat-mini-voice';
-import { REST_Y, Spring, islandTarget, settleAll, type IslandShape, type IslandMode } from './cat-mini-motion';
+import {
+  REST_Y,
+  Spring,
+  TODO_ROW,
+  TODO_UNREAD_ROW,
+  islandTarget,
+  settleAll,
+  type IslandShape,
+  type IslandMode,
+} from './cat-mini-motion';
 import './cat-mini.css';
 
 const api = (window as Window & { catMini?: MiniBridge }).catMini!;
@@ -501,7 +511,8 @@ function Mini() {
       : mode;
 
   // Retarget the island whenever its state changes; widen the native region first.
-  const shape: IslandShape = islandTarget(surface, rows.length);
+  const todoRowHeight = tab === 'unread' && rows.length > 0 ? TODO_UNREAD_ROW : TODO_ROW;
+  const shape: IslandShape = islandTarget(surface, rows.length, todoRowHeight);
   useLayoutEffect(() => {
     const previous = islandMode.current;
     islandMode.current = surface;
@@ -739,26 +750,49 @@ function Mini() {
               </button>
             ))}
           </div>
-          <div key={tab} className="todo-list" aria-label={tab === 'running' ? '正在处理' : '待阅读'}>
+          <div
+            key={tab}
+            className="todo-list"
+            aria-label={tab === 'running' ? '正在处理' : '待阅读'}
+            onWheel={(e) => e.stopPropagation()}
+          >
             {rows.length ? (
-              rows.map((item, index) => (
-                <button
-                  className="todo-row"
-                  key={item.sessionId}
-                  title={item.title}
-                  style={{ '--i': index } as React.CSSProperties}
-                  onClick={() =>
-                    void api
-                      .open(view.owner, item.sessionId)
-                      .then(fold)
-                      .catch(() => setNotice('会话已更新'))
-                  }
-                >
-                  <span className="dot" />
-                  <span className="subject">{item.title}</span>
-                  <span className="chev" aria-hidden="true">›</span>
-                </button>
-              ))
+              rows.map((item, index) => {
+                const isUnread = tab === 'unread';
+                const label = isUnread ? (item.companion ?? item.title) : item.title;
+                const summary = isUnread ? formatMiniUnreadSummary(item.preview) : '';
+                return (
+                  <button
+                    className={isUnread ? 'todo-row todo-row-unread' : 'todo-row'}
+                    key={item.sessionId}
+                    title={summary ? `${label}：${summary}` : label}
+                    style={{ '--i': index } as React.CSSProperties}
+                    onClick={() =>
+                      void api
+                        .open(view.owner, item.sessionId)
+                        .then(fold)
+                        .catch(() => setNotice('会话已更新'))
+                    }
+                  >
+                    {isUnread ? (
+                      <>
+                        <span className="todo-row-head">
+                          <span className="dot" />
+                          <span className="subject">{label}</span>
+                          <span className="chev" aria-hidden="true">›</span>
+                        </span>
+                        <span className="todo-summary">{summary || '收到一条新回复'}</span>
+                      </>
+                    ) : (
+                      <>
+                        <span className="dot" />
+                        <span className="subject">{label}</span>
+                        <span className="chev" aria-hidden="true">›</span>
+                      </>
+                    )}
+                  </button>
+                );
+              })
             ) : (
               <p>{tab === 'running' ? '暂无正在处理的任务' : '待阅读已清空'}</p>
             )}
