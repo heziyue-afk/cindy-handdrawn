@@ -17,6 +17,7 @@ export type MiniSidebarRow = {
   deviceId?: string;
   current: boolean;
   companion?: string;
+  /** The companion's main chat has a reply beyond the user's read position. */
   unread?: boolean;
   rowStatus: string;
   cat: CompanionCatState;
@@ -37,12 +38,7 @@ export function miniTodos(rows: MiniTask[]) {
       row.rowStatus === 'auto-continue' ||
       (!!row.companion && ['thinking', 'searching', 'working', 'replying'].includes(row.cat)),
   );
-  const unread = rows.filter(
-    (row) =>
-      row.unread ||
-      row.phase === 'needs-interaction' ||
-      (!!row.companion && row.cat === 'awaiting'),
-  );
+  const unread = rows.filter((row) => !!row.companion && row.unread === true);
   return {
     running,
     unread,

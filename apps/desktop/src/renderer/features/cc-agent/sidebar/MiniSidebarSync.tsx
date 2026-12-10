@@ -20,6 +20,9 @@ import { useCompanionLiveCatState } from '@/features/bots/useCompanionLiveCatSta
 import { setVoiceNoteRecording } from '@/features/bots/companionVoiceActivity';
 import { resolveCompanionCatState } from '@/features/bots/companionCatState';
 import { useCompanionCloud } from '@/features/bots/companionCloudStore';
+import { cloudRemoteBots } from '@/features/bots/companionCloudPresentation';
+import { isRemoteBotUnread } from '@/features/bots/remoteBotRoster';
+import { useRemoteBots } from '@/features/bots/useRemoteBots';
 import { companionCopyIsReadOnly } from '../../../../shared/companionCloud';
 import { useLocalSessionDisplayActivity } from '../hooks/useLocalSessionDisplayActivity';
 import { useSessionAttentionKindsWithOrcaLeads } from '../lib/orcaLeadWorkerAttention';
@@ -64,6 +67,7 @@ function PublishSidebar({
   );
   const profiles = useBotProfiles();
   const cloud = useCompanionCloud();
+  const remoteBots = useRemoteBots();
   const unreadByBot = useBotUnreadCounts();
   const owner = useSyncExternalStore(subscribeDataOwnerGeneration, getDataOwnerGeneration);
   const { displayRunningSessionIds, localActivities } = useLocalSessionDisplayActivity(sessions);
@@ -77,9 +81,20 @@ function PublishSidebar({
     if (!owner.dataOwnerId) return;
     const rows: MiniSidebarRow[] = [];
     const companions = new Map(miniCompanions().map(({ key, name }) => [key, name]));
-    const unreadCompanions = new Set(
-      profiles.filter((p) => (unreadByBot[p.id] ?? 0) > 0).map(canonicalBotSessionId),
-    );
+    // Reply unread state can outlive the corresponding cat expression (e.g. while typing).
+    const unreadCompanions = new Map<string, string>();
+    for (const profile of profiles) {
+      const id = canonicalBotSessionId(profile);
+      if (id && (unreadByBot[profile.id] ?? 0) > 0 && !companionCopyIsReadOnly(cloud, profile.id)) {
+        unreadCompanions.set(miniKey(id), profile.name);
+      }
+    }
+    for (const bot of cloudRemoteBots(cloud, remoteBots)) {
+      if (bot.sessionId && isRemoteBotUnread(bot)) {
+        unreadCompanions.set(miniKey(bot.sessionId, bot.deviceId), bot.name);
+      }
+    }
+    for (const [key, name] of unreadCompanions) companions.set(key, name);
     const lampContext = {
       runningSessionIds: displayRunningSessionIds,
       notifications: new Set([...notifications, ...schedules]),
@@ -121,11 +136,7 @@ function PublishSidebar({
         deviceId: device,
         local: !device && !session.remoteHostId,
         companion: companions.get(key),
-        unread:
-          notifications.has(id) ||
-          schedules.has(id) ||
-          (!device && unreadCompanions.has(id)) ||
-          miniHeaderCat(key) === 'unread',
+        unread: unreadCompanions.has(key),
         title: session.title ?? '任务',
         phase,
         cat:
@@ -144,7 +155,7 @@ function PublishSidebar({
       });
     }
     const known = new Set(rows.map((row) => row.sessionId));
-    for (const { key, name } of miniCompanions()) {
+    for (const [key, name] of companions) {
       if (known.has(key)) continue;
       const [device, id] = JSON.parse(key) as [string | null, string];
       const cat = miniHeaderCat(key) ?? 'idle';
@@ -166,11 +177,7 @@ function PublishSidebar({
         local: !device,
         title: name,
         companion: name,
-        unread:
-          cat === 'unread' ||
-          (!device && unreadCompanions.has(id)) ||
-          notifications.has(id) ||
-          schedules.has(id),
+        unread: unreadCompanions.has(key),
         cat,
         phase,
         rowStatus: cat,
@@ -185,7 +192,7 @@ function PublishSidebar({
     window.electronAPI.catMiniPublish(
       owner,
       rows.filter(
-        (r) => r.current || r.companion || r.unread || r.phase !== 'idle' || recent++ < 8,
+        (r) => r.current || r.companion || notifications.has(r.id) || schedules.has(r.id) || r.phase !== 'idle' || recent++ < 8,
       ),
       dark,
     );
@@ -202,6 +209,8 @@ function PublishSidebar({
     displayRunningSessionIds,
     localActivities,
     profiles,
+    cloud,
+    remoteBots,
     unreadByBot,
     dark,
   ]);

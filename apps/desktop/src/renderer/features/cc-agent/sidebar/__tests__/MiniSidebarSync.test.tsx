@@ -2,7 +2,8 @@
 import { act, render, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi } from 'vitest';
 import type { Session } from '@/lib/ccAgent.types';
-import type { MiniSidebarRow } from '../../../../../shared/catMini';
+import { miniTodos, type MiniSidebarRow } from '../../../../../shared/catMini';
+import type { RemoteBot } from '@/features/bots/remoteBotRoster';
 import { MiniSidebarSync } from '../MiniSidebarSync';
 import { miniKey, useMiniRowStatus, useMiniHeaderCat } from '../miniRowStatus';
 import type { SidebarRightStatusKind } from '../sidebarRightStatus';
@@ -14,6 +15,8 @@ const stores = vi.hoisted(() => ({
   remote: new Map(),
   listeners: new Set<() => void>(),
   profiles: [] as { id: string; name: string; sessionId: string }[],
+  unread: {} as Record<string, number>,
+  remoteBots: [] as Pick<RemoteBot, 'id' | 'name' | 'sessionId' | 'deviceId' | 'lastReplyAt' | 'readAt'>[],
   cloud: { enabled: false, selfDeviceId: null, humanActorId: null, actors: [], demotedBotIds: [] as string[] },
 }));
 vi.mock('@/features/bots/useCompanionLiveCatState', () => ({
@@ -21,9 +24,10 @@ vi.mock('@/features/bots/useCompanionLiveCatState', () => ({
 }));
 vi.mock('@/features/bots/botStore', () => ({
   useBotProfiles: () => stores.profiles,
-  useBotUnreadCounts: () => ({}),
+  useBotUnreadCounts: () => stores.unread,
   canonicalBotSessionId: (p: { sessionId?: string }) => p.sessionId,
 }));
+vi.mock('@/features/bots/useRemoteBots', () => ({ useRemoteBots: () => stores.remoteBots }));
 vi.mock('@/features/bots/companionCloudStore', () => ({
   useCompanionCloud: () => stores.cloud,
 }));
@@ -142,4 +146,51 @@ describe('primary sidebar to desktop cat', () => {
     stores.profiles = [];
     stores.cloud = { ...stores.cloud, demotedBotIds: [] };
   });
+
+  it('uses companion read positions rather than task notifications or cat expressions', async () => {
+    let latest: MiniSidebarRow[] = [];
+    Object.defineProperty(window, 'electronAPI', {
+      configurable: true,
+      value: {
+        onCatMiniVisible: () => () => {},
+        catMiniSwitch: async () => true,
+        catMiniPublish: (_owner: unknown, rows: MiniSidebarRow[]) => { latest = rows; },
+      },
+    });
+    stores.profiles = [{ id: 'bot', name: 'Local buddy', sessionId: 'chat' }];
+    stores.unread = { bot: 1 };
+    stores.remoteBots = [{
+      id: 'bot', deviceId: 'laptop', name: 'Remote buddy', sessionId: 'chat',
+      lastReplyAt: 200, readAt: 100,
+    }];
+    const sessions = ['chat', 'task'].map(id => ({
+      id, status: 'active', title: id, updatedAt: '2026-01-01',
+    })) as Session[];
+    const notifications = new Set(['chat', 'task']);
+    const none = new Set<string>();
+    function Fixture() {
+      useMiniHeaderCat('chat', undefined, 'listening', 'Local buddy');
+      useMiniRowStatus('task', undefined, 'done');
+      return <MiniSidebarSync sessions={sessions} notifications={notifications} urgent={none} schedules={none} />;
+    }
+    const rendered = render(<Fixture />);
+    const unreadKeys = () => miniTodos(latest).unread.map(row => row.sessionId);
+    try {
+      await waitFor(() => expect(unreadKeys()).toEqual([miniKey('chat'), miniKey('chat', 'laptop')]));
+      expect(latest.find(row => row.id === 'chat')?.cat).toBe('listening');
+      expect(latest.find(row => row.id === 'task')).toMatchObject({ phase: 'completed', unread: false });
+
+      stores.unread = {};
+      stores.remoteBots = stores.remoteBots.map(bot => ({ ...bot, readAt: bot.lastReplyAt }));
+      rendered.rerender(<Fixture />);
+      await waitFor(() => expect(unreadKeys()).toEqual([]));
+      expect(miniTodos(latest).count).toBe(0);
+    } finally {
+      rendered.unmount();
+      stores.profiles = [];
+      stores.unread = {};
+      stores.remoteBots = [];
+    }
+  });
+
 });
