@@ -24,7 +24,6 @@ import {
 
 export const BOT_PORTRAIT_COUNT = 26;
 
-/** Cindy first, followed by the 5×5 sheet in row-major order. */
 export async function galleryPortrait(index: number): Promise<string> {
   if (!Number.isInteger(index) || index < 0 || index >= BOT_PORTRAIT_COUNT) {
     throw new Error('Unknown portrait');
@@ -67,10 +66,8 @@ export function BotPortraitPicker({
   /** Show the built-in live avatar radio section (e.g. minimalist SDF black cat). Defaults to true. */
   allowLiveAvatar?: boolean;
   onChange: (value: string) => void;
-  /** Synchronous navigation guard while decoding a selection or reading a file. */
   onPreparingChange?: (pending: boolean) => void;
   trigger?: ReactElement;
-  /** Current avatar artwork or glyph when there is no image draft. */
   fallback?: ReactNode;
 }) {
   const { t } = useTranslation();
@@ -156,8 +153,6 @@ export function BotPortraitPicker({
     setError(false);
     setOpen(false);
     try {
-      // Bot source preparation shares account avatars' HDR conversion but is
-      // local-only: local-mode users do not need a Cindy account to pick a file.
       const result = await window.electronAPI.localDb.bots.chooseAvatarSource();
       if (request !== generation.current || result.canceled || !result.previewDataUrl) return;
       const source = await loadAvatarSource(result.previewDataUrl);

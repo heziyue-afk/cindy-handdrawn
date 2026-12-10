@@ -1,4 +1,3 @@
-/* Approved Switch study: subtle deformation, no shadow or overshoot. */
 .cindy-switch {
   transition-duration: var(--motion-instant);
 }

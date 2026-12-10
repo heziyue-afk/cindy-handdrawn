@@ -26,7 +26,6 @@ vi.mock('react-i18next', () => ({ useTranslation: () => ({
     [key, values?.rate ?? values?.tokens].filter(Boolean).join(' '),
 }) }));
 
-// Execute the actual status bar without loading the entire session view's IPC/store graph.
 const source = readFileSync(
   resolve(__dirname, '../features/cc-agent/CCAgentSessionView.tsx'),
   'utf8',
@@ -58,7 +57,6 @@ const deps = {
   useTranslation: () => ({ t: (key: string) => key }),
   useReducedMotion: vi.fn(() => true),
   useInViewport,
-  // 默认闪光样式:这里的用例只关心文案、计数与隐藏时序,与可选动画无关。
   useRunningIndicatorPreference: () => ({ style: 'sparkle', setStyle: () => {} }),
   RunningIndicator: ({ reducedMotion }: { reducedMotion: boolean }) => <i data-indicator-still={String(reducedMotion)} />,
   HanddrawnStatusMark,
@@ -115,7 +113,6 @@ afterEach(() => {
   deps.useReducedMotion.mockReturnValue(true);
 });
 
-// 文件页收起聊天 rail 时组件仍挂载、任务仍在跑:图标要停在静态帧、文字动画也要摘掉,不能继续逐帧绘制。
 it('keeps the running icon still while the session view is not visible', () => {
   deps.useReducedMotion.mockReturnValue(false);
   const props = {
@@ -132,7 +129,6 @@ it('keeps the running icon still while the session view is not visible', () => {
   expect(textStill()).toBe('true');
 });
 
-// 面板撑满等入口没有上报 viewVisible:状态栏自己落在视口外(IntersectionObserver)时也要停。
 it('keeps the running icon still when the status row leaves the viewport', () => {
   deps.useReducedMotion.mockReturnValue(false);
   let report: (entries: Array<{ isIntersecting: boolean }>) => void = () => {};
@@ -182,8 +178,6 @@ it('renders the entire translated image status together when some glyphs lack pe
   expect(container.querySelector('.handdrawn-status-text svg')).toBeNull();
 });
 
-// #11299:队列里还有没派发的消息时,底部状态栏要说明在等什么,并且不能把上一轮
-// 的计时 / token 当成当前这轮的指标显示出来;图标也要与「正在处理」区分开。
 it('shows the queued reason and hides the previous turn metrics while the queue waits', () => {
   const props = {
     visible: true, preparing: true, queuedWaiting: true, status: '排队中',
@@ -196,8 +190,6 @@ it('shows the queued reason and hides the previous turn metrics while the queue 
   expect(screen.queryByTestId('status-working-icon')).toBeNull();
 });
 
-// Unit: the composer owns its live plugin anchor across runtime suppression.
-// The old null-return/source checks missed idle controls and plan preservation.
 it('keeps the composer anchor and centered controls mounted while runtime content appears and disappears', () => {
   const anchor = React.createRef<HTMLDivElement>();
   const props = { visible: false, status: 'Done', startedAt: 1, tokenUsage: 0,
@@ -260,7 +252,6 @@ it.each([false, true])('reconnect hides stale speed and pinned history, then wai
   expect(screen.getByText('Reconnecting 2/5')).toBeTruthy();
   expect(trigger()).toBeNull();
 
-  // Recovery must not redisplay the pre-interruption 46.5 tok/s.
   rerender(<RunningStatusBar {...measured} />);
   expect(screen.getByText('Generating...')).toBeTruthy();
   expect(trigger()).not.toBeNull();
@@ -342,11 +333,9 @@ it('shows the last measurement in the panel during tool execution and request wa
 
   rerender(<RunningStatusBar {...props} tokenSpeed={{ ...speed, rate: 100 }} />);
   expect(currentRate()?.textContent).toContain('100');
-  // A new host settles during a tool pause. Both surfaces get the same timestamped reading.
   const latest = { rate: 41.4, atMs: 5_000, kind: 'request' as const, measuredAt: Date.now() };
   rerender(<RunningStatusBar {...props} tokenSpeed={{ ...speed, streaming: false,
     measurement: { average: 37, latest } }} />);
-  // The status bar shows the speed itself, without a "recent" label in front of it.
   expect(trigger()?.textContent).toContain('chat.runningStatus.tokenRate');
   expect(trigger()?.textContent).not.toContain('recentTokenRate');
   expect(screen.getByText('chat.runningStatus.lastRequestRate', { selector: 'div' }).nextElementSibling?.textContent).toContain('41.4');
@@ -383,15 +372,11 @@ it.each([true, false])(
     expect(container.querySelector('[data-running-status-meta]')).toBeNull();
     expect(screen.queryByRole('button', { name: 'titleBar.close' })).toBeNull();
 
-    // Explicit suppression without an independent indicator leaves no row behind.
     rerender(<RunningStatusBar {...props} visible={visible} suppressContent />);
     expect(container.childElementCount).toBe(0);
   },
 );
 
-// 回合已结束、只有后台命令在跑:有命令仍在工作(跑测试、构建)时写「正在后台工作」并保留呼吸;
-// 只剩长驻服务(本地预览服务等)时任务已做完,写「后台服务运行中」且不再呼吸。
-// 插件引擎回答完仍在自己干活(2026-11-20 Antigravity)时写「正在后台继续工作」,不说成后台子任务。
 it.each([
   ['commands still working', 2, 1, false, 'chat.backgroundActivity.bashWorkStatus', true],
   ['only long-lived services left', 2, 0, false, 'chat.backgroundActivity.bashServiceStatus', false],
@@ -439,7 +424,6 @@ it('shows streamed token count while tokenSpeed is warming up with rate 0', () =
   );
   expect(trigger()?.textContent).toContain('chat.runningStatus.tokenRate');
 
-  // After a tool call starts a new request within the same turn, streaming=true & rate=0 falls back to tokenCount.
   rerender(
     <RunningStatusBar
       visible

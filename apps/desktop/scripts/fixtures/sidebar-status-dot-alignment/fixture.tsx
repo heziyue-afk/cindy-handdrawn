@@ -40,7 +40,6 @@ const officialDeviceId = 'a'.repeat(64);
 const handdrawnDeviceId = ('dev-peach-pencil-' + officialDeviceId).slice(0, 64);
 const openDeviceId = isEditions ? officialDeviceId : 'remote-open';
 const isDevices = isEditions || ctx.case === 'devices' || ctx.case === 'devices-list';
-// 不按设备分组、开启「远程图标」：远端任务行尾画所在电脑自己的设备图标。
 const isRemoteRows = ctx.case === 'remote-rows';
 
 function seedSidebarStorage() {
@@ -49,7 +48,6 @@ function seedSidebarStorage() {
   localStorage.setItem(GROUP_AUTOMATION_KEY, String(!isDevices));
   localStorage.setItem(GROUP_DEVICE_KEY, String(isDevices && !isEditions));
 
-  // Seed collapsed state for automations, dialogue, and Cindy Make groups before render.
   const scopeKey = isDevices ? 'local' : DIALOGUE_GROUP_ALL_KEY;
   persistDialogueGroupCollapsedKeys(
     new Set([
