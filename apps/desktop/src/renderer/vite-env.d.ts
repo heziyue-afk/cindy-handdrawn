@@ -2407,7 +2407,7 @@ interface ElectronAPI {
   /** 资源用量独立子窗口(单实例;入口在顶部菜单)。 */
   onCatMiniVisible(listener:(visible:boolean)=>void):()=>void;
   onCatMiniListening(listener:(id:string|null)=>void):()=>void;
-  catMiniPublish(owner: {dataOwnerId:string|null;generation:number}, rows: import('../shared/catMini').MiniSidebarRow[], dark:boolean): void;
+  catMiniPublish(owner: {dataOwnerId:string|null;generation:number}, rows: import('../shared/catMini').MiniSidebarRow[], dark:boolean, composerPoint?: { x: number; y: number } | null): void;
   catMiniSwitch(action: 'read' | 'toggle'): Promise<boolean>;
   /** Main asks where the in-app live cat sits so the desktop cat can fly from / back to it. */
   onCatMiniHomeRequest?(handler: () => import('../shared/catMini').MiniHomeReply | null): () => void;

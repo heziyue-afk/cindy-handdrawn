@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
+  DETACH1_SPEED,
   DROP1_BASE_R,
   DROP1_MAX_DIST,
   DROP2_BASE_R,
   DROP2_MAX_DIST,
+  LIQUID_ONSET_SPEED,
   createLiquidDragState,
   stepLiquidDrag,
 } from '../catDragLiquid';
@@ -16,24 +18,128 @@ describe('Disney liquid drag physics (catDragLiquid)', () => {
     const out = stepLiquidDrag(st, DT, false, 0, 0);
     expect(out.active).toBe(false);
     expect(out.dragDeform[2]).toBe(0);
+    expect(out.dragDeform[3]).toBe(0);
+    expect(out.carryShear).toBe(0);
     expect(out.drop1[2]).toBe(0);
     expect(out.drop2[2]).toBe(0);
     expect(out.drop2Vel[3]).toBe(0);
   });
 
-  it('keeps high surface tension during slow gentle positioning without detaching droplets', () => {
-    const st = createLiquidDragState();
-    let maxStretch = 0;
-    let maxDropR = 0;
-    for (let i = 0; i < 45; i++) {
-      // ~220 px/s gentle move (4.0 shader units/sec)
-      const out = stepLiquidDrag(st, DT, true, 4.0, 0.5);
-      maxStretch = Math.max(maxStretch, out.dragDeform[2]);
-      maxDropR = Math.max(maxDropR, out.drop1[2], out.drop2[2]);
+  it('keeps a pure round plush silhouette with zero waterdrop taper or droplets during slow & medium-low carry', () => {
+    for (const speedSu of [3.5, 8.0, 12.0]) {
+      const st = createLiquidDragState();
+      let maxAbsStretch = 0;
+      let maxTaper = 0;
+      let maxDropR = 0;
+      let peakTilt = 0;
+      let peakShear = 0;
+      let minCollarSwing = 0;
+      let minLeadX = 0;
+
+      // Everyday carry to the right (up to ~655 px/s, well below LIQUID_ONSET_SPEED)
+      for (let i = 0; i < 45; i++) {
+        const out = stepLiquidDrag(st, DT, true, speedSu, 0.4);
+        maxAbsStretch = Math.max(maxAbsStretch, Math.abs(out.dragDeform[2]));
+        maxTaper = Math.max(maxTaper, out.dragDeform[3]);
+        maxDropR = Math.max(maxDropR, out.drop1[2], out.drop2[2]);
+        peakTilt = Math.max(peakTilt, out.bodyTilt);
+        peakShear = Math.max(peakShear, out.carryShear);
+        minCollarSwing = Math.min(minCollarSwing, out.collarSwing);
+        minLeadX = Math.min(minLeadX, out.bodyLeadX);
+      }
+
+      // Strictly ZERO waterdrop stretch, ZERO teardrop taper, ZERO detached droplets
+      expect(maxAbsStretch).toBe(0);
+      expect(maxTaper).toBe(0);
+      expect(maxDropR).toBe(0);
+
+      // Disney Weight & Pendulum Follow-Through: moving right tilts top right (>0) and trails belly/collar left!
+      expect(peakTilt).toBeGreaterThan(0.03);
+      expect(peakTilt).toBeLessThan(0.18);
+      expect(peakShear).toBeGreaterThan(0.02);
+      expect(minCollarSwing).toBeLessThan(-0.01);
+      expect(minLeadX).toBeLessThan(-0.005);
+
+      // Gentle release: soft plush vertical cushion & clean settle, STILL zero waterdrop stretch/taper/droplets!
+      let minLiftScaleY = 0;
+      let maxLiftScaleX = 0;
+      let settled = false;
+      for (let i = 0; i < 70; i++) {
+        const out = stepLiquidDrag(st, DT, false, 0, 0);
+        expect(out.dragDeform[2]).toBe(0);
+        expect(out.dragDeform[3]).toBe(0);
+        expect(out.drop1[2]).toBe(0);
+        expect(out.drop2[2]).toBe(0);
+        minLiftScaleY = Math.min(minLiftScaleY, out.liftScaleY);
+        maxLiftScaleX = Math.max(maxLiftScaleX, out.liftScaleX);
+        if (!out.active) {
+          settled = true;
+          break;
+        }
+      }
+      expect(minLiftScaleY).toBeLessThan(-0.01);
+      expect(maxLiftScaleX).toBeGreaterThan(0.01);
+      expect(settled).toBe(true);
     }
-    expect(maxStretch).toBeGreaterThan(0.01);
-    expect(maxStretch).toBeLessThan(0.14);
-    expect(maxDropR).toBe(0);
+  });
+
+  it('mirrors pendulum carry signs cleanly between left and right drags', () => {
+    const stR = createLiquidDragState();
+    const stL = createLiquidDragState();
+    let outR = stepLiquidDrag(stR, DT, true, 7.5, 0);
+    let outL = stepLiquidDrag(stL, DT, true, -7.5, 0);
+    for (let i = 0; i < 30; i++) {
+      outR = stepLiquidDrag(stR, DT, true, 7.5, 0);
+      outL = stepLiquidDrag(stL, DT, true, -7.5, 0);
+    }
+    expect(outR.bodyTilt).toBeGreaterThan(0.06);
+    expect(outL.bodyTilt).toBeCloseTo(-outR.bodyTilt, 5);
+    expect(outR.carryShear).toBeGreaterThan(0.04);
+    expect(outL.carryShear).toBeCloseTo(-outR.carryShear, 5);
+    expect(outR.collarSwing).toBeLessThan(-0.01);
+    expect(outL.collarSwing).toBeCloseTo(-outR.collarSwing, 5);
+  });
+
+  it('transitions smoothly without jumps from soft carry into high-speed liquid streamline', () => {
+    const st = createLiquidDragState();
+    let prevStretch = 0;
+    let prevTaper = 0;
+    let prevShear = 0;
+    let maxStretchJump = 0;
+    let maxTaperJump = 0;
+    let maxShearJump = 0;
+    let stretchBelowOnset = 0;
+    let stretchAtHighSpeed = 0;
+    let shearAtHighSpeed = 0;
+
+    // Smoothly accelerate across the Tier 1 -> Tier 2 boundary (0 -> 24 su/s over 60 frames)
+    for (let i = 1; i <= 60; i++) {
+      const spd = (i / 60) * 24.0;
+      const out = stepLiquidDrag(st, DT, true, spd, 0);
+      if (spd < LIQUID_ONSET_SPEED - 0.5) {
+        stretchBelowOnset = Math.max(stretchBelowOnset, Math.abs(out.dragDeform[2]));
+      }
+      if (i > 1 && st.totalImpacts === 0) {
+        maxStretchJump = Math.max(maxStretchJump, Math.abs(out.dragDeform[2] - prevStretch));
+        maxTaperJump = Math.max(maxTaperJump, Math.abs(out.dragDeform[3] - prevTaper));
+        maxShearJump = Math.max(maxShearJump, Math.abs(out.carryShear - prevShear));
+      }
+      prevStretch = out.dragDeform[2];
+      prevTaper = out.dragDeform[3];
+      prevShear = out.carryShear;
+      if (i === 60) {
+        stretchAtHighSpeed = out.dragDeform[2];
+        shearAtHighSpeed = Math.abs(out.carryShear);
+      }
+    }
+
+    expect(stretchBelowOnset).toBe(0);
+    expect(stretchAtHighSpeed).toBeGreaterThan(0.14);
+    expect(shearAtHighSpeed).toBeLessThan(0.005);
+    expect(maxStretchJump).toBeLessThan(0.025);
+    expect(maxTaperJump).toBeLessThan(0.06);
+    expect(maxShearJump).toBeLessThan(0.02);
+    expect(DETACH1_SPEED).toBeGreaterThan(LIQUID_ONSET_SPEED);
   });
 
   it('cleanly pinches off primary & secondary droplets with zero sticky blendK in open air', () => {

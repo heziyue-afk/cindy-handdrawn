@@ -75,6 +75,9 @@ export function installCatMini(owner: () => BrowserWindow | null) {
   }
   let busy = false;
   let sidebar: MiniSidebarRow[] = [];
+  /** Client CSS px point of the active main-window composer while typing/listening there. */
+  let composerClient: Point | null = null;
+  let lastListenKey = '';
   const settings = () => (pref ??= readPreference());
   function save(next: Preference) {
     writeFileSync(key() + '.tmp', JSON.stringify(next));
@@ -83,6 +86,29 @@ export function installCatMini(owner: () => BrowserWindow | null) {
   }
   function area() {
     return (anchor ? screen.getDisplayNearestPoint(anchor) : screen.getPrimaryDisplay()).workArea;
+  }
+  /** Screen DIP offset (main composer - desktop cat centre, y down), or null when not listening. */
+  function computeListenOffset(): { dx: number; dy: number } | null {
+    if (!composerClient || !win || win.isDestroyed()) return null;
+    const main = owner();
+    if (!main || main.isDestroyed() || !main.isVisible() || main.isMinimized()) return null;
+    const content = main.getContentBounds();
+    const zoom = main.webContents.getZoomFactor() || 1;
+    const srcX = content.x + composerClient.x * zoom;
+    const srcY = content.y + composerClient.y * zoom;
+    const b = win.getBounds();
+    const dx = Math.round(srcX - (b.x + petX));
+    const dy = Math.round(srcY - (b.y + MINI_LAYOUT.petY));
+    if (!Number.isFinite(dx) || !Number.isFinite(dy)) return null;
+    return { dx, dy };
+  }
+  function pushListenOffset(force = false) {
+    if (!win || win.isDestroyed() || !isTrustedAppRendererWindow(win)) return;
+    const offset = computeListenOffset();
+    const nextKey = offset ? `${offset.dx},${offset.dy}` : '';
+    if (!force && nextKey === lastListenKey) return;
+    lastListenKey = nextKey;
+    win.webContents.send('cat-mini:listen-offset', offset);
   }
   /** Where the cat centre rests on screen once settled. */
   function restingCenter(): MiniFlightPoint {
@@ -102,6 +128,7 @@ export function installCatMini(owner: () => BrowserWindow | null) {
       petX = l.petX;
       publish();
     }
+    pushListenOffset();
   }
   /** Moves the whole (fixed-size) window so the cat centre lands on a screen point. */
   function placeCenter(x: number, y: number) {
@@ -266,7 +293,10 @@ export function installCatMini(owner: () => BrowserWindow | null) {
       // and only send when it actually moved relative to the cat centre.
       let lastCursor = '';
       const cursorTimer = setInterval(() => {
-        if (current.isDestroyed() || !current.isVisible() || current.isMinimized() || flight || drag) return;
+        if (current.isDestroyed() || !current.isVisible() || current.isMinimized() || flight) return;
+        // Keep listening direction live even when the main window or cat is moved while typing.
+        if (composerClient) pushListenOffset();
+        if (drag) return;
         const pt = screen.getCursorScreenPoint();
         const b = current.getBounds();
         const dx = pt.x - (b.x + petX);
@@ -282,6 +312,8 @@ export function installCatMini(owner: () => BrowserWindow | null) {
           if (listening) relayListening(null);
           win = null;
           sidebar = [];
+          composerClient = null;
+          lastListenKey = '';
           flight = null;
           clearTimeout(homeTimer);
           tellOwnerVisible(false);
@@ -356,6 +388,7 @@ export function installCatMini(owner: () => BrowserWindow | null) {
       petX,
       dark,
       accent,
+      listenOffset: available ? computeListenOffset() : null,
       available,
       tasks: available ? sidebar : [],
     };
@@ -363,58 +396,75 @@ export function installCatMini(owner: () => BrowserWindow | null) {
   function publish() {
     if (win && isTrustedAppRendererWindow(win)) win.webContents.send('cat-mini:view', view());
   }
-  ipcMain.on('cat-mini:sidebar', (event, stamp, rows: unknown, darkMode: unknown) => {
-    if (
-      event.sender !== owner()?.webContents ||
-      !isTrustedAppRendererEvent(event) ||
-      isAppSessionBoundaryPending()
-    )
-      return;
-    const session = getActiveAppSession();
-    if (
-      !session.dataOwnerId ||
-      stamp?.generation !== session.generation ||
-      stamp.dataOwnerId !== session.dataOwnerId ||
-      !Array.isArray(rows)
-    )
-      return;
-    const next: MiniSidebarRow[] = [];
-    for (const row of rows) {
+  ipcMain.on(
+    'cat-mini:sidebar',
+    (event, stamp, rows: unknown, darkMode: unknown, rawComposerPoint: unknown) => {
       if (
-        !row ||
-        typeof row.id !== 'string' ||
-        row.id.length > 256 ||
-        typeof row.sessionId !== 'string' ||
-        row.sessionId !== JSON.stringify([row.deviceId ?? null, row.id]) ||
-        (row.deviceId !== undefined && typeof row.deviceId !== 'string') ||
-        typeof row.title !== 'string' ||
-        typeof row.compactDetail !== 'string' ||
-        !['idle', 'running', 'error', 'completed', 'needs-interaction'].includes(row.phase) ||
-        typeof row.cat !== 'string' ||
-        typeof row.rowStatus !== 'string'
+        event.sender !== owner()?.webContents ||
+        !isTrustedAppRendererEvent(event) ||
+        isAppSessionBoundaryPending()
       )
         return;
-      next.push({
-        sessionId: row.sessionId,
-        id: row.id,
-        deviceId: row.deviceId,
-        local: row.local === true && !row.deviceId,
-        title: row.title.slice(0, 512),
-        preview: typeof row.preview === 'string' ? row.preview.slice(0, 1600) : undefined,
-        compactDetail: row.compactDetail.slice(0, 1600),
-        phase: row.phase,
-        cat: row.cat,
-        rowStatus: row.rowStatus,
-        current: row.current === true,
-        companion: typeof row.companion === 'string' ? row.companion.slice(0, 128) : undefined,
-        unread: row.unread === true,
-        lastActivityAt: Number(row.lastActivityAt) || 0,
-      });
-    }
-    dark = darkMode === true;
-    sidebar = next;
-    publish();
-  });
+      const session = getActiveAppSession();
+      if (
+        !session.dataOwnerId ||
+        stamp?.generation !== session.generation ||
+        stamp.dataOwnerId !== session.dataOwnerId ||
+        !Array.isArray(rows)
+      )
+        return;
+      const next: MiniSidebarRow[] = [];
+      for (const row of rows) {
+        if (
+          !row ||
+          typeof row.id !== 'string' ||
+          row.id.length > 256 ||
+          typeof row.sessionId !== 'string' ||
+          row.sessionId !== JSON.stringify([row.deviceId ?? null, row.id]) ||
+          (row.deviceId !== undefined && typeof row.deviceId !== 'string') ||
+          typeof row.title !== 'string' ||
+          typeof row.compactDetail !== 'string' ||
+          !['idle', 'running', 'error', 'completed', 'needs-interaction'].includes(row.phase) ||
+          typeof row.cat !== 'string' ||
+          typeof row.rowStatus !== 'string'
+        )
+          return;
+        next.push({
+          sessionId: row.sessionId,
+          id: row.id,
+          deviceId: row.deviceId,
+          local: row.local === true && !row.deviceId,
+          title: row.title.slice(0, 512),
+          preview: typeof row.preview === 'string' ? row.preview.slice(0, 1600) : undefined,
+          compactDetail: row.compactDetail.slice(0, 1600),
+          phase: row.phase,
+          cat: row.cat,
+          rowStatus: row.rowStatus,
+          current: row.current === true,
+          companion: typeof row.companion === 'string' ? row.companion.slice(0, 128) : undefined,
+          unread: row.unread === true,
+          lastActivityAt: Number(row.lastActivityAt) || 0,
+        });
+      }
+      const pt = rawComposerPoint as { x?: unknown; y?: unknown } | null | undefined;
+      if (
+        pt &&
+        typeof pt === 'object' &&
+        Number.isFinite(pt.x) &&
+        Number.isFinite(pt.y) &&
+        Math.abs(Number(pt.x)) <= 20000 &&
+        Math.abs(Number(pt.y)) <= 20000
+      ) {
+        composerClient = { x: Number(pt.x), y: Number(pt.y) };
+      } else {
+        composerClient = null;
+      }
+      dark = darkMode === true;
+      sidebar = next;
+      publish();
+      pushListenOffset();
+    },
+  );
   const stopPrivacy = onLocalPrivacyScreenChange(publish);
   ipcMain.handle(MINI_SWITCH, (event, action) => {
     if (event.sender !== owner()?.webContents || !isTrustedAppRendererEvent(event))
@@ -535,6 +585,8 @@ export function installCatMini(owner: () => BrowserWindow | null) {
   });
   const stop = onAppSessionInvalidated(() => {
     sidebar = [];
+    composerClient = null;
+    lastListenKey = '';
     controller.destroyWindow();
   });
   return {

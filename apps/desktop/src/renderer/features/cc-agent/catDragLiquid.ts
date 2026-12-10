@@ -79,8 +79,10 @@ export interface LiquidDragOutput {
   liftScaleX: number;
   liftScaleY: number;
   liftPosY: number;
-  /** Gentle aerodynamic head roll (radians). */
+  /** Gentle aerodynamic / weighted-pendulum head roll (radians; >0 leans top right, bottom left). */
   bodyTilt: number;
+  /** Soft plush pendulum shear during slow/medium-low carry (0 at high speed; >0 trails bottom left). */
+  carryShear: number;
   /** Anticipatory gaze bias toward travel direction. */
   gazeBiasX: number;
   gazeBiasY: number;
@@ -118,6 +120,11 @@ export interface LiquidDragState {
   /** Underdamped scruff-lift / release-settle spring. */
   lift: number;
   liftVel: number;
+  /** Weighted soft-plush pendulum lag spring for slow/medium-low carry (x > 0 = moving right, belly lags left). */
+  swayX: number;
+  swayY: number;
+  swayVX: number;
+  swayVY: number;
   /** Capillary surface-tension impact wave (decaying high-frequency oscillation). */
   rippleEnergy: number;
   rippleAge: number;
@@ -147,12 +154,20 @@ export const DROP2_MAX_DIST = 1.02;
 export const DROP1_BASE_R = 0.112;
 export const DROP2_BASE_R = 0.064;
 
-/** Speed & acceleration thresholds (shader units/sec, 1 su/s ≈ 54.7 px/s). */
-const DETACH1_SPEED = 8.8; // ~480 px/s: gentle positioning stays compact; brisk drag detaches cleanly
-const DETACH1_ACCEL = 95.0; // sudden flick, sharp turn, or hard brake (requires real momentum)
-const DETACH2_SPEED = 13.0; // ~710 px/s: energetic fling spawns rhythmic 2nd micro-drop
-const DETACH2_ACCEL = 145.0;
-const ACCEL_DETACH_MIN_SPEED = 6.5; // ~355 px/s floor so tiny gentle nudges never shed drops
+/**
+ * Two-tier Disney drag speed thresholds (shader units/sec; 1 su/s ≈ 54.72 CSS px/s at 76px pet):
+ * - Below LIQUID_ONSET_SPEED (~740 px/s): everyday soft weighted carry (pure round plush cat with
+ *   pendulum lag & soft jelly cushion — strictly ZERO teardrop taper and ZERO detached droplets).
+ * - Above LIQUID_ONSET_SPEED -> LIQUID_FULL_SPEED (~740..1200 px/s): C1-smooth ramp into
+ *   hydrodynamic streamline, crisp Plateau-Rayleigh pinch-off, and Fast-In snap-back.
+ */
+export const LIQUID_ONSET_SPEED = 13.5; // ~740 px/s: strictly zero waterdrop/teardrop below this
+const LIQUID_FULL_SPEED = 22.0; // ~1200 px/s: full hydrodynamic streamline
+export const DETACH1_SPEED = 15.5; // ~850 px/s: high-speed fling detaches primary ink drop
+const DETACH1_ACCEL = 145.0; // sharp high-speed whip/flick or hard brake
+const DETACH2_SPEED = 20.5; // ~1120 px/s: energetic sprint spawns rhythmic 2nd micro-drop
+const DETACH2_ACCEL = 200.0;
+const ACCEL_DETACH_MIN_SPEED = 12.5; // ~685 px/s floor so slow/everyday moves never shed drops
 
 /** Approximate cat body radius along the trailing silhouette. */
 const BODY_SURFACE_R = 0.415;
@@ -201,6 +216,10 @@ export function createLiquidDragState(): LiquidDragState {
     impactWeight: 0,
     lift: 0,
     liftVel: 0,
+    swayX: 0,
+    swayY: 0,
+    swayVX: 0,
+    swayVY: 0,
     rippleEnergy: 0,
     rippleAge: 0,
     rippleDirX: 1,
@@ -307,10 +326,16 @@ export function stepLiquidDrag(
   const accY = !wasDragging && dragging ? 0 : dt > 1e-4 ? (st.velY - st.prevVelY) / dt : 0;
   const accMag = Math.hypot(accX, accY);
 
-  // Release settle pulse: crisp vertical landing squash + immediate snap-back of any airborne drops.
+  // Gentle pickup breath when first lifted by the top.
+  if (!wasDragging && dragging) {
+    st.liftVel += 1.4;
+  }
+
+  // Release settle pulse: soft plush vertical cushion on gentle set-down; high-speed tosses also
+  // whip any airborne droplets home and transfer forward momentum squash.
   if (wasDragging && !dragging) {
-    st.liftVel -= 3.4 + Math.min(2.0, speed * 0.08);
-    if (st.drop1.phase === 'idle' && speed > DETACH1_SPEED * 0.82) {
+    st.liftVel -= 2.6 + Math.min(2.0, speed * 0.065);
+    if (st.drop1.phase === 'idle' && speed >= DETACH1_SPEED) {
       // High-speed toss release: inertia briefly throws a small droplet forward in the throw direction,
       // then whips it right back home!
       const ux = st.velX / Math.max(speed, 1e-4);
@@ -329,14 +354,14 @@ export function stepLiquidDrag(
         st.drop2.age = 0;
       }
     }
-    if (speed > 4.0) {
-      // Subtle forward momentum squash on landing
+    if (speed > LIQUID_ONSET_SPEED) {
+      // Forward momentum squash only on high-speed fling landings (slow set-down stays plump & round).
       const ux = st.velX / speed;
       const uy = st.velY / speed;
       st.impactAxisX = ux;
       st.impactAxisY = uy;
-      st.impactWeight = Math.max(st.impactWeight, clamp(speed / 30, 0.22, 0.65));
-      st.stretchVel = Math.max(st.stretchVel - clamp(speed * 0.11, 1.0, 2.8), -4.5);
+      st.impactWeight = Math.max(st.impactWeight, clamp((speed - LIQUID_ONSET_SPEED) / 20, 0.2, 0.65));
+      st.stretchVel = Math.max(st.stretchVel - clamp((speed - LIQUID_ONSET_SPEED) * 0.14, 0.8, 2.8), -4.5);
     }
   }
 
@@ -412,15 +437,27 @@ export function stepLiquidDrag(
   const substeps = Math.min(MAX_SUBSTEPS, Math.max(1, Math.ceil(dt / MAX_SUBSTEP)));
   const h = dt / substeps;
 
-  // Target streamline stretch from current drag speed (responsive even on gentle drags, bounded at top speed).
-  const speedNorm = Math.pow(clamp((speed - 0.8) / 24.0, 0, 1), 0.78);
-  const targetStretch = dragging ? 0.26 * speedNorm : 0;
-  const targetTaper = dragging ? smoothstep(1.8, 15.0, speed) : 0;
+  // Two-tier smooth speed blend:
+  // - speed <= LIQUID_ONSET_SPEED (~740 px/s): highSpeedBlend === 0 -> strictly ZERO teardrop taper
+  //   and ZERO axial waterdrop stretch; pure soft weighted plush carry with pendulum follow-through!
+  // - speed in [LIQUID_ONSET_SPEED..LIQUID_FULL_SPEED]: C1-smooth ramp into hydrodynamic liquid fling.
+  const highSpeedBlend = dragging ? smoothstep(LIQUID_ONSET_SPEED, LIQUID_FULL_SPEED, speed) : 0;
+  const speedNorm = dragging
+    ? Math.pow(clamp((speed - LIQUID_ONSET_SPEED) / 22.0, 0, 1), 0.82)
+    : 0;
+  const targetStretch = dragging ? 0.26 * highSpeedBlend * (0.28 + 0.72 * speedNorm) : 0;
+  const targetTaper = dragging ? smoothstep(LIQUID_ONSET_SPEED, 26.5, speed) : 0;
   const targetLift = dragging ? 1.0 : 0.0;
+  const swayTargetX = dragging
+    ? clamp(st.velX / 11.5, -1.0, 1.0) * (1 - 0.55 * highSpeedBlend)
+    : 0;
+  const swayTargetY = dragging
+    ? clamp(st.velY / 13.0, -1.0, 1.0) * (1 - 0.75 * highSpeedBlend)
+    : 0;
 
   // Determine whether deceleration / sharp direction reversal should snap airborne drops right back!
   const decelDot = speed > 1.0 ? (st.velX * accX + st.velY * accY) / speed : 0;
-  const hardBraking = !dragging || speed < 4.5 || decelDot < -28.0;
+  const hardBraking = !dragging || speed < 5.5 || decelDot < -28.0;
 
   for (let s = 0; s < substeps; s++) {
     // 1. Main body elastic stretch/squash spring (fast, energetic, decisive settle: omega=25, zeta=0.47)
@@ -430,38 +467,51 @@ export function stepLiquidDrag(
     st.stretchVel += stAcc * h;
     st.stretch = clamp(st.stretch + st.stretchVel * h, -0.155, 0.28);
 
-    // Taper smoothly rises on stretch and drops instantly on negative squash
-    const taperTarget = st.stretch > 0.02 ? targetTaper * smoothstep(0.02, 0.16, st.stretch) : 0;
-    st.taper += (taperTarget - st.taper) * (1 - Math.exp(-h * 24));
+    // Taper eases in smoothly across the onset transition and drops briskly on impact squash or slow carry
+    const taperTarget = st.stretch > 0.015 ? targetTaper * smoothstep(0.015, 0.18, st.stretch) : 0;
+    const taperRate = taperTarget > st.taper ? 9.5 : 26.0;
+    st.taper += (taperTarget - st.taper) * (1 - Math.exp(-h * taperRate));
 
     // Decay impact axis dominance smoothly once squash rebound finishes
     st.impactWeight *= Math.exp(-h * 7.2);
 
-    // 2. Scruff-lift / landing-settle spring (crisp weight + clean rebound)
-    const liftOmega = 21.0;
-    const liftZeta = 0.48;
+    // 2. Scruff-lift / landing-settle spring (soft weight + clean cushioned rebound)
+    const liftOmega = 19.5;
+    const liftZeta = 0.50;
     const liftAcc = -liftOmega * liftOmega * (st.lift - targetLift) - 2 * liftZeta * liftOmega * st.liftVel;
     st.liftVel += liftAcc * h;
     st.lift = clamp(st.lift + st.liftVel * h, -0.45, 1.25);
 
-    // 3. Capillary impact ripple decay
+    // 3. Weighted soft-plush pendulum lag spring (Disney Weight & Follow-Through for everyday carry)
+    const swayOmega = 14.0;
+    const swayZeta = 0.49;
+    st.swayVX += (-swayOmega * swayOmega * (st.swayX - swayTargetX) - 2 * swayZeta * swayOmega * st.swayVX) * h;
+    st.swayVY += (-swayOmega * swayOmega * (st.swayY - swayTargetY) - 2 * swayZeta * swayOmega * st.swayVY) * h;
+    st.swayX = clamp(st.swayX + st.swayVX * h, -1.25, 1.25);
+    st.swayY = clamp(st.swayY + st.swayVY * h, -1.25, 1.25);
+
+    // 4. Capillary impact ripple decay
     if (st.rippleEnergy > 0.001) {
       st.rippleAge += h;
       st.rippleEnergy *= Math.exp(-h * 12.0);
       if (st.rippleEnergy < 0.002) st.rippleEnergy = 0;
     }
 
-    // 4. Soft phase-lagging collar spring (gently bounded so collar hugs chin cleanly)
-    const colTargetX = dragging ? clamp(-st.velX * 0.0024, -0.044, 0.044) : 0;
-    const colTargetY = dragging ? clamp(-st.velY * 0.0020 - 0.010, -0.042, 0.026) : 0;
+    // 5. Soft phase-lagging collar spring (gently bounded so collar hugs chin cleanly)
+    const colTargetX = dragging
+      ? clamp(-st.swayX * 0.020 * (1 - highSpeedBlend) - st.velX * 0.0022 * highSpeedBlend, -0.044, 0.044)
+      : 0;
+    const colTargetY = dragging
+      ? clamp(-st.swayY * 0.014 * (1 - highSpeedBlend) - st.velY * 0.0020 * highSpeedBlend - 0.008, -0.042, 0.026)
+      : 0;
     const colOmega = 15.0;
-    const colZeta = 0.46;
+    const colZeta = 0.48;
     st.collarVX += (-colOmega * colOmega * (st.collarX - colTargetX) - 2 * colZeta * colOmega * st.collarVX) * h;
     st.collarVY += (-colOmega * colOmega * (st.collarY - colTargetY) - 2 * colZeta * colOmega * st.collarVY) * h;
     st.collarX = clamp(st.collarX + st.collarVX * h, -0.052, 0.052);
     st.collarY = clamp(st.collarY + st.collarVY * h, -0.048, 0.032);
 
-    // 5. Satellite ink droplets (Drop 1 = primary, Drop 2 = secondary micro-drop with overlapping stagger)
+    // 6. Satellite ink droplets (Drop 1 = primary, Drop 2 = secondary micro-drop with overlapping stagger)
     stepOneDroplet(st, st.drop1, h, hardBraking, 1.0, false);
     stepOneDroplet(st, st.drop2, h, hardBraking, 0.52, st.drop1.phase === 'snap' && st.drop1.age < 0.052);
   }
@@ -493,6 +543,8 @@ export function stepLiquidDrag(
     Math.abs(st.stretchVel) < 0.01 &&
     Math.abs(st.lift) < 0.0015 &&
     Math.abs(st.liftVel) < 0.01 &&
+    Math.hypot(st.swayX, st.swayY) < 0.003 &&
+    Math.hypot(st.swayVX, st.swayVY) < 0.02 &&
     st.rippleEnergy < 0.002 &&
     Math.hypot(st.collarX, st.collarY) < 0.001 &&
     Math.hypot(st.collarVX, st.collarVY) < 0.01 &&
@@ -507,6 +559,10 @@ export function stepLiquidDrag(
     st.taper = 0;
     st.lift = 0;
     st.liftVel = 0;
+    st.swayX = 0;
+    st.swayY = 0;
+    st.swayVX = 0;
+    st.swayVY = 0;
     st.rippleEnergy = 0;
     st.collarX = 0;
     st.collarY = 0;
@@ -515,26 +571,46 @@ export function stepLiquidDrag(
     st.impactWeight = 0;
   }
 
-  // Subtle scruff buoyancy while held + crisp landing squash when released (lift < 0).
+  // Volume-conserving soft plush lift, vertical carry weight & gentle landing cushion.
   const liftPos = Math.max(st.lift, 0);
   const liftNeg = Math.max(-st.lift, 0);
-  const liftScaleY = 0.055 * liftPos - 0.095 * liftNeg;
-  const liftScaleX = -0.042 * liftPos + 0.088 * liftNeg;
-  const liftPosY = -0.022 * liftPos - 0.035 * liftNeg;
+  const vySoft = st.swayY * (1 - highSpeedBlend);
+  const liftScaleY = 0.038 * liftPos - 0.082 * liftNeg + 0.036 * vySoft;
+  const liftScaleX = -0.032 * liftPos + 0.076 * liftNeg - 0.032 * vySoft;
+  const liftPosY = -0.016 * liftPos - 0.032 * liftNeg - 0.016 * vySoft;
 
-  // Core leads gently forward into travel vector (overlapping action: head leads, tail & drops lag)
-  const leadScale = dragging ? smoothstep(1.5, 22, speed) * 0.038 : 0;
-  const bodyLeadX = speed > 0.5 ? (st.velX / speed) * leadScale : 0;
+  // Low speed: weighted center of mass trails softly behind the held crown;
+  // High speed: smoothly blends into forward aerodynamic lead while trailing droplets detach.
+  const leadScale = dragging ? highSpeedBlend * 0.038 : 0;
+  const bodyLeadX =
+    -st.swayX * 0.028 * (1 - highSpeedBlend) +
+    (speed > 0.5 ? (st.velX / speed) * leadScale : 0);
   const bodyLeadY = speed > 0.5 ? (st.velY / speed) * leadScale : 0;
 
-  // Aerodynamic roll & wind-swept ears
-  const bodyTilt = clamp(-st.velX * 0.0075 - st.collarX * 1.4, -0.22, 0.22);
-  const gazeBiasX = dragging ? clamp(st.velX / 18, -0.58, 0.58) : 0;
-  const gazeBiasY = dragging ? clamp(st.velY / 18, -0.45, 0.45) : 0;
-  const eyeBoost = dragging ? smoothstep(5.0, 26.0, speed) * 0.07 : 0;
-  const earWindX = clamp(st.velX * 0.14 - st.collarVX * 0.55, -3.5, 3.5);
-  const earWindY = clamp(st.velY * 0.14 - st.collarVY * 0.55, -3.5, 3.5);
-  const collarSwing = clamp(-st.collarX * 3.8 + st.velX * 0.005, -0.32, 0.32);
+  // Consistent physical roll & soft plush belly lag:
+  // Moving right (velX > 0) -> swayX > 0 -> bodyTilt > 0 (top leads right, plump bottom swings left!)
+  // and carryShear > 0 (soft bottom trails left, fading smoothly to 0 at high speed).
+  const bodyTilt = clamp(
+    st.swayX * 0.148 + clamp(st.velX * 0.0032, -0.075, 0.075) * highSpeedBlend,
+    -0.22,
+    0.22,
+  );
+  const carryShear = isQuiet ? 0 : clamp(st.swayX * 0.092 * (1 - highSpeedBlend), -0.095, 0.095);
+  const gazeBiasX = dragging ? clamp(st.velX / 20, -0.58, 0.58) : 0;
+  const gazeBiasY = dragging ? clamp(st.velY / 20, -0.45, 0.45) : 0;
+  const eyeBoost = dragging ? smoothstep(LIQUID_ONSET_SPEED, 28.0, speed) * 0.07 : 0;
+  const earWindX = clamp(
+    st.swayX * 0.85 * (1 - highSpeedBlend) + st.velX * 0.14 * highSpeedBlend - st.collarVX * 0.50,
+    -3.5,
+    3.5,
+  );
+  const earWindY = clamp(
+    st.swayY * 0.70 * (1 - highSpeedBlend) + st.velY * 0.14 * highSpeedBlend - st.collarVY * 0.50,
+    -3.5,
+    3.5,
+  );
+  // Collar swings in the same lag direction as collarX (collarX < 0 moving right -> collarSwing < 0 shifts bottom left).
+  const collarSwing = clamp(st.collarX * 2.8, -0.24, 0.24);
 
   return {
     active: !isQuiet,
@@ -562,6 +638,7 @@ export function stepLiquidDrag(
     liftScaleY,
     liftPosY,
     bodyTilt,
+    carryShear,
     gazeBiasX,
     gazeBiasY,
     eyeBoost,
@@ -609,7 +686,7 @@ function stepOneDroplet(
     // Gentle inertial carry while the cat is flying fast away from the droplet so it trails
     // cleanly in open air at crisp separation, rather than collapsing mid-fling.
     const catSpeed = Math.hypot(st.velX, st.velY);
-    if (st.dragging && catSpeed > 7.5 && drop.age < drop.maxFlight * 0.85 && dist < drop.maxDist * 0.94) {
+    if (st.dragging && catSpeed > LIQUID_ONSET_SPEED * 0.85 && drop.age < drop.maxFlight * 0.85 && dist < drop.maxDist * 0.94) {
       const awayDot = -(st.velX * radX + st.velY * radY) / catSpeed;
       if (awayDot > 0.2) {
         const carry = clamp(catSpeed * 0.34 * awayDot, 0, 9.0);

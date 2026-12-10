@@ -22,6 +22,13 @@ const bridge: MiniBridge = {
       ipcRenderer.removeListener('cat-mini:cursor', next);
     };
   },
+  onListenOffset(listener) {
+    const next = (_event: unknown, offset: import('../shared/catMini').MiniOffset | null) => listener(offset);
+    ipcRenderer.on('cat-mini:listen-offset', next);
+    return () => {
+      ipcRenderer.removeListener('cat-mini:listen-offset', next);
+    };
+  },
   fly: (id, x, y) => ipcRenderer.send('cat-mini:fly', id, x, y),
   landed: (id) => ipcRenderer.invoke(MINI_EVENT, 'landed', id),
   pendingFlight: () => ipcRenderer.invoke(MINI_EVENT, 'pending-flight'),

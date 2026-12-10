@@ -8,11 +8,16 @@ import {
   miniTodos,
   type MiniBridge,
   type MiniFlight,
+  type MiniOffset,
   type MiniTask,
   type MiniView,
 } from '../shared/catMini';
 import { CindyCatSdfPet, type CindyCatDrive } from './features/cc-agent/CindyCatSdfPet';
-import { gazeFromScreenOffset, listenDirection } from './features/cc-agent/catPose3d';
+import {
+  gazeFromScreenOffset,
+  listenDirection,
+  listenDirectionFromScreenOffset,
+} from './features/cc-agent/catPose3d';
 import { beginVoiceNote } from './cat-mini-voice';
 import { REST_Y, Spring, islandTarget, settleAll, type IslandShape, type IslandMode } from './cat-mini-motion';
 import './cat-mini.css';
@@ -77,6 +82,9 @@ function Mini() {
   /** Last press inside the composer: a focus change racing that press must not fold (and inert) it. */
   const composerPress = useRef(-Infinity);
   const drive = useRef<CindyCatDrive>({ gaze: null, listen: null });
+  /** Screen DIP offset (main composer - cat centre, y down) while the user types in the main window. */
+  const mainListenOffsetRef = useRef<MiniOffset | null>(null);
+  const applyMainListenRef = useRef<() => void>(() => {});
   const dragGuardRef = useRef(false);
   const settleAfterDrag = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(settleAfterDrag.current), []);
@@ -325,6 +333,10 @@ function Mini() {
       if (!live) return;
       if (stamp.current !== next.owner || !next.available) reset();
       stamp.current = next.owner;
+      if (next.listenOffset !== undefined) {
+        mainListenOffsetRef.current = next.listenOffset ?? null;
+        applyMainListenRef.current();
+      }
       setView(next);
     };
     const off = api.subscribe((next) => {
@@ -332,6 +344,10 @@ function Mini() {
       receive(next);
     });
     const offFlight = api.onFlight((f) => runFlight.current(f));
+    const offListen = api.onListenOffset?.((offset) => {
+      mainListenOffsetRef.current = offset;
+      applyMainListenRef.current();
+    });
     void Promise.all([api.view(), api.pendingFlight().catch(() => null)]).then(([next, f]) => {
       if (!pushed) receive(next);
       if (!live) return;
@@ -353,6 +369,7 @@ function Mini() {
       release();
       off();
       offFlight();
+      offListen?.();
       if (flightRun.current) cancelAnimationFrame(flightRun.current.raf);
     };
   }, []);
@@ -368,41 +385,67 @@ function Mini() {
       }),
     [],
   );
-  // Listening: while the player types or records, ears and head turn toward where the input
-  // actually is relative to the cat (the caret in the composer, or the recording pill).
+  // Every companion the player sees is a recipient, wherever it runs (this computer or another).
+  const companions = view.tasks.filter((t) => t.companion);
+  const current = view.tasks.find((t) => t.current);
+  const pinned = view.tasks.find((t) => target?.id === t.sessionId);
+  const recipient = pinned ?? companions.find((t) => t.current) ?? companions[0];
+  const sourceState = (pinned ?? current ?? recipient ?? view.tasks[0])?.cat ?? 'idle';
+  // Listening: while the player types or records (in the mini pill OR the main window composer),
+  // ears and head turn toward where the input actually is relative to the desktop cat.
   const listeningToPlayer = !flying && (mode === 'write' || mode === 'record');
+  const state = listeningToPlayer ? 'listening' : sourceState;
+  const listeningToMain = !flying && !listeningToPlayer && state === 'listening';
   useEffect(() => {
-    if (!listeningToPlayer) {
-      drive.current.listen = null;
-      return;
+    if (listeningToPlayer) {
+      applyMainListenRef.current = () => {};
+      let raf = 0;
+      const update = () => {
+        const cat = { x: petXRef.current, y: PET_Y };
+        let source: { x: number; y: number } | null = null;
+        const field = input.current;
+        if (mode === 'write' && field?.isConnected) source = caretPoint(field);
+        else {
+          const el = document.querySelector<HTMLElement>(
+            mode === 'write' ? '.composer select' : '.single .pill-action',
+          );
+          const r = el?.getBoundingClientRect();
+          if (r && r.width > 0) source = { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+        }
+        const dir = source ? listenDirection(cat, source) : null;
+        drive.current.listen = dir;
+        // Exposed for inspection (accessibility tools / acceptance checks); written only on change.
+        const tag = dir ? dir.x.toFixed(2) + ',' + dir.y.toFixed(2) : '';
+        if (mainRef.current && mainRef.current.dataset.listen !== tag) mainRef.current.dataset.listen = tag;
+        raf = requestAnimationFrame(update);
+      };
+      update();
+      return () => {
+        cancelAnimationFrame(raf);
+        drive.current.listen = null;
+        if (mainRef.current) mainRef.current.dataset.listen = '';
+      };
     }
-    let raf = 0;
-    const update = () => {
-      const cat = { x: petXRef.current, y: PET_Y };
-      let source: { x: number; y: number } | null = null;
-      const field = input.current;
-      if (mode === 'write' && field?.isConnected) source = caretPoint(field);
-      else {
-        const el = document.querySelector<HTMLElement>(
-          mode === 'write' ? '.composer select' : '.single .pill-action',
-        );
-        const r = el?.getBoundingClientRect();
-        if (r && r.width > 0) source = { x: r.left + r.width / 2, y: r.top + r.height / 2 };
-      }
-      const dir = source ? listenDirection(cat, source) : null;
-      drive.current.listen = dir;
-      // Exposed for inspection (accessibility tools / acceptance checks); written only on change.
-      const tag = dir ? dir.x.toFixed(2) + ',' + dir.y.toFixed(2) : '';
-      if (mainRef.current && mainRef.current.dataset.listen !== tag) mainRef.current.dataset.listen = tag;
-      raf = requestAnimationFrame(update);
-    };
-    update();
-    return () => {
-      cancelAnimationFrame(raf);
-      drive.current.listen = null;
-      if (mainRef.current) mainRef.current.dataset.listen = '';
-    };
-  }, [listeningToPlayer, mode]);
+    if (listeningToMain) {
+      const apply = () => {
+        const off = mainListenOffsetRef.current;
+        const dir = off ? listenDirectionFromScreenOffset(off.dx, off.dy) : null;
+        drive.current.listen = dir;
+        const tag = dir ? dir.x.toFixed(2) + ',' + dir.y.toFixed(2) : '';
+        if (mainRef.current && mainRef.current.dataset.listen !== tag) mainRef.current.dataset.listen = tag;
+      };
+      applyMainListenRef.current = apply;
+      apply();
+      return () => {
+        applyMainListenRef.current = () => {};
+        drive.current.listen = null;
+        if (mainRef.current) mainRef.current.dataset.listen = '';
+      };
+    }
+    applyMainListenRef.current = () => {};
+    drive.current.listen = null;
+    if (mainRef.current && mainRef.current.dataset.listen) mainRef.current.dataset.listen = '';
+  }, [listeningToPlayer, listeningToMain, mode]);
   function fold() {
     setMode('rest');
     setNotice('');
@@ -446,14 +489,6 @@ function Mini() {
     const timer = setTimeout(() => setNotice(''), notice.startsWith('已发给') ? 4500 : 9000);
     return () => clearTimeout(timer);
   }, [notice]);
-  // Every companion the player sees is a recipient, wherever it runs (this computer or another).
-  const companions = view.tasks.filter((t) => t.companion);
-  const current = view.tasks.find((t) => t.current);
-  const pinned = view.tasks.find((t) => target?.id === t.sessionId);
-  const recipient = pinned ?? companions.find((t) => t.current) ?? companions[0];
-  const sourceState = (pinned ?? current ?? recipient ?? view.tasks[0])?.cat ?? 'idle';
-  // The cat listens to the player while they type or record a note for it.
-  const state = listeningToPlayer ? 'listening' : sourceState;
   const { running, unread, count } = miniTodos(view.tasks);
   const rows = tab === 'running' ? running : unread;
   const expanded = mode !== 'rest' || hover || keyboardTools;

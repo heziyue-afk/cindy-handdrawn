@@ -7,6 +7,7 @@ import {
   gazeFromScreenOffset,
   isCatTap,
   listenDirection,
+  listenDirectionFromScreenOffset,
   listenPoseFromDirection,
   registerCatTap,
 } from '../catPose3d';
@@ -89,6 +90,67 @@ describe('listening orientation', () => {
     const below = listenPoseFromDirection({ x: 0, y: -1 });
     expect(Math.abs(below.earSide)).toBeLessThan(1e-9);
     expect(Math.abs(below.tilt)).toBeLessThan(1e-9);
-    expect(below.lookY).toBeLessThan(-0.4);
+    expect(below.lookX).toBeCloseTo(0, 6);
+    expect(below.lookY).toBeLessThan(-0.5);
+  });
+
+  it('keeps the head level and looks up for an input straight above', () => {
+    const above = listenPoseFromDirection({ x: 0, y: 1 });
+    expect(Math.abs(above.earSide)).toBeLessThan(1e-9);
+    expect(Math.abs(above.tilt)).toBeLessThan(1e-9);
+    expect(above.lookX).toBeCloseTo(0, 6);
+    expect(above.lookY).toBeGreaterThan(0.5);
+  });
+
+  it('faces all four screen quadrants accurately from screen DIP offsets (cat vs main composer)', () => {
+    // Bottom-left composer (exact live-feedback geometry: cat upper-right, composer lower-left -> dx < 0, dy > 0)
+    const blDir = listenDirectionFromScreenOffset(-800, 480)!;
+    expect(blDir.x).toBeLessThan(-0.8);
+    expect(blDir.y).toBeLessThan(-0.45);
+    const bl = listenPoseFromDirection(blDir);
+    expect(bl.earSide).toBe(-1);
+    expect(bl.tilt).toBeLessThan(-0.2); // leans head counter-clockwise toward LEFT
+    expect(bl.posX).toBeLessThan(0);
+    expect(bl.lookX).toBeLessThan(-0.45);
+    expect(bl.lookY).toBeLessThan(-0.3);
+    expect(bl.earAsym).toBeLessThan(0);
+
+    // Bottom-right composer (cat upper-left, composer lower-right -> dx > 0, dy > 0): exact horizontal mirror
+    const brDir = listenDirectionFromScreenOffset(800, 480)!;
+    expect(brDir.x).toBeCloseTo(-blDir.x, 6);
+    expect(brDir.y).toBeCloseTo(blDir.y, 6);
+    const br = listenPoseFromDirection(brDir);
+    expect(br.earSide).toBe(1);
+    expect(br.tilt).toBeCloseTo(-bl.tilt, 6);
+    expect(br.posX).toBeCloseTo(-bl.posX, 6);
+    expect(br.lookX).toBeCloseTo(-bl.lookX, 6);
+    expect(br.lookY).toBeCloseTo(bl.lookY, 6);
+    expect(br.earAsym).toBeCloseTo(-bl.earAsym, 6);
+
+    // Top-left composer (cat lower-right, composer upper-left -> dx < 0, dy < 0)
+    const tlDir = listenDirectionFromScreenOffset(-800, -480)!;
+    expect(tlDir.x).toBeLessThan(-0.8);
+    expect(tlDir.y).toBeGreaterThan(0.45);
+    const tl = listenPoseFromDirection(tlDir);
+    expect(tl.earSide).toBe(-1);
+    expect(tl.tilt).toBeLessThan(-0.2);
+    expect(tl.lookX).toBeLessThan(-0.45);
+    expect(tl.lookY).toBeGreaterThan(0.3);
+
+    // Top-right composer (cat lower-left, composer upper-right -> dx > 0, dy < 0): exact horizontal mirror
+    const trDir = listenDirectionFromScreenOffset(800, -480)!;
+    const tr = listenPoseFromDirection(trDir);
+    expect(tr.earSide).toBe(1);
+    expect(tr.tilt).toBeCloseTo(-tl.tilt, 6);
+    expect(tr.lookX).toBeCloseTo(-tl.lookX, 6);
+    expect(tr.lookY).toBeCloseTo(tl.lookY, 6);
+
+    // Slightly below horizontal must NEVER pull gaze upward
+    const slightDownLeft = listenPoseFromDirection(listenDirectionFromScreenOffset(-900, 120));
+    expect(slightDownLeft.lookX).toBeLessThan(-0.5);
+    expect(slightDownLeft.lookY).toBeLessThan(0);
+
+    // Degenerate zero offset returns null cleanly
+    expect(listenDirectionFromScreenOffset(0, 0)).toBeNull();
   });
 });

@@ -2392,7 +2392,7 @@ export function CindyCatSdfPet({
       gl.uniform2f(U.u_pos, posX, posY);
       gl.uniform2f(U.u_scale, scaleX, scaleY);
       gl.uniform1f(U.u_tilt, tilt * morphRelax);
-      gl.uniform1f(U.u_shear, live.shear * morphRelax);
+      gl.uniform1f(U.u_shear, (live.shear + (dragOut ? dragOut.carryShear : 0)) * morphRelax);
       gl.uniform1f(U.u_taper, live.taper * morphRelax);
       gl.uniform2f(U.u_look, lookX, lookY);
       gl.uniform2f(U.u_lid, lidL, lidR);

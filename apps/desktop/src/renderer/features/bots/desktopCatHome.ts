@@ -125,3 +125,67 @@ export function resetDesktopCatHomeForTests() {
   away = false;
   emit();
 }
+
+function isEditableComposerElement(el: Element | null): el is HTMLElement {
+  if (!(el instanceof HTMLElement)) return false;
+  if (el.matches('.ProseMirror[contenteditable="true"], [contenteditable="true"]')) return true;
+  if (el.tagName === 'TEXTAREA') return true;
+  if (el.tagName === 'INPUT') {
+    const type = ((el as HTMLInputElement).type || 'text').toLowerCase();
+    return type === 'text' || type === 'search' || type === '';
+  }
+  return false;
+}
+
+/**
+ * Screen-aligned client point (CSS px inside the main window) of the active chat composer caret
+ * or composer box, used so the floating desktop cat turns its head and ear toward where the user
+ * is actually typing in any quadrant of the screen.
+ */
+export function activeMainComposerPoint(): { x: number; y: number } | null {
+  if (typeof document === 'undefined' || document.visibilityState !== 'visible') return null;
+
+  const active = document.activeElement;
+  if (isEditableComposerElement(active)) {
+    const ar = visibleRect(active);
+    if (ar) {
+      // Try exact selection caret rect inside ProseMirror / contenteditable first.
+      if (active.isContentEditable && typeof window !== 'undefined') {
+        try {
+          const sel = window.getSelection();
+          if (sel && sel.rangeCount > 0 && active.contains(sel.anchorNode)) {
+            const range = sel.getRangeAt(0).cloneRange();
+            range.collapse(false);
+            const cr = range.getClientRects()[0] ?? range.getBoundingClientRect();
+            if (
+              cr &&
+              Number.isFinite(cr.left) &&
+              Number.isFinite(cr.top) &&
+              cr.height > 0 &&
+              (cr.left !== 0 || cr.top !== 0)
+            ) {
+              const x = Math.min(ar.right, Math.max(ar.left, cr.left + cr.width / 2));
+              const y = Math.min(ar.bottom, Math.max(ar.top, cr.top + cr.height / 2));
+              return { x, y };
+            }
+          }
+        } catch {
+          // Fall back to the composer bounding box centre.
+        }
+      }
+      return { x: ar.left + ar.width / 2, y: ar.top + ar.height / 2 };
+    }
+  }
+
+  // Fallback when focus momentarily left the editor during the typing listening hold:
+  // locate the visible ProseMirror chat composer (or textarea).
+  const editors = [
+    ...document.querySelectorAll<HTMLElement>('.ProseMirror[contenteditable="true"]'),
+    ...document.querySelectorAll<HTMLElement>('textarea'),
+  ];
+  for (const el of editors) {
+    const r = visibleRect(el);
+    if (r) return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+  }
+  return null;
+}
