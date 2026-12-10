@@ -47,7 +47,11 @@
 .handdrawn-status-letter {
   display: inline-block;
   white-space: pre;
-  font: 400 1em/1.4 'Cindy Status Ink', 'LXGW WenKai', KaiTi, 'Kaiti SC', 'Segoe Print', cursive;
+  font-size: inherit;
+  font-weight: 400;
+  font-style: normal;
+  line-height: 1.4;
+  font-family: 'Cindy Status Ink', 'LXGW WenKai', KaiTi, 'Kaiti SC', 'Segoe Print', cursive;
 }
 
 @media (prefers-reduced-motion: no-preference) {

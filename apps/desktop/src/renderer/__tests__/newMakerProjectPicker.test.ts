@@ -1112,7 +1112,13 @@ describe('Shared create project picker', () => {
     expect(directoryHandlers).toContain('extraDirs: writableDirs ?? []');
     expect(directoryHandlers.match(/otherDirs: extraDirs \?\? \[\]/g)).toHaveLength(2);
     expect(directoryHandlers.match(/writableGrantScope,/g)?.length).toBeGreaterThanOrEqual(2);
-    expect(directoryHandlers.match(/onChange: onWritableDirsChange/g)).toHaveLength(2);
+    expect(directoryHandlers.match(/onChange: applyDirectoryChoice/g)).toHaveLength(2);
+    const applyChoice = chatInputSource.slice(
+      chatInputSource.indexOf('const applyDirectoryChoice = useCallback('),
+      chatInputSource.indexOf('const handleAddRecentDir = useCallback('),
+    );
+    expect(applyChoice).toContain('await onWritableDirsChange(next)');
+    expect(applyChoice).toContain('if (added) confirmDirectory(added)');
     expect(chatInputSource).not.toContain("id: 'add-writable-dir'");
     expect(chatInputSource).toMatch(
       /hasReferenceDirs=\{\s*!settingsLocked\s*&&\s*\(onExtraDirsChange !== undefined \|\| onWritableDirsChange !== undefined\)\s*\}/,
