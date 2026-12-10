@@ -10,6 +10,7 @@ import {
   BotIconStripActiveTasks,
   BotNestedExpandToggle,
   BotSidebarNestedTasks,
+  type CompletePartnerTask,
   type IconStripPartnerTaskEntry,
 } from './BotSidebarNestedTasks';
 import {
@@ -170,9 +171,10 @@ function useAvatarRowCapacity(element: HTMLDivElement | null): number {
   return width > 0 ? Math.max(1, Math.floor((width + 4) / AVATAR_SLOT_PX)) : Number.POSITIVE_INFINITY;
 }
 
-export function TeammatesSection({ onNestedTaskKeys, inboxNow }: {
+export function TeammatesSection({ onNestedTaskKeys, inboxNow, onCompleteTask }: {
   onNestedTaskKeys?: (keys: ReadonlySet<string>) => void;
   inboxNow?: number;
+  onCompleteTask?: CompletePartnerTask;
 } = {}) {
   const { t } = useTranslation();
   const { confirm } = useConfirmDialog();
@@ -819,6 +821,7 @@ export function TeammatesSection({ onNestedTaskKeys, inboxNow }: {
     if (!summary || summary.sidebarTasks.length === 0) return null;
     return (
       <BotSidebarNestedTasks
+        onCompleteTask={onCompleteTask}
         bot={identity}
         partnerRoute={partnerRoute}
         partnerRouteState={partnerRouteState}
@@ -1042,6 +1045,7 @@ export function TeammatesSection({ onNestedTaskKeys, inboxNow }: {
       >
         {hasGroupNested ? (
           <BotSidebarNestedTasks
+            onCompleteTask={onCompleteTask}
             bot={null}
             partnerRoute={groupRoute}
             partnerSelected={group.id === selectedGroupId}
@@ -1559,6 +1563,7 @@ export function TeammatesSection({ onNestedTaskKeys, inboxNow }: {
       ) : null}
       {showIconStrip ? (
         <BotIconStripActiveTasks
+          onCompleteTask={onCompleteTask}
           entries={collectIconTaskEntries(visibleChats)}
           expanded={collapsed ? collapsedTasksExpanded : iconTasksExpanded}
           activeTaskId={activeGlanceTaskId ?? activeMainTaskId}
@@ -1629,7 +1634,6 @@ export function TeammatesSection({ onNestedTaskKeys, inboxNow }: {
                       startedAt={otherActivity?.startedAtMs ?? otherGeneration?.startedAt}
                       remote={'deviceId' in otherBot ? { deviceId: otherBot.deviceId, botId: otherBot.id } : undefined}
                     /></>
-                  : cindyNestedSummary && cindyNestedSummary.inboxCount > 0 ? `${t('ccAgent.sidebar.inbox.inbox')} ${cindyNestedSummary.inboxCount}`
                   : botListSubtitleText(bot, t('bots.list.startChat'));
                 const cindyRowStatus = cindyStatus === 'done' || cindyStatus === 'unread' ? statusForBot(bot) : cindyStatus;
                 const cindySessionId = local ? canonicalBotSessionId(local) : ('deviceId' in bot ? bot.sessionId : null);
@@ -1725,9 +1729,7 @@ export function TeammatesSection({ onNestedTaskKeys, inboxNow }: {
                   ? t('bots.avatarStatus.awaiting')
                   : showRunning
                     ? <TeammateRunningPreview><BotGenerationLabel sessionId={bot.sessionId ?? undefined} {...(bot.generation ?? { phase: 'processing', startedAt: null })} remote={{ deviceId: bot.deviceId, botId: bot.id }} /></TeammateRunningPreview>
-                    : remoteNestedSummary && remoteNestedSummary.inboxCount > 0
-                      ? `${t('ccAgent.sidebar.inbox.inbox')} ${remoteNestedSummary.inboxCount}`
-                      : botListSubtitleText(bot, t('bots.list.startChat'));
+                    : botListSubtitleText(bot, t('bots.list.startChat'));
                 const remoteIdentity = {
                   id: bot.id,
                   name: bot.name,
@@ -1830,9 +1832,7 @@ export function TeammatesSection({ onNestedTaskKeys, inboxNow }: {
               const localRowActive = selected && !hasActiveNestedTask(localRowKey, selected);
               const subtitleText = status === 'awaiting' ? t('bots.avatarStatus.awaiting') : typing
                 ? <BotGenerationLabel sessionId={activity?.sessionId} phase={activity?.workingPhase} startedAt={activity?.startedAtMs} />
-                : localNestedSummary && localNestedSummary.inboxCount > 0
-                  ? `${t('ccAgent.sidebar.inbox.inbox')} ${localNestedSummary.inboxCount}`
-                  : botListSubtitleText(bot, t('bots.list.startChat'));
+                : botListSubtitleText(bot, t('bots.list.startChat'));
               const timestamp = formatBotListTimestamp(
                 botListTimestampAt({ lastMessageAt: bot.lastMessageAt, working: typing }, now),
                 now,
@@ -2043,6 +2043,7 @@ export function TeammatesSection({ onNestedTaskKeys, inboxNow }: {
         const hiddenActiveChats = visibleChats.filter((entry) => !shownChatSet.has(entry));
         return (
           <BotIconStripActiveTasks
+            onCompleteTask={onCompleteTask}
             entries={collectIconTaskEntries(hiddenActiveChats)}
             expanded={collapsedTasksExpanded}
             activeTaskId={activeGlanceTaskId ?? activeMainTaskId}
