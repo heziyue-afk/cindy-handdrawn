@@ -45,11 +45,14 @@ export function miniTodos(rows: MiniTask[]) {
     count: new Set([...running, ...unread].map((row) => row.sessionId)).size,
   };
 }
+export type MiniOffset = { dx: number; dy: number };
 export type MiniView = {
   petX?: number;
   dark?: boolean;
   /** Collar palette of the in-app cat this desktop cat flew out of. */
   accent?: 'red' | 'pink';
+  /** Screen DIP offset (composer - cat, y down) while the player is typing in the main window. */
+  listenOffset?: MiniOffset | null;
   owner: number;
   available: boolean;
   tasks: MiniTask[];
@@ -122,6 +125,8 @@ export interface MiniBridge {
   onFlight(listener: (flight: MiniFlight) => void): () => void;
   /** Desktop cursor offset from the cat centre (DIP, y down), sent only when it changes. */
   onCursor(listener: (dx: number, dy: number) => void): () => void;
+  /** Main-window composer offset from the cat centre (DIP, y down) while typing there, or null. */
+  onListenOffset(listener: (offset: MiniOffset | null) => void): () => void;
   /** Per-frame desktop position of the cat centre during a flight. */
   fly(id: number, x: number, y: number): void;
   /** The flight finished visually; main may hand the cat back or settle the window. */

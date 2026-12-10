@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import type { MiniBridge, MiniTask, MiniView } from '../../shared/catMini';
+import type { MiniBridge, MiniOffset, MiniTask, MiniView } from '../../shared/catMini';
 
 // The WebGL cat is irrelevant to sending; keep the UI under test light.
 vi.mock('../features/cc-agent/CindyCatSdfPet', () => ({
@@ -29,14 +29,23 @@ const view: MiniView = { owner: 7, available: true, petX: 190, tasks: [row({})] 
 
 const send = vi.fn<MiniBridge['send']>(async (_owner, id) => id ?? '');
 const blurListeners = new Set<() => void>();
+const viewListeners = new Set<(next: MiniView) => void>();
+const listenOffsetListeners = new Set<(offset: MiniOffset | null) => void>();
 const bridge: MiniBridge = {
   onFlight: () => () => {},
   onCursor: () => () => {},
+  onListenOffset: (l) => {
+    listenOffsetListeners.add(l);
+    return () => listenOffsetListeners.delete(l);
+  },
   fly: () => {},
   landed: async () => {},
   pendingFlight: async () => null,
   view: async () => view,
-  subscribe: () => () => {},
+  subscribe: (l) => {
+    viewListeners.add(l);
+    return () => viewListeners.delete(l);
+  },
   focus: async () => {},
   onBlur: (l) => {
     blurListeners.add(l);
@@ -141,5 +150,54 @@ describe('desktop cat composer sends to the companion the player sees', () => {
       expect(screen.getByRole('status').textContent).toBe('伙伴所在的电脑已离线，连上后再发（草稿已保留）'),
     );
     expect((screen.getByRole('textbox', { name: '发给伙伴的话', hidden: true }) as HTMLInputElement).value).toBe('离线也别丢');
+  });
+
+  it('tracks main-window composer listening direction across all quadrants via listenOffset', async () => {
+    // Close composer back to rest mode first
+    await act(async () => {
+      fireEvent.keyDown(window, { key: 'Escape' });
+    });
+    await waitFor(() => expect(document.querySelector('main')?.dataset.mode).toBe('rest'));
+
+    // Main window enters listening while composer is bottom-left relative to desktop cat (dx < 0, dy > 0)
+    await act(async () => {
+      const listeningView: MiniView = {
+        ...view,
+        listenOffset: { dx: -800, dy: 480 },
+        tasks: [row({ cat: 'listening' })],
+      };
+      for (const l of viewListeners) l(listeningView);
+    });
+    await waitFor(() => expect(document.querySelector('.pet')?.getAttribute('data-state')).toBe('listening'));
+    const parseListen = () => {
+      const tag = document.querySelector('main')?.dataset.listen ?? '';
+      const [x, y] = tag.split(',').map(Number);
+      return { tag, x, y };
+    };
+    const bl = parseListen();
+    expect(bl.x).toBeLessThan(-0.8);
+    expect(bl.y).toBeLessThan(-0.45);
+
+    // Drag cat to upper-left (composer now bottom-right -> dx > 0, dy > 0)
+    await act(async () => {
+      for (const l of listenOffsetListeners) l({ dx: 800, dy: 480 });
+    });
+    const br = parseListen();
+    expect(br.x).toBeGreaterThan(0.8);
+    expect(br.y).toBeLessThan(-0.45);
+
+    // Cat lower-right, composer upper-left (dx < 0, dy < 0)
+    await act(async () => {
+      for (const l of listenOffsetListeners) l({ dx: -800, dy: -480 });
+    });
+    const tl = parseListen();
+    expect(tl.x).toBeLessThan(-0.8);
+    expect(tl.y).toBeGreaterThan(0.45);
+
+    // Return to idle clears listen direction
+    await act(async () => {
+      for (const l of viewListeners) l({ ...view, listenOffset: null, tasks: [row({ cat: 'idle' })] });
+    });
+    await waitFor(() => expect(document.querySelector('main')?.dataset.listen).toBe(''));
   });
 });

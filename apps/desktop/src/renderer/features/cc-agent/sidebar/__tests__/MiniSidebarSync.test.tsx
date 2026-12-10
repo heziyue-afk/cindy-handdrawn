@@ -5,6 +5,10 @@ import type { Session } from '@/lib/ccAgent.types';
 import { miniTodos, type MiniSidebarRow } from '../../../../../shared/catMini';
 import type { RemoteBot } from '@/features/bots/remoteBotRoster';
 import { MiniSidebarSync } from '../MiniSidebarSync';
+import {
+  clearComposerTypingActive,
+  pulseComposerTypingActive,
+} from '@/features/bots/companionVoiceActivity';
 import { miniKey, useMiniRowStatus, useMiniHeaderCat } from '../miniRowStatus';
 import type { SidebarRightStatusKind } from '../sidebarRightStatus';
 const stores = vi.hoisted(() => ({
@@ -194,4 +198,65 @@ describe('primary sidebar to desktop cat', () => {
     }
   });
 
+  it('publishes main composer client coordinates while typing so the desktop cat faces the composer', async () => {
+    let latestRows: MiniSidebarRow[] = [];
+    let latestPoint: { x: number; y: number } | null | undefined;
+    Object.defineProperty(window, 'electronAPI', {
+      configurable: true,
+      value: {
+        onCatMiniVisible: () => () => {},
+        catMiniSwitch: async () => true,
+        catMiniPublish: (
+          _owner: unknown,
+          rows: MiniSidebarRow[],
+          _dark: boolean,
+          composerPoint?: { x: number; y: number } | null,
+        ) => {
+          latestRows = rows;
+          latestPoint = composerPoint;
+        },
+      },
+    });
+    const editor = document.createElement('div');
+    editor.className = 'ProseMirror';
+    editor.setAttribute('contenteditable', 'true');
+    editor.getBoundingClientRect = () =>
+      ({
+        left: 240,
+        top: 680,
+        right: 740,
+        bottom: 740,
+        width: 500,
+        height: 60,
+        x: 240,
+        y: 680,
+        toJSON: () => ({}),
+      }) as DOMRect;
+    document.body.appendChild(editor);
+
+    const sessions = [
+      { id: 'chat-1', status: 'active', title: 'chat-1', updatedAt: '2026-01-01' },
+    ] as Session[];
+    const none = new Set<string>();
+    const rendered = render(
+      <MiniSidebarSync sessions={sessions} viewed="chat-1" notifications={none} urgent={none} schedules={none} />,
+    );
+    await waitFor(() => expect(latestRows.find((r) => r.id === 'chat-1')?.cat).toBe('idle'));
+    expect(latestPoint).toBeNull();
+
+    await act(async () => {
+      pulseComposerTypingActive('chat-1');
+    });
+    await waitFor(() => expect(latestRows.find((r) => r.id === 'chat-1')?.cat).toBe('listening'));
+    expect(latestPoint).toEqual({ x: 490, y: 710 });
+
+    await act(async () => {
+      clearComposerTypingActive('chat-1');
+    });
+    await waitFor(() => expect(latestRows.find((r) => r.id === 'chat-1')?.cat).toBe('idle'));
+    expect(latestPoint).toBeNull();
+
+    rendered.unmount();
+    editor.remove();
+  });
 });

@@ -1,5 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { desktopCatHome, ensureDesktopCatKey, setDesktopCatAway } from '@/features/bots/desktopCatHome';
+import {
+  activeMainComposerPoint,
+  desktopCatHome,
+  ensureDesktopCatKey,
+  setDesktopCatAway,
+} from '@/features/bots/desktopCatHome';
 import type { Session } from '@/lib/ccAgent.types';
 import type { MiniSidebarRow } from '../../../../shared/catMini';
 import {
@@ -17,7 +22,10 @@ import {
   useBotUnreadCounts,
 } from '@/features/bots/botStore';
 import { useCompanionLiveCatState } from '@/features/bots/useCompanionLiveCatState';
-import { setVoiceNoteRecording } from '@/features/bots/companionVoiceActivity';
+import {
+  setVoiceNoteRecording,
+  useCompanionTypingActiveIds,
+} from '@/features/bots/companionVoiceActivity';
 import { resolveCompanionCatState } from '@/features/bots/companionCatState';
 import { useCompanionCloud } from '@/features/bots/companionCloudStore';
 import { cloudRemoteBots } from '@/features/bots/companionCloudPresentation';
@@ -74,6 +82,29 @@ function PublishSidebar({
   const kinds = useSessionAttentionKindsWithOrcaLeads();
   const remoteRev = useRemoteSessionActivityRevision();
   const renderedRev = useMiniRowRevision();
+  const typingIds = useCompanionTypingActiveIds();
+  const [composerRev, setComposerRev] = useState(0);
+  const mainTyping = typingIds.size > 0;
+  useEffect(() => {
+    if (!mainTyping) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const bump = () => {
+      if (timer) return;
+      timer = setTimeout(() => {
+        timer = undefined;
+        setComposerRev((v) => v + 1);
+      }, 100);
+    };
+    document.addEventListener('selectionchange', bump);
+    document.addEventListener('input', bump, true);
+    window.addEventListener('resize', bump);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener('selectionchange', bump);
+      document.removeEventListener('input', bump, true);
+      window.removeEventListener('resize', bump);
+    };
+  }, [mainTyping]);
   useEffect(() => {
     ensureDesktopCatKey(viewed);
   }, [viewed, renderedRev, sessions]);
@@ -143,6 +174,7 @@ function PublishSidebar({
           miniHeaderCat(key) ??
           resolveCompanionCatState({
             activity: { phase, workingPhase: phase === 'running' ? live?.workingPhase : undefined },
+            typingActive: typingIds.has(id),
           }),
         preview: session.preview ?? '',
         compactDetail: live?.compactDetail || '',
@@ -189,12 +221,15 @@ function PublishSidebar({
       (a, b) => Number(b.current) - Number(a.current) || b.lastActivityAt - a.lastActivityAt,
     );
     let recent = 0;
+    const published = rows.filter(
+      (r) => r.current || r.companion || notifications.has(r.id) || schedules.has(r.id) || r.phase !== 'idle' || recent++ < 8,
+    );
+    const hasListening = typingIds.size > 0 || published.some((r) => r.cat === 'listening');
     window.electronAPI.catMiniPublish(
       owner,
-      rows.filter(
-        (r) => r.current || r.companion || notifications.has(r.id) || schedules.has(r.id) || r.phase !== 'idle' || recent++ < 8,
-      ),
+      published,
       dark,
+      hasListening ? activeMainComposerPoint() : null,
     );
   }, [
     sessions,
@@ -213,6 +248,8 @@ function PublishSidebar({
     remoteBots,
     unreadByBot,
     dark,
+    typingIds,
+    composerRev,
   ]);
   return (
     <>

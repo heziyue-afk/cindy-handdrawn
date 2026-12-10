@@ -61,6 +61,19 @@ export function listenDirection(
   return { x: dx / len, y: dy / len };
 }
 
+/**
+ * Unit direction from a screen-space offset (source - cat, screen DIP, y down) into shader space
+ * (x right, y up). Matches `gazeFromScreenOffset` sign conventions in all four quadrants.
+ */
+export function listenDirectionFromScreenOffset(
+  dx: number,
+  dy: number,
+): { x: number; y: number } | null {
+  const len = Math.hypot(dx, dy);
+  if (!Number.isFinite(len) || len < 1) return null;
+  return { x: dx / len, y: -dy / len };
+}
+
 export type CatListenPose = {
   /** -1 = left ear is the big listening ear, +1 = right ear, 0 = both ears forward. */
   earSide: number;
@@ -82,9 +95,10 @@ export const DEFAULT_LISTEN_POSE: CatListenPose = {
 };
 
 /**
- * Turns the head, eyes and ears toward the input. Sideways sound gets the classic cocked-head
- * pose on that side; sound from straight below or above keeps the head level, perks both ears
- * and looks down or up instead.
+ * Turns the head, eyes and ears toward the input in any quadrant.
+ * Sideways sound cocks the head and perks that side's ear toward the source (`tilt < 0` &
+ * `earSide < 0` leans/perks left; `tilt > 0` & `earSide > 0` leans/perks right); vertical sound
+ * keeps the head level, perks both ears and looks straight up or down without vertical bias.
  */
 export function listenPoseFromDirection(dir: { x: number; y: number } | null | undefined): CatListenPose {
   if (!dir || !Number.isFinite(dir.x) || !Number.isFinite(dir.y)) return DEFAULT_LISTEN_POSE;
@@ -93,13 +107,12 @@ export function listenPoseFromDirection(dir: { x: number; y: number } | null | u
   const x = dir.x / len;
   const y = dir.y / len;
   const earSide = clamp(x * 2.2, -1, 1);
-  const side = Math.abs(earSide);
   return {
     earSide,
     tilt: 0.29 * earSide,
     posX: 0.022 * earSide,
-    lookX: clamp(x * 0.42, -0.42, 0.42),
-    lookY: clamp(y * 0.58 + 0.1 * side, -0.62, 0.62),
+    lookX: clamp(x * 0.66, -0.66, 0.66),
+    lookY: clamp(y * 0.68, -0.68, 0.68),
     earAsym: 0.28 * earSide,
   };
 }
