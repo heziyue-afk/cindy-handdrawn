@@ -604,6 +604,17 @@ export function createMessagePersistence(deps: MessagePersistencePorts) {
     );
   }
 
+  function markBackgroundTurnNotification(
+    sessionId: string,
+    clientId: string,
+    backgroundTurnNotification: NonNullable<AgentMeta['backgroundTurnNotification']>,
+  ): Promise<boolean> {
+    return enqueueDurableWrite(`background-turn-notification:${sessionId}:${clientId}`, async (ownerScope) => {
+      const patched = await patchMessageAgentMetaWithResult(sessionId, clientId, { backgroundTurnNotification });
+      return Boolean(patched) && broadcastMessageAgentMetaUpdate(sessionId, clientId, ownerScope);
+    });
+  }
+
   function markAssistantTurnCompleted(
     sessionId: string,
     clientId: string | undefined,
@@ -3184,6 +3195,7 @@ export function createMessagePersistence(deps: MessagePersistencePorts) {
     consumeLastAssistantPersistId,
     consumeLastTopLevelAssistantPersistId,
     markAssistantTurnCompleted,
+    markBackgroundTurnNotification,
     markAssistantTurnFailed,
     isSuccessfulCodexDoneEventData,
     markAutoResumeOutcome,

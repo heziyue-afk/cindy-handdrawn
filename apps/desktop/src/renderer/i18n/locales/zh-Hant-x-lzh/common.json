@@ -2070,6 +2070,7 @@
     }
   },
   "settings": {
+    "hideBackgroundSilentTurns": "隱背景靜默之輪",
     "newChatDefaults": {
       "followLast": "沿用前選",
       "title": "新差事預設權柄"

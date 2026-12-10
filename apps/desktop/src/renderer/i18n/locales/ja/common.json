@@ -2070,6 +2070,7 @@
     }
   },
   "settings": {
+    "hideBackgroundSilentTurns": "通知しないバックグラウンドのターンを非表示",
     "newChatDefaults": {
       "followLast": "前回の選択を使う",
       "title": "新しいタスクのデフォルト権限"

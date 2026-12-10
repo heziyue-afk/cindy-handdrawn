@@ -90,6 +90,46 @@ it.each(['raw', 'render-cache', 'history', 'cache', 'older-page'] as const)(
   },
 );
 
+it('removes the remote outline trigger, collapsed work and archive with the same switch', async () => {
+  const rows: HistoryChatMessage[] = [
+    { ...row('user'), createdAt: '2026-09-08T00:00:01Z' },
+    { ...row('answer'), createdAt: '2026-09-08T00:00:02Z' },
+    { ...row('handoff'), role: 'user', automationOrigin: { kind: 'session' }, backgroundTurnNotification: 'silent',
+      createdAt: '2026-09-08T00:00:03Z' },
+    { ...row('archive'), turnCompleted: true, createdAt: '2026-09-08T00:00:06Z' },
+  ];
+  const view = new HistoryViewController<HistoryChatMessage>({
+    page: async () => ({
+      version: 1, hasMore: false, nextCursor: null,
+      items: [
+        { type: 'messages', key: 'before-work', messages: rows.slice(0, -1) },
+        { type: 'work', key: 'work', summary: {
+          key: 'work', anchorClientId: 'work', firstMessageId: 'work', lastMessageId: 'work',
+          startedAtMs: Date.parse('2026-09-08T00:00:04Z'), endedAtMs: Date.parse('2026-09-08T00:00:06Z'),
+          messageCount: 1, toolCount: 1, isStreaming: false, revision: 'v1',
+        } },
+        { type: 'messages', key: 'after-work', messages: rows.slice(-1) },
+      ],
+    }),
+    details: async () => ({ version: 1, messages: [], hasMore: false, nextCursor: null }),
+    expanded: async () => undefined,
+  });
+  try {
+    await view.refresh();
+    const render = (hideBackgroundSilentTurns: boolean) => buildMessageStreamRenderProjection({
+      historyView: view, historySnapshot: view.getSnapshot(), historyLiveMessages: [],
+      isSessionStreaming: false, generatedFilesItemCache: new Map(), hideBackgroundSilentTurns,
+      buildRaw: () => buildRenderItems([]),
+    }).items;
+    expect(render(true).flatMap(item => item.type === 'message' ? [item.message.clientId] : [item.type]))
+      .toEqual(['user', 'answer']);
+    expect(render(false).flatMap(item => item.type === 'message' ? [item.message.clientId] : [item.type]))
+      .toEqual(expect.arrayContaining(['user', 'answer', 'handoff', 'work_group', 'archive']));
+  } finally {
+    view.setActive(false);
+  }
+});
+
 function fixture() {
   let source = [row('user')];
   const view = new HistoryViewController<HistoryChatMessage>({

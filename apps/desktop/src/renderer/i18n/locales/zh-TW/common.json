@@ -2070,6 +2070,7 @@
     }
   },
   "settings": {
+    "hideBackgroundSilentTurns": "隱藏背景靜默輪次",
     "newChatDefaults": {
       "followLast": "沿用上次選擇",
       "title": "新任務預設權限"

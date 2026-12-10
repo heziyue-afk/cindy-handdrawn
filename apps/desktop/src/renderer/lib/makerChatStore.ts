@@ -511,6 +511,7 @@ export interface ChatMessage {
   blockedByGhost?: { ghostId: string; ghostName: string; reason: string };
   ghostReplyPending?: boolean;
   automationOrigin?: MessageAutomationOrigin;
+  backgroundTurnNotification?: AgentMeta['backgroundTurnNotification'];
   sharedAuthorName?: string;
   sharedAuthorMemberId?: string;
   sourceDevice?: MessageSourceDevice;
@@ -4912,7 +4913,7 @@ function hydratePersistedMessage(
     ...(existing.retryMentions ? { retryMentions: existing.retryMentions } : {}),
   };
   for (const field of [
-    'automationOrigin', 'sourceDevice', 'sourcePlugin', 'sourceGroup', 'dispatchRoute',
+    'automationOrigin', 'backgroundTurnNotification', 'sourceDevice', 'sourcePlugin', 'sourceGroup', 'dispatchRoute',
     'hookSource', 'sharedAuthorName', 'sharedAuthorMemberId',
   ] as const) {
     if (persisted[field] === undefined) delete hydrated[field];
@@ -5937,7 +5938,10 @@ export function handleStreamEvent(
 
       return {
         ...finalized,
-        messages: [...doneMessages],
+        messages: doneMessages.map(row => incomingMeta?.backgroundTurnInputId === row.clientId
+          && row.role === 'user' && incomingMeta.backgroundTurnNotification
+          ? { ...row, backgroundTurnNotification: incomingMeta.backgroundTurnNotification }
+          : row),
         lastGroupTaskReply: groupReply,
         streamingText: '',
         isStreaming: false,
@@ -18137,6 +18141,7 @@ export function mapServerMessages(serverMsgs: Message[]): ChatMessage[] {
           ? { sessionReferences: parsed.sessionReferences }
           : {}),
         ...(automationOrigin && { automationOrigin }),
+        ...(m.agentMeta?.backgroundTurnNotification && { backgroundTurnNotification: m.agentMeta.backgroundTurnNotification }),
         ...(sourceDevice && { sourceDevice }),
         ...(sourcePlugin && { sourcePlugin }),
         ...(delivery === 'turn' || delivery === 'steer' ? { delivery } : {}),

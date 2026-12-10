@@ -1,5 +1,8 @@
 import { getRemoteSessionActivity, getRemoteSessionActivityRevision, subscribeRemoteSessionActivity } from '@/features/device-link/remoteSessionActivityStore';
 import { useEffect, useSyncExternalStore } from 'react';
+import type { Message } from '@/lib/ccAgent.types';
+import { projectRemoteBotReply } from './remoteBotReplyPreview';
+import { isTurnInputBoundary } from '../../../shared/backgroundSilentTurns';
 import {
   REMOTE_RESOURCE_CHANGED_CHANNEL,
   REMOTE_RESOURCE_INVOKE_CHANNEL,
@@ -19,6 +22,12 @@ import { startDeviceLinkFirstConnectionWatch } from '@/features/device-link/devi
 import { useCompanionCloud, companionCloudApi } from './companionCloudStore';
 import { parseRemoteBots, remoteBotCreatedTaskIds, type RemoteBot } from './remoteBotRoster';
 import { setRemoteBotsSnapshot } from './remoteBotsSnapshot';
+
+interface VerifiedRemoteReply {
+  sessionId: string;
+  reportedAt: number;
+  reply: ReturnType<typeof projectRemoteBotReply>;
+}
 
 const CACHE_PREFIX = 'cindy.remoteBots.v1.';
 let owner: string | null = null;
@@ -163,6 +172,7 @@ export function useRemoteBotSync(): void {
     );
     const generations = new Map<string, number>();
     const rosterRefreshes = new Map<string, ReturnType<typeof createCoalescedRefresh<void>>>();
+    const verifiedReplies = new Map<string, Map<string, VerifiedRemoteReply>>();
     const timers = new Map<string, ReturnType<typeof setTimeout>>();
     const restoredCheckTimers = new Map<string, ReturnType<typeof setTimeout>>();
     const taskRefreshes = new Set<string>();
@@ -212,7 +222,45 @@ export function useRemoteBotSync(): void {
       const pushesSeen = delegationPushes.get(deviceId) ?? 0;
       const refreshTasks = taskRefreshes.has(deviceId);
       const previous = new Map(snapshot.filter(bot => bot.deviceId === deviceId).map(bot => [bot.id, bot]));
-      const bots = parseRemoteBots(result, deviceId, deviceName).map((bot) => ({
+      const parsed = parseRemoteBots(result, deviceId, deviceName);
+      const checked = verifiedReplies.get(deviceId) ?? new Map<string, VerifiedRemoteReply>();
+      verifiedReplies.set(deviceId, checked);
+      const currentBotIds = new Set(parsed.map(bot => bot.id));
+      for (const id of checked.keys()) if (!currentBotIds.has(id)) checked.delete(id);
+      const projected: RemoteBot[] = [];
+      for (let offset = 0; offset < parsed.length; offset += 8) {
+        const batch = await Promise.all(parsed.slice(offset, offset + 8).map(async bot => {
+          const { sessionId, lastReplyAt } = bot;
+          if (!sessionId || !lastReplyAt) return bot;
+          const cached = checked.get(bot.id);
+          if (cached?.sessionId === sessionId && cached.reportedAt === lastReplyAt) {
+            return cached.reply ? { ...bot, ...cached.reply } : bot;
+          }
+          try {
+            const read = (before?: string) => window.electronAPI.deviceLink.invoke(
+              deviceId, 'local-db:messages:list', [sessionId, { limit: 100, ...(before ? { before } : {}) }],
+            ) as Promise<Message[]>;
+            const rows = await read();
+            if (!Array.isArray(rows)) return bot;
+            const old = previous.get(bot.id);
+            const oldReply = old?.sessionId === sessionId ? old : undefined;
+            let reply = projectRemoteBotReply(rows, lastReplyAt, oldReply);
+            const needsOlder = reply ? reply.lastReplyAt === 0
+              : !rows.some(row => isTurnInputBoundary(row) && Date.parse(row.createdAt) < lastReplyAt);
+            if (rows.length === 100 && needsOlder && current() && generations.get(deviceId) === epoch) {
+              const older = await read(rows[rows.length - 1].id);
+              if (Array.isArray(older)) reply = projectRemoteBotReply([...rows, ...older], lastReplyAt, oldReply);
+            }
+            if (current() && generations.get(deviceId) === epoch) checked.set(bot.id, { sessionId, reportedAt: lastReplyAt, reply });
+            return reply ? { ...bot, ...reply } : bot;
+          } catch {
+            return bot;
+          }
+        }));
+        if (!current() || generations.get(deviceId) !== epoch) return;
+        projected.push(...batch);
+      }
+      const bots = projected.map((bot) => ({
         ...bot,
         delegatedSessionIds: previous.get(bot.id)?.delegatedSessionIds,
         templateId: previous.get(bot.id)?.templateId,

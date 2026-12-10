@@ -1,3 +1,5 @@
+import { generalSettings } from '@/components/settings/GeneralSettings.settings-search';
+import { useHideBackgroundSilentTurns } from '@/hooks/useHideBackgroundSilentTurns';
 import { additionalSettings } from '@/components/settings/AdditionalSettings.settings-search';
 import { useSettingDefinition } from '@/components/settings/useSettingDefinition';
 import { useBotTranslation } from './botPronounContext';
@@ -9,6 +11,8 @@ export function BotsGlobalSettingsSection() {
   const { t } = useBotTranslation();
   const replySetting = useSettingDefinition(additionalSettings.botReplyTarget, t);
   const replyTarget = useBotReplyTargetPreference();
+  const silentTurnSetting = useSettingDefinition(generalSettings.hideBackgroundSilentTurns, t);
+  const silentTurns = useHideBackgroundSilentTurns();
 
   return (
     <SettingsSection title={t('bots.globalSettings.title')}>
@@ -23,6 +27,18 @@ export function BotsGlobalSettingsSection() {
               className="shrink-0"
               checked={replyTarget.enabled}
               onCheckedChange={(value) => replyTarget.setEnabled(value === true)}
+            />
+          }
+        />
+        <SettingsRow
+          {...silentTurnSetting.anchorProps}
+          title={silentTurnSetting.title}
+          trailing={
+            <Switch {...silentTurnSetting.controlProps}
+              aria-label={silentTurnSetting.title}
+              className="shrink-0"
+              checked={silentTurns.enabled}
+              onCheckedChange={silentTurns.setEnabled}
             />
           }
         />

@@ -190,6 +190,7 @@ vi.mock('../../messagePersistBroadcaster.desktop.js', () => ({
   flushOrphanToolResults: effects.fn('flushOrphanToolResults'),
   isSuccessfulCodexDoneEventData: effects.fn('isSuccessfulCodexDoneEventData'),
   markAssistantTurnCompleted: effects.fn('markAssistantTurnCompleted'),
+  markBackgroundTurnNotification: effects.fn('markBackgroundTurnNotification'),
   markAssistantTurnFailed: effects.fn('markAssistantTurnFailed'),
   clearCodexPlanRowsForSession: effects.fn('clearCodexPlanRowsForSession'),
   persistAcpPlanTerminal: effects.fn('persistAcpPlanTerminal'),

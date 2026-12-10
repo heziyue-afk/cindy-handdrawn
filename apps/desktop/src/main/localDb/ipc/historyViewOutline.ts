@@ -14,6 +14,10 @@ export function historyOutlineContent(): SQL<string> {
     ELSE json_object('ghost_id', json_extract(${body}, ${`${path}.ghost_id`}),
       'namespace', json_extract(${body}, ${`${path}.namespace`})) END`;
   return sql<string>`CASE
+    WHEN ${messages.role} = 'tool_result' AND length(${body}) <= 8192
+      AND (instr(${body}, 'silenced') > 0 OR instr(${body}, 'notified') > 0) THEN ${body}
+    WHEN ${messages.role} = 'tool_use' AND length(${body}) <= 8192
+      AND (instr(${body}, 'silence_current_turn') > 0 OR instr(${body}, 'notify_current_turn') > 0) THEN ${body}
     WHEN ${messages.role} = 'tool_result' AND NOT json_valid(${body})
       AND NOT (length(${body}) <= 16384
         AND (instr(${body}, 'xdt-file://') > 0 OR instr(${body}, 'cindy-media://') > 0))

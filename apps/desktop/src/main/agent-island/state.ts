@@ -190,6 +190,7 @@ interface AgentIslandSessionState {
   revealSequence: number;
   unread: boolean;
   activityLines: AgentIslandActivityLine[];
+  lastNotifiedReply?: AgentIslandActivityLine;
   activitySeq: number;
   assistantStreamLineId: string | null;
   assistantStream: ActivityTextStreamState;
@@ -1723,6 +1724,11 @@ function projectCompanionChats(
     session.title = chat.companion.name;
     session.companionChat = { unread: chat.unread, token: chat.token };
     if (session.phase === 'completed') {
+      if (session.completionNotification === 'silent') {
+        session.detail = chat.preview;
+        session.activityLines = [];
+        session.messagePreview = null;
+      }
       session.unread = chat.unread;
       if (!chat.unread) {
         sessions.delete(chat.sessionId);
@@ -1967,11 +1973,13 @@ function completeAgentIslandSession(
   session.interactionRevealDismissed = false;
   session.detail = '';
   session.detailSource = null;
-  appendCompletionPlaceholderIfNeeded(session, state.strings);
   session.errorUntil = null;
   session.completionAllowedAfterTerminalError = false;
 
   if (options.suppressAttention) {
+    session.activityLines = options.preserveAttention && session.lastNotifiedReply ? [session.lastNotifiedReply] : [];
+    session.messagePreview = null;
+    session.messagePreviewQueue = [];
     session.completedUntil = null;
     session.revealUntil = null;
     session.deferredReveal = false;
@@ -1986,6 +1994,9 @@ function completeAgentIslandSession(
     return;
   }
 
+  const reply = completedReplyLine(session.activityLines);
+  if (reply) session.lastNotifiedReply = reply;
+  appendCompletionPlaceholderIfNeeded(session, state.strings);
   session.completedUntil = now + AGENT_ISLAND_COMPLETION_DWELL_MS;
   requestAttentionReveal(state, session, now, completionRevealDwellMs(session, now));
   syncRemoteUnreadTerminal(state, session);
@@ -2655,16 +2666,19 @@ function compactDetailForSession(session: AgentIslandSessionState): string {
   return detail ? truncateInlineText(detail, AGENT_ISLAND_COMPACT_DETAIL_MAX_LENGTH) : '';
 }
 
+function completedReplyLine(lines: readonly AgentIslandActivityLine[]): AgentIslandActivityLine | undefined {
+  for (let i = lines.length - 1; i >= 0; i--) {
+    const line = lines[i];
+    if (line.kind === 'user') break;
+    if (line.kind === 'assistant') return line;
+  }
+  return undefined;
+}
+
 export function completedReplySummary(
   snapshot: Pick<AgentIslandSessionSnapshot, 'activityLines'>,
 ): string {
-  for (const line of snapshot.activityLines.slice().reverse()) {
-    if (line.kind === 'user') break;
-    if (line.kind === 'assistant') {
-      return truncateInlineText(line.text, AGENT_ISLAND_COMPACT_DETAIL_MAX_LENGTH);
-    }
-  }
-  return '';
+  return truncateInlineText(completedReplyLine(snapshot.activityLines)?.text ?? '', AGENT_ISLAND_COMPACT_DETAIL_MAX_LENGTH);
 }
 
 function messagePreviewTextForSession(session: AgentIslandSessionState): string | null {

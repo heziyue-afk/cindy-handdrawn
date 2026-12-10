@@ -2108,6 +2108,7 @@
     }
   },
   "settings": {
+    "hideBackgroundSilentTurns": "Hide silent background turns",
     "newChatDefaults": {
       "followLast": "Use last selection",
       "title": "Default permission for new tasks"

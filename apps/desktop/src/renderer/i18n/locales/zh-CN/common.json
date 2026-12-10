@@ -2070,6 +2070,7 @@
     }
   },
   "settings": {
+    "hideBackgroundSilentTurns": "隐藏后台静默轮次",
     "newChatDefaults": {
       "followLast": "跟随上一次选择",
       "title": "新任务默认权限"

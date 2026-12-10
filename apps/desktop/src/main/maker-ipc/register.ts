@@ -23690,6 +23690,7 @@ export function registerMakerIpc(maker: Maker, options: RegisterMakerIpcOptions)
       turnNotificationRegistry.beginTurn(sessionId, {
         mode: item.silent === true ? 'silent' : 'notify',
         presetSilent: item.silent === true,
+        originKind: item.origin?.kind,
         projectKey: silenceProjectKey,
         clientId: item.clientId,
         quietArchive: item.quietArchiveOnSilentComplete,

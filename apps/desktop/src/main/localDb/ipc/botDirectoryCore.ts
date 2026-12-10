@@ -1,4 +1,4 @@
-import { and, desc, eq, gt, inArray, isNull, ne, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, inArray, isNull, ne, or, sql } from 'drizzle-orm';
 import { isSubagentParentToolUseId } from '@cindy/maker-shared/message-render';
 import { parseBotGroupIdFromRouteKey } from '../../../shared/botGroupChat.js';
 import { parseBotDmThreadRouteKey } from '../../../shared/botDmThread.js';
@@ -11,6 +11,8 @@ import { normalizeBotToolCapabilities } from '../../../shared/botCapabilitySelec
 import { inferBotTemplatePresetId } from '../../../shared/botTemplatePreset.js';
 import { botProfileDir } from '../../maker-ipc/botProfileFolder.js';
 import { collectTaskResponsibilityScopes, readBotResponsibilityScope } from '../../maker-ipc/botTaskResponsibility.js';
+import { readBackgroundTurnPolicy, type BackgroundTurnRow } from '../../../shared/backgroundSilentTurns.js';
+import { parseAgentMetaRecord } from '../messageMutations.js';
 import type { DbClient } from '../client/DbClient.js';
 import { extractMessagePreview } from '../mapper.js';
 import { botProfiles, botProfileVersions, botRuntimeSnapshots, botSessionLinks, messages, sessions } from '../schema.js';
@@ -70,7 +72,7 @@ export function canonicalReplyVisibility() {
         ORDER BY subsequent_tool.created_at LIMIT 1
       ) AS first_tool
       WHERE NOT EXISTS (SELECT 1 FROM messages AS next_input
-          WHERE next_input.session_id = ${messages.sessionId}
+          WHERE next_input.session_id = "messages"."session_id"
             AND next_input.role = 'user' AND next_input.rewind_at IS NULL
             AND next_input.created_at > ${messages.createdAt}
             AND next_input.created_at < first_tool.created_at
@@ -78,6 +80,64 @@ export function canonicalReplyVisibility() {
             AND (next_input.agent_meta IS NULL OR json_extract(next_input.agent_meta, '$.delivery') IS NOT 'steer'))
     ))`,
   ];
+}
+
+function backgroundInputId(sessionId: string) {
+  return sql<string | null>`CASE WHEN EXISTS (SELECT 1 FROM messages AS automation
+    WHERE automation.session_id = ${sessionId} AND automation.rewind_at IS NULL AND automation.role = 'user'
+      AND json_extract(automation.agent_meta, '$.origin.kind') IN ('session', 'scheduler', 'orca')
+  ) THEN (SELECT CASE
+      WHEN json_extract(input.agent_meta, '$.origin.kind') IN ('session', 'scheduler', 'orca')
+        AND json_extract(input.agent_meta, '$.delivery') IS NOT 'steer' THEN input.id END
+    FROM messages AS input
+    WHERE input.session_id = ${sessionId} AND input.rewind_at IS NULL AND input.role = 'user'
+      AND (input.created_at, input.id) <= ("messages"."created_at", "messages".id)
+      AND json_extract(input.agent_meta, '$.autoResume') IS NOT 1
+    ORDER BY input.created_at DESC, input.id DESC LIMIT 1) END`;
+}
+
+function createSilentBackgroundTurnReader(db: DbClient['drizzle'], sessionId: string) {
+  const cache = new Map<string, Promise<boolean>>();
+  async function read(inputId: string): Promise<boolean> {
+    const [input] = await db.select({
+      clientId: messages.clientId, role: messages.role, agentMeta: messages.agentMeta, createdAt: messages.createdAt,
+    }).from(messages).where(and(eq(messages.sessionId, sessionId), eq(messages.id, inputId))).limit(1);
+    if (!input) return false;
+    const [next] = await db.select({
+      id: messages.id, createdAt: messages.createdAt, agentMeta: messages.agentMeta,
+    }).from(messages).where(and(
+      eq(messages.sessionId, sessionId), eq(messages.role, 'user'), isNull(messages.rewindAt),
+      sql`(${messages.createdAt}, ${messages.id}) > (${input.createdAt}, ${inputId})`,
+      sql`json_extract(${messages.agentMeta}, '$.autoResume') IS NOT 1`,
+    )).orderBy(asc(messages.createdAt), asc(messages.id)).limit(1);
+    if (next && parseAgentMetaRecord(next.agentMeta)?.delivery === 'steer') return false;
+    const rows = await db.select({
+      clientId: messages.clientId,
+      role: messages.role,
+      toolUseId: messages.toolUseId,
+      agentMeta: messages.agentMeta,
+      content: sql<string>`CASE WHEN ${messages.role} IN ('tool_use', 'tool_result') THEN ${messages.content} ELSE '' END`,
+    }).from(messages).where(and(
+      eq(messages.sessionId, sessionId), isNull(messages.rewindAt),
+      sql`(${messages.createdAt}, ${messages.id}) > (${input.createdAt}, ${inputId})`,
+      next ? sql`(${messages.createdAt}, ${messages.id}) < (${next.createdAt}, ${next.id})` : undefined,
+      sql`(${messages.role} = 'error' OR json_extract(${messages.agentMeta}, '$.turnCompleted') = 0
+        OR (${messages.role} = 'tool_use' AND
+          (instr(${messages.content}, 'silence_current_turn') > 0 OR instr(${messages.content}, 'notify_current_turn') > 0))
+        OR (${messages.role} = 'tool_result' AND length(${messages.content}) <= 8192 AND
+          (instr(${messages.content}, 'silenced') > 0 OR instr(${messages.content}, 'notified') > 0)))`,
+    )).orderBy(asc(messages.createdAt), asc(messages.id));
+    const output: BackgroundTurnRow[] = rows.map(row => ({ ...row, agentMeta: parseAgentMetaRecord(row.agentMeta) }));
+    return readBackgroundTurnPolicy({ ...input, content: '', agentMeta: parseAgentMetaRecord(input.agentMeta) }, output) === 'silent';
+  }
+  return (inputId: string | null | undefined) => {
+    if (inputId == null) return Promise.resolve(false);
+    const pending = cache.get(inputId);
+    if (pending) return pending;
+    const result = read(inputId);
+    cache.set(inputId, result);
+    return result;
+  };
 }
 
 export async function readBotDirectoryChatPreview(
@@ -88,6 +148,7 @@ export async function readBotDirectoryChatPreview(
   repliesOnly = false,
 ): Promise<{ preview: string | null; createdAt: number | null; role: BotChatRole | null }> {
   if (!canonicalSessionId) return { preview: null, createdAt: null, role: null };
+  const isSilent = createSilentBackgroundTurnReader(db, canonicalSessionId);
   let offset = 0;
   for (;;) {
     const rows = await db
@@ -96,6 +157,7 @@ export async function readBotDirectoryChatPreview(
         content: messages.content,
         createdAt: messages.createdAt,
         parentUuid: sql<unknown>`json_extract(${messages.agentMeta}, '$.parentUuid')`,
+        backgroundInputId: backgroundInputId(canonicalSessionId),
       })
       .from(messages)
       .where(
@@ -115,6 +177,7 @@ export async function readBotDirectoryChatPreview(
       .limit(CANONICAL_PREVIEW_SCAN).offset(offset);
     for (const row of rows) {
       if (typeof row.parentUuid === 'string' && isSubagentParentToolUseId(row.parentUuid)) continue;
+      if ((running && row.role === 'user' && row.backgroundInputId != null) || await isSilent(row.backgroundInputId)) continue;
       const preview = extractMessagePreview(row.content, row.role);
       if (preview) {
         return {
@@ -141,11 +204,16 @@ async function countCanonicalUnread(
 ): Promise<number> {
   if (!canonicalSessionId || lastReadAt === null) return 0;
   const boundary = clearedAt !== null ? Math.max(clearedAt, lastReadAt) : lastReadAt;
+  const isSilent = createSilentBackgroundTurnReader(db, canonicalSessionId);
   let count = 0;
   let offset = 0;
   for (;;) {
     const rows = await db
-      .select({ content: messages.content, parentUuid: sql<unknown>`json_extract(${messages.agentMeta}, '$.parentUuid')` })
+      .select({
+        content: messages.content,
+        parentUuid: sql<unknown>`json_extract(${messages.agentMeta}, '$.parentUuid')`,
+        backgroundInputId: backgroundInputId(canonicalSessionId),
+      })
       .from(messages)
       .where(
         and(
@@ -162,8 +230,10 @@ async function countCanonicalUnread(
       )
       .orderBy(desc(messages.createdAt), desc(messages.id))
       .limit(CANONICAL_UNREAD_SCAN).offset(offset);
-    count += rows.filter(row => !(typeof row.parentUuid === 'string' && isSubagentParentToolUseId(row.parentUuid))
-      && Boolean(extractMessagePreview(row.content, 'assistant'))).length;
+    for (const row of rows) {
+      if (typeof row.parentUuid === 'string' && isSubagentParentToolUseId(row.parentUuid)) continue;
+      if (extractMessagePreview(row.content, 'assistant') && !await isSilent(row.backgroundInputId)) count++;
+    }
     if (count >= CANONICAL_UNREAD_SCAN || rows.length < CANONICAL_UNREAD_SCAN) return Math.min(count, CANONICAL_UNREAD_SCAN);
     offset += rows.length;
   }

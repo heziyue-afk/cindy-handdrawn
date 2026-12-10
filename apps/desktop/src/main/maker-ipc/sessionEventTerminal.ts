@@ -19,6 +19,7 @@ import {
   flushOrphanToolResults,
   isSuccessfulCodexDoneEventData,
   markAssistantTurnCompleted,
+  markBackgroundTurnNotification,
   markAssistantTurnFailed,
   clearCodexPlanRowsForSession,
   persistAcpPlanTerminal,
@@ -180,6 +181,9 @@ export function finishSessionTerminalEvent(
   let turnBoundaryAssistantPersistId: string | undefined;
   let isPairedFailedTurnDone = false;
   if (event.type === 'done' || isTerminalTurnErrorEvent(event)) {
+    if (eventAgentMeta?.backgroundTurnInputId && eventAgentMeta.backgroundTurnNotification) {
+      void markBackgroundTurnNotification(session.id, eventAgentMeta.backgroundTurnInputId, eventAgentMeta.backgroundTurnNotification);
+    }
     flushAssistantBlock(session.id, eventAgentMeta);
     turnAssistantPersistId = consumeLastAssistantPersistId(session.id);
     turnBoundaryAssistantPersistId = consumeLastTopLevelAssistantPersistId(session.id);

@@ -2156,6 +2156,7 @@
     }
   },
   "settings": {
+    "hideBackgroundSilentTurns": "Masquer les tours silencieux en arrière-plan",
     "newChatDefaults": {
       "followLast": "Reprendre le dernier choix",
       "title": "Autorisation par défaut des nouvelles tâches"

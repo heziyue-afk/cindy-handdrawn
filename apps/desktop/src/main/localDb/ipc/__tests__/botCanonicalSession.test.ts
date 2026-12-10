@@ -5388,6 +5388,31 @@ describe('Bots list unread projection', () => {
     expect(assistantSamplingSettlements.list(sessionId)).toEqual([]);
   });
 
+  it.each(['persisted marker', 'legacy tool receipt'])('keeps the last readable reply and unread position after a silent turn (%s)', async (format) => {
+    const sessionId = await canonicalFor('bot-1');
+    insertMessage(sessionId, { id: 'question', role: 'user', content: 'What shipped?', createdAt: 1000 });
+    insertMessage(sessionId, { id: 'answer', role: 'assistant', content: 'The real update', createdAt: 2000,
+      agentMeta: { turnCompleted: true } });
+    insertMessage(sessionId, { id: 'handoff', role: 'user', content: 'Routine report', createdAt: 3000,
+      agentMeta: { origin: { kind: 'session' }, ...(format === 'persisted marker' ? { backgroundTurnNotification: 'silent' } : {}) } });
+    if (format === 'legacy tool receipt') {
+      const insert = h.sqlite!.prepare(
+        'INSERT INTO messages (id, client_id, session_id, role, content, tool_use_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+      );
+      insert.run('silence', 'silence', sessionId, 'tool_use',
+        '{"toolName":"mcp__cindy_helper__call_tool","input":{"name":"silence_current_turn"}}', 'call-silence', 3200);
+      insert.run('silenced', 'silenced', sessionId, 'tool_result',
+        '{"ok":true,"silenced":true}', 'call-silence', 3300);
+    }
+    insertMessage(sessionId, { id: 'archive', role: 'assistant', content: 'Archived silently', createdAt: 4000,
+      agentMeta: { turnCompleted: true } });
+    const expected = { lastMessagePreview: 'The real update', lastMessageAt: 2000 };
+    expect(await invoke('local-db:bots:get', 'bot-1')).toMatchObject(expected);
+    expect(await getBotRemoteResourceSource('bot-1')).toMatchObject({ ...expected, lastReplyAt: 2000 });
+    expect(await unreadFor('bot-1', { 'bot-1': 1500 })).toBe(1);
+    expect(await unreadFor('bot-1', { 'bot-1': 2500 })).toBe(0);
+  });
+
   it('counts only replies that landed after the read position', async () => {
     const sessionId = await canonicalFor('bot-1');
     insertMessage(sessionId, {

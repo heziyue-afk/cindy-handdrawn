@@ -2070,6 +2070,7 @@
     }
   },
   "settings": {
+    "hideBackgroundSilentTurns": "알림 없는 백그라운드 턴 숨기기",
     "newChatDefaults": {
       "followLast": "이전 선택 사용",
       "title": "새 작업의 기본 권한"

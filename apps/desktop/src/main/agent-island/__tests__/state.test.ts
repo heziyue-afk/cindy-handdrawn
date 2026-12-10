@@ -3181,6 +3181,22 @@ describe('Agent Island error read semantics (已读以 App 内真实展示为准
 });
 
 describe('Agent Island 终态驻留 TTL(完成最多保留一天,报错沿用短 TTL)', () => {
+  it('keeps the previous unread summary on a silent completion', () => {
+    const state = createAgentIslandState();
+    const meta = { sessionId: 'silent-reply' };
+    applyAgentIslandUserPrompt(state, meta, 'Question for the partner', 1000);
+    applyAgentIslandEvent(state, meta, finalTextEvent('Visible answer'), 2000);
+    applyAgentIslandEvent(state, meta, doneEvent(), 3000);
+    applyAgentIslandUserPrompt(state, meta, 'Background report', 4000);
+    applyAgentIslandEvent(state, meta, finalTextEvent('Archived silently'), 5000);
+    applyAgentIslandEvent(state, meta, doneEvent(), 6000, {
+      suppressCompletionAttention: true, preserveCompletionAttention: true,
+    });
+    const result = buildAllSessionActivitySnapshots(state).find(row => row.sessionId === meta.sessionId);
+    expect(result?.attention).toBe(true);
+    expect(result && completedReplySummary(result)).toBe('Visible answer');
+  });
+
   it('preserves silent completion policy in the unread ledger after expiry and clears it on the next turn', () => {
     const state = createAgentIslandState();
     const meta = { sessionId: 'silent', title: 'Schedule' };
