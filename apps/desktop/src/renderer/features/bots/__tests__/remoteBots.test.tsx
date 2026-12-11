@@ -797,3 +797,16 @@ it('publishes the canonical session while optional remote message previews are s
   }
   await waitFor(() => expect(result.current[0]?.lastReplyAt).toBe(200));
 });
+
+it('keeps never-connected cached companions offline when the initial roster read fails', async () => {
+  localStorage.setItem(`cindy.remoteBots.v1.${h.owner}`, JSON.stringify([{
+    id: 'same-bot', deviceId: 'a', deviceName: 'A', name: 'Writer',
+    avatar: '', avatarColor: '', description: '', preview: 'cached',
+    activityAt: 100, sessionId: 'canonical',
+  }]));
+  h.devices = [host('a')];
+  h.invoke.mockRejectedValue(new Error('no link-accept within 30000ms'));
+  const { result } = renderHook(useRoster);
+  await waitFor(() => expect(h.invoke.mock.calls.filter(call => call[1] === REMOTE_RESOURCE_LIST_CHANNEL)).toHaveLength(1));
+  expect(result.current[0]).toMatchObject({ deviceId: 'a', online: false, connectionKnown: false });
+});

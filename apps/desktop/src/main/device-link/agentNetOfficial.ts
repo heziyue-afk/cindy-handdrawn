@@ -58,6 +58,13 @@ export function officialAgentNetStatementIdentity(): Identity | null {
   const slot = officialAgentNetSlot(base), secrets = readRelaySecrets(slot);
   return secrets && currentEnrollment(secrets) ? identity(slot, secrets) : null;
 }
+export function hasUnreadableOfficialAgentNetIdentityFile(): boolean {
+  if (isAppSessionBoundaryPending() || activeSelfHostedRelay() || !getCurrentUserId() || !secureStorageAvailable()) return false;
+  const base = officialAgentNetBase();
+  if (!base) return false;
+  const slot = officialAgentNetSlot(base);
+  return !readRelaySecrets(slot) && existsSync(relayDataPath('secrets', slot + '.enc'));
+}
 export function currentOfficialAgentNetClient(): AgentNetClient | null {
   return isAppSessionBoundaryPending() || activeSelfHostedRelay() ? null : outgoingOfficialAgentNetClient();
 }

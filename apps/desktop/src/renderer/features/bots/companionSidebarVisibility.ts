@@ -32,7 +32,7 @@ function isKeyVisible(key: string): boolean {
   return false;
 }
 
-function setInstanceVisible(key: string, instanceId: number, visible: boolean): void {
+function setInstanceVisible(key: string, instanceId: number, visible: boolean, deferNotify = false): boolean {
   const prevVisible = isKeyVisible(key);
   let entries = instanceVisibility.get(key);
   if (!entries) {
@@ -40,7 +40,9 @@ function setInstanceVisible(key: string, instanceId: number, visible: boolean): 
     instanceVisibility.set(key, entries);
   }
   entries.set(instanceId, visible);
-  if (isKeyVisible(key) !== prevVisible) notify();
+  const changed = isKeyVisible(key) !== prevVisible;
+  if (changed && !deferNotify) notify();
+  return changed;
 }
 
 function removeInstance(key: string, instanceId: number): void {
@@ -74,7 +76,7 @@ function findScrollAncestor(el: HTMLElement): HTMLElement | null {
   return null;
 }
 
-function isElementVisibleInSidebar(el: HTMLElement): boolean {
+function isElementVisibleInSidebar(el: HTMLElement, cachedSidebarEl?: HTMLElement | null): boolean {
   if (!el.isConnected) return false;
   if (el.closest('[hidden]')) return false;
   const rect = el.getBoundingClientRect();
@@ -97,7 +99,10 @@ function isElementVisibleInSidebar(el: HTMLElement): boolean {
   // Walk EVERY ancestor up to and including the sidebar container so nested scroll areas,
   // collapsed SectionCollapse (overflow:hidden; height:0), and collapsed sidebar frames
   // all immediately mark the companion invisible.
-  const sidebarEl = el.closest<HTMLElement>('[data-plugin-ui-element="sidebar"]');
+  const sidebarEl =
+    cachedSidebarEl && cachedSidebarEl.isConnected
+      ? cachedSidebarEl
+      : el.closest<HTMLElement>('[data-plugin-ui-element="sidebar"]');
   let cur: HTMLElement | null = el.parentElement;
   while (cur) {
     const style = window.getComputedStyle(cur);
@@ -128,6 +133,145 @@ function isElementVisibleInSidebar(el: HTMLElement): boolean {
   return true;
 }
 
+interface RegisteredTarget {
+  instanceId: number;
+  key: string;
+  el: HTMLElement;
+  scrollRoot: HTMLElement | null;
+  sidebarEl: HTMLElement | null;
+}
+
+const registeredTargets = new Map<number, RegisteredTarget>();
+const dirtyTargets = new Set<number>();
+let flushAllPending = false;
+let scheduledFrame: number | null = null;
+
+function flushScheduledEvaluations(): void {
+  scheduledFrame = null;
+  const targets = flushAllPending
+    ? [...registeredTargets.values()]
+    : [...dirtyTargets].map((id) => registeredTargets.get(id)).filter((t): t is RegisteredTarget => Boolean(t));
+  flushAllPending = false;
+  dirtyTargets.clear();
+  let changed = false;
+  for (const target of targets) {
+    if (setInstanceVisible(target.key, target.instanceId, isElementVisibleInSidebar(target.el, target.sidebarEl), true)) {
+      changed = true;
+    }
+  }
+  if (changed) notify();
+}
+
+function scheduleEvaluate(instanceId?: number): void {
+  if (instanceId === undefined) flushAllPending = true;
+  else dirtyTargets.add(instanceId);
+  if (scheduledFrame !== null) return;
+  if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
+    scheduledFrame = window.requestAnimationFrame(flushScheduledEvaluations);
+  } else {
+    flushScheduledEvaluations();
+  }
+}
+
+function cancelScheduledFlushIfEmpty(): void {
+  if (registeredTargets.size > 0) return;
+  if (scheduledFrame !== null && typeof window !== 'undefined' && typeof window.cancelAnimationFrame === 'function') {
+    window.cancelAnimationFrame(scheduledFrame);
+  }
+  scheduledFrame = null;
+  flushAllPending = false;
+  dirtyTargets.clear();
+}
+
+interface SharedSidebarWatch {
+  count: number;
+  mo: MutationObserver | null;
+  ro: ResizeObserver | null;
+  onTransitionEnd: () => void;
+}
+const sidebarWatches = new Map<HTMLElement, SharedSidebarWatch>();
+
+interface SharedScrollWatch {
+  count: number;
+  ro: ResizeObserver | null;
+  onScroll: () => void;
+}
+const scrollWatches = new Map<HTMLElement, SharedScrollWatch>();
+
+let windowWatchCount = 0;
+const onWindowLayoutEvent = () => scheduleEvaluate();
+
+function acquireSharedWatches(sidebarEl: HTMLElement | null, scrollRoot: HTMLElement | null): () => void {
+  if (windowWatchCount === 0) {
+    window.addEventListener('scroll', onWindowLayoutEvent, { capture: true, passive: true });
+    window.addEventListener('resize', onWindowLayoutEvent, { passive: true });
+  }
+  windowWatchCount += 1;
+
+  if (sidebarEl) {
+    let entry = sidebarWatches.get(sidebarEl);
+    if (!entry) {
+      const trigger = () => scheduleEvaluate();
+      const mo = typeof MutationObserver !== 'undefined' ? new MutationObserver(trigger) : null;
+      mo?.observe(sidebarEl, {
+        attributes: true,
+        attributeFilter: ['hidden', 'class', 'style', 'aria-hidden'],
+        subtree: true,
+      });
+      const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(trigger) : null;
+      ro?.observe(sidebarEl);
+      sidebarEl.addEventListener('transitionend', trigger);
+      entry = { count: 0, mo, ro, onTransitionEnd: trigger };
+      sidebarWatches.set(sidebarEl, entry);
+    }
+    entry.count += 1;
+  }
+
+  if (scrollRoot) {
+    let entry = scrollWatches.get(scrollRoot);
+    if (!entry) {
+      const trigger = () => scheduleEvaluate();
+      const ro = scrollRoot !== sidebarEl && typeof ResizeObserver !== 'undefined' ? new ResizeObserver(trigger) : null;
+      ro?.observe(scrollRoot);
+      scrollRoot.addEventListener('scroll', trigger, { passive: true });
+      entry = { count: 0, ro, onScroll: trigger };
+      scrollWatches.set(scrollRoot, entry);
+    }
+    entry.count += 1;
+  }
+
+  return () => {
+    if (scrollRoot) {
+      const entry = scrollWatches.get(scrollRoot);
+      if (entry) {
+        entry.count -= 1;
+        if (entry.count <= 0) {
+          entry.ro?.disconnect();
+          scrollRoot.removeEventListener('scroll', entry.onScroll);
+          scrollWatches.delete(scrollRoot);
+        }
+      }
+    }
+    if (sidebarEl) {
+      const entry = sidebarWatches.get(sidebarEl);
+      if (entry) {
+        entry.count -= 1;
+        if (entry.count <= 0) {
+          entry.mo?.disconnect();
+          entry.ro?.disconnect();
+          sidebarEl.removeEventListener('transitionend', entry.onTransitionEnd);
+          sidebarWatches.delete(sidebarEl);
+        }
+      }
+    }
+    windowWatchCount = Math.max(0, windowWatchCount - 1);
+    if (windowWatchCount === 0) {
+      window.removeEventListener('scroll', onWindowLayoutEvent, { capture: true });
+      window.removeEventListener('resize', onWindowLayoutEvent);
+    }
+  };
+}
+
 /**
  * Registers a sidebar companion avatar element and tracks whether it is currently
  * visible within the sidebar viewport (handles scroll, collapse, rail, search hide).
@@ -147,19 +291,17 @@ export function useReportSidebarCompanionVisibility(
     const scrollRoot = findScrollAncestor(el);
     const sidebarEl = el.closest<HTMLElement>('[data-plugin-ui-element="sidebar"]');
 
-    const evaluate = () => {
-      setInstanceVisible(presenceKey, instanceId, isElementVisibleInSidebar(el));
-    };
+    registeredTargets.set(instanceId, { instanceId, key: presenceKey, el, scrollRoot, sidebarEl });
+    setInstanceVisible(presenceKey, instanceId, isElementVisibleInSidebar(el, sidebarEl));
 
-    evaluate();
-
+    const evaluateSelf = () => scheduleEvaluate(instanceId);
     const observers: Array<{ disconnect: () => void }> = [];
     if (typeof IntersectionObserver !== 'undefined') {
-      const ioViewport = new IntersectionObserver(evaluate, { threshold: [0, 0.35, 0.8] });
+      const ioViewport = new IntersectionObserver(evaluateSelf, { threshold: [0, 0.35, 0.8] });
       ioViewport.observe(el);
       observers.push(ioViewport);
       if (scrollRoot) {
-        const ioScroll = new IntersectionObserver(evaluate, {
+        const ioScroll = new IntersectionObserver(evaluateSelf, {
           root: scrollRoot,
           threshold: [0, 0.35, 0.8],
         });
@@ -167,37 +309,19 @@ export function useReportSidebarCompanionVisibility(
         observers.push(ioScroll);
       }
     }
-
     if (typeof ResizeObserver !== 'undefined') {
-      const ro = new ResizeObserver(evaluate);
+      const ro = new ResizeObserver(evaluateSelf);
       ro.observe(el);
-      if (scrollRoot) ro.observe(scrollRoot);
-      if (sidebarEl && sidebarEl !== scrollRoot) ro.observe(sidebarEl);
       observers.push(ro);
     }
-
-    if (typeof MutationObserver !== 'undefined' && sidebarEl) {
-      const mo = new MutationObserver(evaluate);
-      mo.observe(sidebarEl, {
-        attributes: true,
-        attributeFilter: ['hidden', 'class', 'style', 'aria-hidden'],
-        subtree: true,
-      });
-      observers.push(mo);
-    }
-
-    // Capture-phase scroll listener catches EVERY scrollable ancestor in the sidebar hierarchy.
-    window.addEventListener('scroll', evaluate, { capture: true, passive: true });
-    scrollRoot?.addEventListener('scroll', evaluate, { passive: true });
-    sidebarEl?.addEventListener('transitionend', evaluate);
-    window.addEventListener('resize', evaluate, { passive: true });
+    const releaseShared = acquireSharedWatches(sidebarEl, scrollRoot);
 
     return () => {
       for (const obs of observers) obs.disconnect();
-      window.removeEventListener('scroll', evaluate, { capture: true });
-      scrollRoot?.removeEventListener('scroll', evaluate);
-      sidebarEl?.removeEventListener('transitionend', evaluate);
-      window.removeEventListener('resize', evaluate);
+      releaseShared();
+      registeredTargets.delete(instanceId);
+      dirtyTargets.delete(instanceId);
+      cancelScheduledFlushIfEmpty();
       removeInstance(presenceKey, instanceId);
     };
   }, [presenceKey, elementRef]);

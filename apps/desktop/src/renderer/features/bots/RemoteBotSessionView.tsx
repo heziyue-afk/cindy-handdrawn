@@ -1,4 +1,5 @@
 import { RemoteIdentityRecoveryNotice } from '../remote-connection-v2/RemoteIdentityRecoveryNotice';
+import { useRemoteConnectionV2 } from '../remote-connection-v2/useRemoteConnectionV2';
 import { getDataOwnerGeneration, isDataOwnerGenerationCurrent } from '@/contexts/dataOwnerGeneration';
 import { Button } from '@/components/ui/button';
 import { REMOTE_RESOURCE_GET_CHANNEL, type RemoteResourceGetRequest } from '@cindy/device-link';
@@ -204,6 +205,13 @@ function RemoteBotSessionGate() {
     return () => window.clearTimeout(timer);
   }, [waitingForRoster, retry]);
   const showFailure = failed || (waitingForRoster && rosterTimedOut);
+  const remoteV2 = useRemoteConnectionV2();
+  const localIdentityBlocked = Boolean(
+    remoteV2.localCredentialsUnreadable
+    || (remoteV2.enabled && remoteV2.identityRefused)
+    || (remoteV2.removed && !remoteV2.enabled),
+  );
+  const showRetryAction = showFailure || (waitingForRoster && localIdentityBlocked);
   const redirectToTask = requestedSessionId && deviceId
     && (originalTask || failed || !bot?.online || bot.sessionId !== requestedSessionId);
   const redirectToLocal = !requestedSessionId && recoveringHere.current && homeActor?.homeDeviceId === cloud.selfDeviceId
@@ -267,8 +275,8 @@ function RemoteBotSessionGate() {
                 : t('ccAgent.common.loading')}
       </p>
       <RemoteIdentityRecoveryNotice />
-      {!showFailure && (bot?.online ? sessionId : connecting && !homeConfirmedOnline) ? <Spinner size={18} /> : null}
-      {showFailure ? (
+      {!showRetryAction && (bot?.online ? sessionId : (connecting && !homeConfirmedOnline) || waitingForRoster) ? <Spinner size={18} /> : null}
+      {showRetryAction ? (
         <Button
           variant="secondary"
           size="md"

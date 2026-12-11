@@ -305,7 +305,7 @@ import { createLinkedShareUpgradeController, type LinkedShareUpgradeController }
 import { isAgentNetActive, agentNetTransportCapabilities, agentNetAllowsLegacy, agentNetRequiresEncryption, createAgentNetOrLegacySocket, noteAgentNetIdentityRefused, noteOfficialAgentNetRemoved, rejoinOfficialAgentNet, agentNetSelectionKey, agentNetShouldUseLegacyPeer, agentNetShouldProbeLegacyPeer, agentNetPeerSnapshot, agentNetPeerRoutes, agentNetSupportsPeer, agentNetKnowsPeer, lastAgentNetAttestationRejection, onAgentNetAttestationAccepted, onAgentNetColdStartAttestationFailed, onAgentNetDirectoryChange,
   agentNetTransportAttestation, verifyAgentNetTransportAttestation, agentNetPrefersPrimary, useAgentNetSessions, agentNetSession,
   refreshAgentNetLocalCandidates,
-  agentNetPeerRoute, agentNetRelayStalled, agentNetPeerConnectedAt, connectAgentNetSessionPeer, agentNetPeerState, agentNetNotifyCoverage, agentNetListedPhones, agentNetNetworkChanged, agentNetRelayConnected, onAgentNetRelayChange, onAgentNetPathChange, agentNetRelayRoute, setAgentNetDuplicateIdentityCooldown, setAgentNetPendingScopedSocket } from './agentNetRuntime.js';
+  agentNetPeerRoute, agentNetRelayStalled, agentNetPeerConnectedAt, connectAgentNetSessionPeer, agentNetPeerState, agentNetNotifyCoverage, agentNetListedPhones, agentNetNetworkChanged, agentNetRelayConnected, onAgentNetRelayChange, onAgentNetPathChange, agentNetRelayRoute, setAgentNetDuplicateIdentityCooldown, setAgentNetPendingScopedSocket, useDeviceLinkLegacyRegistrationPending } from './agentNetRuntime.js';
 import { AgentNetSessionLinks, agentNetSessionLane, outboundOnSession, routeSessionPeers, type PeerLinks } from '@cindy/agent-net';
 import { ensureInvokeLinkReady, invokeWithClosedLinkRecovery, requiresSessionLink } from './linkRecovery';
 import { noteLocalNetworkControlEnabled, noteLocalNetworkRelayOnlyPeers, onLocalNetworkGranted } from '../local-network/index.js';
@@ -1710,6 +1710,23 @@ export function initDeviceLinkService(options: DeviceLinkServiceOptions = {}): v
     },
   });
   compatibilityConnection = () => routedClient.legacyConnection();
+  let legacyOfficialRegistered = false;
+  let legacyOfficialTerminal = false;
+  routedClient.onLegacyConnectionIssue((issue) => {
+    if (issue?.kind === 'device-removed' || issue?.kind === 'auth-failed') {
+      legacyOfficialTerminal = true;
+    }
+  });
+  useDeviceLinkLegacyRegistrationPending(() => {
+    if (activeSelfHostedRelay() !== null || legacyOfficialRegistered || legacyOfficialTerminal) return false;
+    const legacy = routedClient.legacyConnection();
+    if (!legacy) return false;
+    if (legacy.getStatus() === 'online') {
+      legacyOfficialRegistered = true;
+      return false;
+    }
+    return true;
+  });
   readPeerBusinessReceivedAgoMs = (deviceId: string): number | null => {
     const candidates = [
       sessionLinks.getPeerLinkSnapshots().find((row) => row.deviceId === deviceId)?.receivedAgoMs ?? null,
@@ -2386,6 +2403,7 @@ export function initDeviceLinkService(options: DeviceLinkServiceOptions = {}): v
     setRemoteInvokeBusyChangedListener(null);
     client = null;
     compatibilityConnection = null;
+    useDeviceLinkLegacyRegistrationPending(null);
     readPeerBusinessReceivedAgoMs = null;
   });
 

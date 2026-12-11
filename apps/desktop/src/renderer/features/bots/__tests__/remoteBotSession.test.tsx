@@ -40,6 +40,7 @@ vi.mock('../CloudCompanionOfflineView', () => ({
   CloudCompanionOfflineView: (props: unknown) => { h.cloudView(props); return <div>cloud-offline-view</div>; },
 }));
 vi.mock('react-router-dom', () => ({
+  Link: ({ to, children, ...rest }: { to: string; children?: React.ReactNode }) => <a href={to} {...rest}>{children}</a>,
   useLocation: () => ({ search: '?keep=1', state: { searchJump: { messageClientId: 'reply' } } }),
   Navigate: (props: unknown) => { h.navigate(props); return <div>original-task</div>; },
   useParams: () => ({ deviceId: 'home', botId: 'writer', sessionId: h.requestedSessionId }),
@@ -607,4 +608,38 @@ it.each(['missing', 'ACCESS_REVOKED'])('mounts the cached remote task read-only 
     else fail(Object.assign(new Error('revoked'), { code: rejection }));
   });
   expect(screen.queryByText('remote-conversation')).toBeNull();
+});
+
+it('shows a spinner while waiting for an online home roster and surfaces immediate recovery when credentials are unreadable', async () => {
+  h.online = false;
+  h.devices = [{ deviceId: 'home', online: true, remoteControlEnabled: true, controlEnabled: true }];
+  h.cloud = { enabled: true, selfDeviceId: 'desk', humanActorId: 'human', demotedBotIds: [], actors: [
+    { id: 'a-writer', externalId: 'writer', name: 'Writer', avatar: null, homeDeviceId: 'home' }] };
+  const first = render(<RemoteBotSessionView />);
+  expect(screen.getByText('bots.remote.preparing')).toBeTruthy();
+  expect(first.container.querySelector('.animate-spinner')).toBeTruthy();
+  first.unmount();
+
+  const { _resetRemoteConnectionV2ForTests } = await import('../../remote-connection-v2/useRemoteConnectionV2');
+  _resetRemoteConnectionV2ForTests();
+  const prevSelfHosted = (window.electronAPI as { selfHostedRelay?: unknown }).selfHostedRelay;
+  (window.electronAPI as { selfHostedRelay?: unknown }).selfHostedRelay = {
+    command: vi.fn().mockResolvedValue({
+      state: {
+        agentNetEnabled: false,
+        agentNetRemoved: true,
+        agentNetLocalCredentialsUnreadable: { identity: true, sharingVault: false },
+      },
+    }),
+    onChanged: () => () => {},
+  };
+  try {
+    render(<RemoteBotSessionView />);
+    expect(await screen.findByText('settings.remoteControl.v2.unreadableCredentials.cardHint')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'ccAgent.remoteSession.openRemoteSettings' }).getAttribute('href')).toBe('/settings?tab=remote-control');
+    expect(screen.getByRole('button', { name: 'bots.retry' })).toBeTruthy();
+  } finally {
+    (window.electronAPI as { selfHostedRelay?: unknown }).selfHostedRelay = prevSelfHosted;
+    _resetRemoteConnectionV2ForTests();
+  }
 });

@@ -16,7 +16,7 @@ import { activeSelfHostedRelay, isAgentNetOnlyRelay } from './selfHostedRelayRou
 import { desktopAgentNetRtcRuntime } from './directLink.js';
 import { readRelaySecrets, writeRelaySecrets, relayDataPath, readRelayConfig } from './selfHostedRelayConfig.js';
 import * as authManager from '../authManager.js';
-import { currentOfficialAgentNetClient, ensureOfficialAgentNetClient, officialAgentNetBase, officialAgentNetSlot, officialAgentNetStatementIdentity, outgoingOfficialAgentNetClient } from './agentNetOfficial.js';
+import { currentOfficialAgentNetClient, ensureOfficialAgentNetClient, hasUnreadableOfficialAgentNetIdentityFile, officialAgentNetBase, officialAgentNetSlot, officialAgentNetStatementIdentity, outgoingOfficialAgentNetClient } from './agentNetOfficial.js';
 import { desktopAgentNetMediaRoute, resetDesktopAgentNetMediaRoutes } from './agentNetMediaRouteStore.js';
 import { evaluateTransportStatement, type TransportStatementRejectReason } from './agentNetTransportStatement.js';
 import { deviceName } from './deviceName.js';
@@ -51,6 +51,7 @@ const lastNoUdpInfoAt = new Map<string, number>();
 const scopedInfoInFlight = new Map<string, Promise<void>>();
 export interface DeviceLinkListedDevice { deviceId: string; platform?: string | null }
 let deviceLinkDeviceList: (() => Promise<readonly DeviceLinkListedDevice[] | null>) | null = null;
+let legacyRegistrationPending: (() => boolean) | null = null;
 let listedPhones: { scope: string; ids: readonly string[] } | null = null;
 function noteListedPhones(scope: string, devices: readonly DeviceLinkListedDevice[]): void {
   listedPhones = { scope, ids: devices.filter((device) => isMobilePlatform(device.platform)).map((device) => device.deviceId) };
@@ -69,6 +70,7 @@ const membership = new AgentNetMembership({
     current.restrictPeers?.(rule);
     const self = authManager.getDeviceId();
     if (self && rule.allowed && !rule.allowed.includes(self)) {
+      if (legacyRegistrationPending?.()) return;
       if (agentNetRequiresEncryption()) current.close(4410);
       else noteAgentNetRemoved();
     }
@@ -88,6 +90,7 @@ function currentMembership(): AgentNetMembership | null {
   return scope ? membership : null;
 }
 export function useDeviceLinkDeviceList(read: () => Promise<readonly DeviceLinkListedDevice[] | null>): void { deviceLinkDeviceList = read; }
+export function useDeviceLinkLegacyRegistrationPending(check: (() => boolean) | null): void { legacyRegistrationPending = check; }
 export function agentNetStartDeviceLinkRead(): number {
   currentMembership();
   return Date.now();
@@ -412,7 +415,8 @@ export function onAgentNetIdentityRefusedChange(listener: () => void): () => voi
 export function agentNetIdentityRefused(): boolean { return refusedSelection !== null && refusedSelection === agentNetRouteScope(); }
 export function agentNetIdentityRefusalReason(): string | null { return agentNetIdentityRefused() ? refusedReason : null; }
 export function agentNetIdentityUnreadable(): boolean {
-  return unreadableIdentitySelection !== null && unreadableIdentitySelection === agentNetRouteScope();
+  return (unreadableIdentitySelection !== null && unreadableIdentitySelection === agentNetRouteScope())
+    || (!activeSelfHostedRelay() && hasUnreadableOfficialAgentNetIdentityFile?.() === true);
 }
 export function agentNetReenrollmentApprovalRequired(): boolean {
   return reenrollmentApprovalSelection !== null && reenrollmentApprovalSelection === agentNetRouteScope();
@@ -474,7 +478,12 @@ export async function rejoinOfficialAgentNet(options?: { force?: boolean }): Pro
     membership.reset();
     return 'skipped';
   }
-  await ensureOfficialAgentNetClient(deviceName(), { rejoin: true });
+  try {
+    await ensureOfficialAgentNetClient(deviceName(), { rejoin: true });
+  } catch (error) {
+    if (isAgentNetIdentityUnreadable(error) && markAgentNetIdentityUnreadable()) notifyRefusalChanged();
+    throw error;
+  }
   const wasChanged = refusedSelection !== null
     || unreadableIdentitySelection !== null
     || reenrollmentApprovalSelection !== null;
@@ -633,8 +642,14 @@ export function agentNetTransportAttestation(peer: string, requestId: string): u
     const relay = activeSelfHostedRelay();
     const api = relay && readRelaySecrets(relay.relayId)?.agentNet ? agentNetClientForRelay(relay.relayId, relay.baseUrl) : currentOfficialAgentNetClient();
     if (api) return createTransportModeProof(api.identity, peer, requestId, isAgentNetActive());
-    const keys = !relay && !isAgentNetActive() ? officialAgentNetStatementIdentity() : null;
-    return keys ? createTransportModeProof(keys, peer, requestId, false) : undefined;
+    if (!relay && !isAgentNetActive()) {
+      const keys = officialAgentNetStatementIdentity();
+      if (keys) return createTransportModeProof(keys, peer, requestId, false);
+      if (hasUnreadableOfficialAgentNetIdentityFile?.() === true && markAgentNetIdentityUnreadable()) {
+        notifyRefusalChanged();
+      }
+    }
+    return undefined;
   } catch { return undefined; }
 }
 export type AgentNetAttestationRejectReason = TransportStatementRejectReason | 'no-client' | 'exception';
@@ -945,7 +960,28 @@ export async function createAgentNetAppSocket(identityConflict?: AgentNetIdentit
   if (remembered) { primaryStun = remembered; relayUdpServer = remembered; }
   if (listing) { await listing; assertOwner(); }
   if (members?.lists(api.identity.deviceId) === false) {
-    throw Object.assign(new Error('AGENT_NET_DEVICE_NOT_LISTED'), { code: 'DEVICE_REVOKED' });
+    if (legacyRegistrationPending?.()) {
+      // On a brand-new device's first sign-in, Agent-Net enrollment can finish
+      // before the parallel legacy Device Link WebSocket registers the device
+      // via `hello`. Wait briefly for that registration and re-check once
+      // instead of falsely revoking and permanently disabling Agent-Net.
+      const waitDeadline = Date.now() + 4_000;
+      while (legacyRegistrationPending?.() && Date.now() < waitDeadline) {
+        await new Promise<void>((resolve) => { setTimeout(resolve, 200).unref(); });
+        assertOwner();
+      }
+      await Promise.race([
+        members.refresh(),
+        new Promise<void>((resolve) => { setTimeout(resolve, 3_000).unref(); }),
+      ]);
+      assertOwner();
+    }
+    if (members.lists(api.identity.deviceId) === false) {
+      if (legacyRegistrationPending?.()) {
+        throw new Error('AGENT_NET_DEVICE_LIST_PENDING');
+      }
+      throw Object.assign(new Error('AGENT_NET_DEVICE_NOT_LISTED'), { code: 'DEVICE_REVOKED' });
+    }
   }
   const allowPeerStun = !relay && peerOfficialBase !== null && primaryMode !== 'self-hosted';
   const allowWebRtcOverlay = !relay && primaryMode !== 'self-hosted';

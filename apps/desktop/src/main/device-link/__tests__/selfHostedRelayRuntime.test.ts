@@ -1032,3 +1032,33 @@ it('exposes agentNetLocalCredentialsUnreadable and backs up unreadable credentia
   expect(h.noteReenrollmentApprovalRequired).toHaveBeenCalledTimes(1);
   expect(h.noteIdentityRefused).toHaveBeenCalledWith('DEVICE_REENROLLMENT_REQUIRES_APPROVAL');
 });
+
+it('surfaces unreadable identity even when Agent-Net was previously disabled after removal and re-enables on reset', async () => {
+  h.agentNetEnabled = false;
+  h.switchSettings.agentNetRemoved = true;
+  h.identityUnreadable = true;
+  h.sharingVaultUnreadable = false;
+
+  expect(getState()).toMatchObject({
+    agentNetEnabled: false,
+    agentNetRemoved: true,
+    agentNetLocalCredentialsUnreadable: { identity: true, sharingVault: false },
+  });
+
+  h.backupOfficialIdentity.mockImplementationOnce(async () => {
+    h.identityUnreadable = false;
+    return true;
+  });
+  h.backupSharingVaults.mockReturnValueOnce(0);
+
+  const result = await command({ type: 'reset-unreadable-agent-net-credentials' });
+  expect(result.error).toBeUndefined();
+  expect(result.credentialReset).toBe('rejoined');
+  expect(result.state).toMatchObject({
+    agentNetEnabled: true,
+    agentNetRemoved: false,
+  });
+  expect(result.state.agentNetLocalCredentialsUnreadable).toBeUndefined();
+  expect(h.rejoinOfficialAgentNet).toHaveBeenCalledWith({ force: true });
+  expect(h.restart).toHaveBeenCalledTimes(1);
+});
