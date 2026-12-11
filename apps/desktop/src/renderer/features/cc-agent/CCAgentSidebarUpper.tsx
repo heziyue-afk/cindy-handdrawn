@@ -1,3 +1,4 @@
+import { RemoteIdentityRecoveryNotice } from '../remote-connection-v2/RemoteIdentityRecoveryNotice';
 import { isPairedEdition } from '../../../shared/handdrawnDevice';
 import { useRemoteProjectKeyScope } from '@/features/device-link/remoteProjectAliases';
 import { readBindingActionState } from './lib/sessionBindingAction';
@@ -553,6 +554,7 @@ function RemoteSidebarLoadNotice({
         <p className={cn(partial ? 'text-11 leading-[1.45]' : 'text-xs leading-relaxed')}>
           {t(messageKey, { device: deviceLabel })}
         </p>
+        {autoRetrying && <RemoteIdentityRecoveryNotice />}
         {isIdentityUntrusted && onOpenSettings ? (
           <div className={cn('mt-2', !partial && 'flex justify-center')}>
             <Button type="button" variant="secondary" size="sm" compact onClick={onOpenSettings}>

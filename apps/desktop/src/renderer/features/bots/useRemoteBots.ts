@@ -227,6 +227,28 @@ export function useRemoteBotSync(): void {
       verifiedReplies.set(deviceId, checked);
       const currentBotIds = new Set(parsed.map(bot => bot.id));
       for (const id of checked.keys()) if (!currentBotIds.has(id)) checked.delete(id);
+      // The resource response already authenticates the roster. History is only
+      // needed to decide whether a reply preview belongs to a silent turn.
+      if (parsed.some(bot => bot.sessionId && bot.lastReplyAt && (
+        checked.get(bot.id)?.sessionId !== bot.sessionId || checked.get(bot.id)?.reportedAt !== bot.lastReplyAt
+      ))) {
+        const available = parsed.map(bot => {
+          const old = previous.get(bot.id);
+          const sameSession = old && old.sessionId === bot.sessionId ? old : undefined;
+          const cached = checked.get(bot.id);
+          const display = cached && cached.sessionId === bot.sessionId && cached.reportedAt === bot.lastReplyAt
+            ? cached.reply ?? bot
+            : sameSession;
+          return {
+            ...bot,
+            lastReplyAt: bot.lastReplyAt ? display?.lastReplyAt : bot.lastReplyAt,
+            preview: bot.lastReplyAt ? display?.preview ?? '' : bot.preview,
+            delegatedSessionIds: sameSession?.delegatedSessionIds,
+            templateId: old?.templateId ?? bot.templateId,
+          };
+        });
+        publish([...snapshot.filter(bot => bot.deviceId !== deviceId), ...available]);
+      }
       const projected: RemoteBot[] = [];
       for (let offset = 0; offset < parsed.length; offset += 8) {
         const batch = await Promise.all(parsed.slice(offset, offset + 8).map(async bot => {

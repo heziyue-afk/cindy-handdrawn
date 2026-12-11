@@ -1,3 +1,4 @@
+import { RemoteIdentityRecoveryNotice } from '../remote-connection-v2/RemoteIdentityRecoveryNotice';
 import { getDataOwnerGeneration, isDataOwnerGenerationCurrent } from '@/contexts/dataOwnerGeneration';
 import { Button } from '@/components/ui/button';
 import { REMOTE_RESOURCE_GET_CHANNEL, type RemoteResourceGetRequest } from '@cindy/device-link';
@@ -265,6 +266,7 @@ function RemoteBotSessionGate() {
                 ? t('bots.remote.preparing')
                 : t('ccAgent.common.loading')}
       </p>
+      <RemoteIdentityRecoveryNotice />
       {!showFailure && (bot?.online ? sessionId : connecting && !homeConfirmedOnline) ? <Spinner size={18} /> : null}
       {showFailure ? (
         <Button

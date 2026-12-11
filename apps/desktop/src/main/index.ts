@@ -84,7 +84,11 @@ if (isPackagedNativeAbiSmoke()) {
   if (regionUserDataDirName && !instanceConfig) {
     app.setPath('userData', path.join(app.getPath('appData'), regionUserDataDirName));
   }
-  if (app.isPackaged && !instanceConfig) app.setName(BRAND_IDENTITY.displayName);
+  if (app.isPackaged && !instanceConfig) {
+    // Electron uses app.name for macOS safeStorage. Keep the 0.1.173 service
+    // name stable even if the display name used in the UI changes again.
+    app.setName(process.platform === 'darwin' ? 'Cindy 手绘版' : BRAND_IDENTITY.displayName);
+  }
   const unusedProfileDirAtLaunch = !instanceConfig && isUnusedProfileDir(app.getPath('userData'), [
     ...Object.values(BRAND_IDENTITY.userDataDirNameByRegion),
     ...BRAND_IDENTITY.legacyUserDataDirNames,

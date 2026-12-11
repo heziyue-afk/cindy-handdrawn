@@ -775,3 +775,25 @@ it('exposes known Cindy IDs before an offline home provides its roster and clear
   rerender();
   expect(result.current.ids.size).toBe(0);
 });
+
+it('publishes the canonical session while optional remote message previews are still loading', async () => {
+  h.devices = [host('a')];
+  const roster = collection();
+  Object.assign(roster.items[0].display, { lastReplyAt: 200, preview: 'pending preview' });
+  let release!: (value: unknown[]) => void;
+  const history = new Promise<unknown[]>(resolve => { release = resolve; });
+  h.invoke.mockImplementation(async (_device: string, channel: string) => {
+    if (channel === REMOTE_RESOURCE_LIST_CHANNEL) return roster;
+    if (channel === 'local-db:messages:list') return history;
+    return [];
+  });
+  const { result } = renderHook(useRoster);
+  try {
+    await waitFor(() => expect(result.current[0]).toMatchObject({ deviceId: 'a', sessionId: 'canonical', online: true }));
+    expect(isRemoteBotUnread(result.current[0])).toBe(false);
+    expect(result.current[0].lastReplyAt ?? 0).toBe(0);
+  } finally {
+    await act(async () => release([]));
+  }
+  await waitFor(() => expect(result.current[0]?.lastReplyAt).toBe(200));
+});

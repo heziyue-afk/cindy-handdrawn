@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { existsSync, writeFileSync } from 'node:fs';
-import { inspectCindyFile } from '../cindy-files/reader';
+import { inspectCindyFile } from '../cindy-files/cindyFilesCore';
 import { getLocalThemesDir } from './loader';
 import { installThemePackage } from './packages';
 
