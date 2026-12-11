@@ -286,6 +286,11 @@ export function installCatMini(owner: () => BrowserWindow | null) {
       current.setAlwaysOnTop(true, 'floating');
       current.setResizable(false);
       current.setHasShadow(false);
+      if (process.platform === 'darwin') {
+        const passThrough = () => current.setIgnoreMouseEvents(true, { forward: true });
+        passThrough();
+        current.webContents.on('did-start-loading', passThrough);
+      }
       current.on('blur', () => {
         if (!current.webContents.isDestroyed()) current.webContents.send('cat-mini:blur');
       });
@@ -498,6 +503,12 @@ export function installCatMini(owner: () => BrowserWindow | null) {
   ipcMain.handle(MINI_EVENT, async (event, action, a, b, c) => {
     if (!win || event.sender !== win.webContents || !isTrustedAppRendererEvent(event))
       throw Error('窗口已失效');
+    if (action === 'mouse-interactive') {
+      if (process.platform === 'darwin' && typeof a === 'boolean') {
+        win.setIgnoreMouseEvents(!a, { forward: true });
+      }
+      return;
+    }
     if (action === 'focus') {
       win.focus();
       return;

@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { throwIpcError } from '../../utils/ipcValidate';
 import { isDeliveryProseText } from '@cindy/maker-shared/message-render';
+import { backgroundTurnPolicy, isBackgroundTurnInput, isTurnInputBoundary, projectBackgroundTurnSpans } from '../../../shared/backgroundSilentTurns.js';
 import { parseMessageToolUse } from '@cindy/maker-shared/message-normalize';
 import {
   HISTORY_VIEW_PAGE_BYTES, HISTORY_VIEW_PAGE_ITEMS, HISTORY_DETAIL_PAGE_BYTES,
@@ -183,8 +184,22 @@ export function createHistoryViewReader<T extends HistoryMessageSource>(deps: Hi
           && cutsHistoryToolContext([...raw, ...live], boundary)) return [];
         const context = beforeAnchor?.role === 'assistant' && completesHistoryTurn(beforeAnchor)
           ? beforeAnchor : undefined;
+        const rows = [...raw.slice(boundary), ...live, ...(context ? [context] : [])];
+        projectBackgroundTurnSpans(rows, (input, start, _end, policy) => {
+          if (backgroundTurnPolicy(input) !== policy) {
+            rows[start] = { ...input, agentMeta: { ...input.agentMeta, backgroundTurnNotification: policy } };
+          }
+        });
+        const lastInput = rows.findLastIndex(isTurnInputBoundary);
+        for (let i = 0; i < rows.length; i++) {
+          const input = rows[i];
+          if (isBackgroundTurnInput(input) && !backgroundTurnPolicy(input)
+              && (i < lastInput || before || !deps.running(sessionId))) {
+            rows[i] = { ...input, agentMeta: { ...input.agentMeta, backgroundTurnNotification: 'notify' } };
+          }
+        }
         const projected = projectHistoryView(
-          [...raw.slice(boundary), ...live, ...(context ? [context] : [])],
+          rows,
           !before && deps.running(sessionId), lazyDetails,
         );
         return context ? projected.filter((item) => firstId(item) !== context.id) : projected;
@@ -267,7 +282,14 @@ export function createHistoryViewReader<T extends HistoryMessageSource>(deps: Hi
         });
         const hydrated = new Map((await deps.hydrate!(sessionId, [...new Set(ids)])).map((row) => [row.id, row]));
         items.splice(items.length - candidate.length, candidate.length,
-          ...mapHistoryViewMessages(candidate, (rows) => rows.map((row) => hydrated.get(row.id) ?? row)));
+          ...mapHistoryViewMessages(candidate, (rows) => rows.map((row) => {
+            const full = hydrated.get(row.id);
+            if (!full) return row;
+            const backgroundTurnNotification = backgroundTurnPolicy(row);
+            return backgroundTurnNotification
+              ? { ...full, agentMeta: { ...full.agentMeta, backgroundTurnNotification } }
+              : full;
+          })));
       }
       if (options.workLines && !before) {
         const rows = [...raw, ...live];

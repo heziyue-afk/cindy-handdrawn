@@ -72,6 +72,13 @@ export const generalSettings = defineSettings({
     titleKey: 'settings.sections.notifications',
     sectionKey: 'settings.sections.notifications',
   },
+  hideBackgroundSilentTurns: {
+    id: 'general.hideBackgroundSilentTurns',
+    tab: 'general',
+    targetId: 'settings-hide-background-silent-turns',
+    titleKey: 'settings.hideBackgroundSilentTurns',
+    sectionKey: 'settings.sections.bots',
+  },
   bots: {
     id: 'general.bots',
     tab: 'general',

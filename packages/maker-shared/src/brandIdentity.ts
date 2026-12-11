@@ -35,40 +35,40 @@ export interface BrandIdentity {
 
 export const BRAND_IDENTITY: BrandIdentity = Object.freeze({
   displayName: BRAND_NAME,
-  executableName: 'Cindy',
+  executableName: 'CindyHanddrawn',
   executableNameByRegion: Object.freeze({
-    cn: 'Cindy',
-    global: 'Cindy',
+    cn: 'CindyHanddrawn',
+    global: 'CindyHanddrawn',
     dev: 'CindyDev',
   }),
   appIdByRegion: Object.freeze({
-    cn: 'com.xd.cindycn',
-    global: 'com.xd.cindy',
+    cn: 'app.cindy.handdrawn.cn',
+    global: 'app.cindy.handdrawn.global',
     dev: 'com.xd.cindydev',
   }),
-  primaryScheme: 'cindy',
-  legacySchemes: Object.freeze(['xdt-maker']),
-  userDataDirName: 'Cindy',
+  primaryScheme: 'cindy-handdrawn',
+  legacySchemes: Object.freeze([]),
+  userDataDirName: 'CindyHanddrawn',
   userDataDirNameByRegion: Object.freeze({
-    cn: 'Cindy',
-    global: 'CindyGlobal',
+    cn: 'CindyHanddrawn',
+    global: 'CindyHanddrawnGlobal',
     dev: 'CindyDev',
   }),
-  legacyUserDataDirNames: Object.freeze(['xdt-maker']),
+  legacyUserDataDirNames: Object.freeze([]),
   legacyUserDataDirNamesByRegion: Object.freeze({
-    cn: Object.freeze(['xdt-maker']),
+    cn: Object.freeze([]),
     global: Object.freeze([]),
     dev: Object.freeze([]),
   }),
   legacyDialogueUserDataDirNamesByRegion: Object.freeze({
-    cn: Object.freeze(['xdt-maker']),
+    cn: Object.freeze([]),
     global: Object.freeze([]),
     dev: Object.freeze([]),
   }),
   cdnPrefix: 'cindy',
   updaterName: 'cindy-updater',
   dbFilePrefix: 'cindy',
-  legacyDbFilePrefixes: Object.freeze(['xdt-maker']),
+  legacyDbFilePrefixes: Object.freeze([]),
 });
 
 export function brandAppId(

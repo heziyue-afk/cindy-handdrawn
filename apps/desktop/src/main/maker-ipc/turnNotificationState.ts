@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { AgentEvent } from '@cindy/maker-core';
 import type { MessageSourceSendToSessionHint } from '@cindy/maker-shared/message-source';
+import { isBackgroundTurnOrigin } from '../../shared/backgroundSilentTurns.js';
 import { isSilencedSchedulerTurn } from '../scheduler-host/silent-output.js';
 
 export type TurnNotificationMode = 'notify' | 'silent';
@@ -20,13 +21,19 @@ export function stampTurnCompletionPolicy(
   const explicit = sameGeneration ? record?.explicitOverride : undefined;
   const silent = explicit !== 'notify' && (registry?.isSilenced(sessionId, event) ?? isEventMarkedSilentCompletion(event));
   completionSilenceByEvent.set(originalEvent, silent);
-  if (!silent && explicit !== 'notify') return event;
+  const backgroundTurnNotification = sameGeneration && record?.backgroundTurnInputId
+    ? record.toolOverride : undefined;
+  if (!silent && explicit !== 'notify' && !backgroundTurnNotification) return event;
   return {
     ...event,
     agentMeta: {
       ...event.agentMeta,
       ...(silent ? { silentCompletion: true, ...(registry?.hasQuietArchivePending(sessionId) ? { quietArchivePending: true } : {}) } : {}),
       ...(explicit ? { turnInboxPolicy: explicit } : {}),
+      ...(backgroundTurnNotification ? {
+        backgroundTurnNotification: silent ? backgroundTurnNotification : 'notify',
+        backgroundTurnInputId: record?.backgroundTurnInputId,
+      } : {}),
     },
   };
 }
@@ -41,6 +48,8 @@ export interface TurnNotificationRecord {
   sessionId: string;
   mode: TurnNotificationMode;
   explicitOverride?: TurnNotificationMode;
+  toolOverride?: TurnNotificationMode;
+  backgroundTurnInputId?: string;
   projectKey?: string | null;
   presetSilent: boolean;
   turnToken: string;
@@ -51,6 +60,7 @@ export interface TurnNotificationRecord {
 
 export interface BeginTurnNotificationInput {
   mode: TurnNotificationMode;
+  originKind?: string;
   presetSilent?: boolean;
   projectKey?: string | null;
   clientId?: string;
@@ -141,6 +151,7 @@ export function createTurnNotificationRegistry(
         ...(input.mode === 'silent' ? { explicitOverride: 'silent' as const } : {}),
         ...(projectKey !== undefined ? { projectKey } : {}),
         presetSilent: input.presetSilent === true,
+        ...(input.clientId && isBackgroundTurnOrigin(input.originKind) ? { backgroundTurnInputId: input.clientId } : {}),
         turnToken: createToken(),
         ...(input.clientId !== undefined ? { clientId: input.clientId } : {}),
         ...(input.turnGeneration !== undefined ? { turnGeneration: input.turnGeneration } : {}),
@@ -192,6 +203,7 @@ export function createTurnNotificationRegistry(
         const before = resolveMode(existing);
         existing.mode = mode;
         existing.explicitOverride = mode;
+        existing.toolOverride = mode;
         if (mode === 'notify') {
           existing.quietArchive = undefined;
         }
@@ -224,6 +236,7 @@ export function createTurnNotificationRegistry(
       const wasSilent = resolveMode(existing) === 'silent';
       existing.mode = 'notify';
       existing.explicitOverride = undefined;
+      existing.toolOverride = existing.toolOverride ? 'notify' : undefined;
       existing.quietArchive = undefined;
       const stillSilent = resolveMode(existing) === 'silent';
       if (wasSilent && !stillSilent) {

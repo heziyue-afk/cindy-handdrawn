@@ -1,3 +1,4 @@
+import { isHostClientMode, setHostClientMode } from '../../../host-client-mode.js';
 import { seedBotReadPositions, markBotReadPositions, pruneBotReadState as pruneHostBotReads } from '../../../maker-ipc/botReadStateStore';
 import { listBotDelegationHistory } from '../../../maker-ipc/botDelegationHistory';
 import { readBotResponsibilityScope } from '../../../maker-ipc/botTaskCreation';
@@ -5270,6 +5271,70 @@ describe('Bots list unread projection', () => {
     return rows.find((row) => row.id === botId)!.unreadCount;
   }
 
+  it('refuses local Host topic creation and reuse before permission or workspace writes', async () => {
+    const rootSessionId = await canonicalFor('bot-1');
+    const body = { botId: 'bot-1', rootSessionId, rootClientId: 'existing' };
+    for (const id of ['existing', 'new']) {
+      insertMessage(rootSessionId, { id, role: 'user', content: id, createdAt: 1 });
+    }
+    const channel = 'local-db:bots:dm-thread:ensure';
+    const first = await invoke(channel, body);
+    const sibling = await ensureBotChannelLaneSession({ botId: 'bot-1', routeKey: 'im:telegram:777:dm', title: 'Sibling' });
+    if (!sibling.ok) throw new Error('Channel fixture was not created');
+    const db = h.sqlite!;
+    db.prepare("UPDATE sessions SET permission_mode = 'ask' WHERE id IN (?, ?)").run(first.sessionId, sibling.sessionId);
+    const changes = () => db.prepare('SELECT total_changes()').pluck().get();
+    const before = changes();
+    const prepare = vi.spyOn(await import('../../../maker-ipc/botWorkspaceRuntime.js'), 'privateBotWorkspace');
+    const tx = vi.fn(h.tx!);
+    h.tx = tx;
+    const originalMode = isHostClientMode();
+    try {
+      setHostClientMode(true);
+      const outcomes = await Promise.allSettled([
+        invoke(channel, body), invoke(channel, { ...body, rootClientId: 'new' }),
+      ]);
+      expect(changes()).toBe(before);
+      expect(prepare).not.toHaveBeenCalled();
+      expect(tx).not.toHaveBeenCalled();
+      for (const outcome of outcomes) expect(outcome).toMatchObject({
+        status: 'rejected', reason: { code: 'UNSUPPORTED_CAPABILITY' },
+      });
+    } finally {
+      setHostClientMode(originalMode);
+      prepare.mockRestore();
+    }
+  });
+
+  it('refuses a local Host topic list before patching a reply or acknowledging its settlement', async () => {
+    const rootSessionId = await canonicalFor('bot-1');
+    const body = { botId: 'bot-1', rootSessionId };
+    insertMessage(rootSessionId, { id: 'root', role: 'user', content: 'Root', createdAt: 1 });
+    const { sessionId } = await invoke('local-db:bots:dm-thread:ensure', { ...body, rootClientId: 'root' });
+    insertMessage(sessionId, { id: 'reply', role: 'assistant', content: 'Accepted', createdAt: 2,
+      agentMeta: { samplingAttemptPending: { runtimeId: 'finished' }, turnCompleted: true } });
+    const { assistantSamplingSettlements } = await import('../../../assistantSamplingSettlement.js');
+    const record = assistantSamplingSettlements.put({ sessionId, persistId: 'reply', patch: { samplingAttemptPending: false } });
+    const bytes = readFileSync(record.file);
+    const meta = () => h.sqlite!.prepare('SELECT agent_meta FROM messages WHERE session_id = ? AND client_id = ?')
+      .pluck().get(sessionId, 'reply');
+    const before = meta();
+    const originalMode = isHostClientMode();
+    try {
+      setHostClientMode(true);
+      const [outcome] = await Promise.allSettled([invoke('local-db:bots:dm-thread:list', body)]);
+      expect(meta()).toBe(before);
+      expect(readFileSync(record.file)).toEqual(bytes);
+      expect(outcome).toMatchObject({ status: 'rejected', reason: { code: 'UNSUPPORTED_CAPABILITY' } });
+    } finally {
+      setHostClientMode(originalMode);
+    }
+    const rows = await invoke('local-db:bots:dm-thread:list', body);
+    expect(rows).toEqual([expect.objectContaining({ sessionId, replyCount: 1 })]);
+    expect(JSON.parse(meta() as string)).toMatchObject({ samplingAttemptPending: false, turnCompleted: true });
+    expect(existsSync(record.file)).toBe(false);
+  });
+
   it('does not let a host automatic seed hide replies past a complete window read position', async () => {
     const sessionId = await canonicalFor('bot-1');
     insertMessage(sessionId, { id: 'host-seed-reply', role: 'assistant', content: 'Unread reply', createdAt: 2000 });
@@ -5386,6 +5451,31 @@ describe('Bots list unread projection', () => {
       expect(await getBotRemoteResourceSource('bot-1')).toMatchObject({ lastMessagePreview: 'Accepted after close', lastReplyAt: 2000 });
     }
     expect(assistantSamplingSettlements.list(sessionId)).toEqual([]);
+  });
+
+  it.each(['persisted marker', 'legacy tool receipt'])('keeps the last readable reply and unread position after a silent turn (%s)', async (format) => {
+    const sessionId = await canonicalFor('bot-1');
+    insertMessage(sessionId, { id: 'question', role: 'user', content: 'What shipped?', createdAt: 1000 });
+    insertMessage(sessionId, { id: 'answer', role: 'assistant', content: 'The real update', createdAt: 2000,
+      agentMeta: { turnCompleted: true } });
+    insertMessage(sessionId, { id: 'handoff', role: 'user', content: 'Routine report', createdAt: 3000,
+      agentMeta: { origin: { kind: 'session' }, ...(format === 'persisted marker' ? { backgroundTurnNotification: 'silent' } : {}) } });
+    if (format === 'legacy tool receipt') {
+      const insert = h.sqlite!.prepare(
+        'INSERT INTO messages (id, client_id, session_id, role, content, tool_use_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+      );
+      insert.run('silence', 'silence', sessionId, 'tool_use',
+        '{"toolName":"mcp__cindy_helper__call_tool","input":{"name":"silence_current_turn"}}', 'call-silence', 3200);
+      insert.run('silenced', 'silenced', sessionId, 'tool_result',
+        '{"ok":true,"silenced":true}', 'call-silence', 3300);
+    }
+    insertMessage(sessionId, { id: 'archive', role: 'assistant', content: 'Archived silently', createdAt: 4000,
+      agentMeta: { turnCompleted: true } });
+    const expected = { lastMessagePreview: 'The real update', lastMessageAt: 2000 };
+    expect(await invoke('local-db:bots:get', 'bot-1')).toMatchObject(expected);
+    expect(await getBotRemoteResourceSource('bot-1')).toMatchObject({ ...expected, lastReplyAt: 2000 });
+    expect(await unreadFor('bot-1', { 'bot-1': 1500 })).toBe(1);
+    expect(await unreadFor('bot-1', { 'bot-1': 2500 })).toBe(0);
   });
 
   it('counts only replies that landed after the read position', async () => {

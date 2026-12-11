@@ -194,6 +194,8 @@ export interface CcMeta {
   botGroupLane?: boolean;
   silentInput?: boolean;
   silentCompletion?: boolean;
+  backgroundTurnNotification?: import('../../shared/backgroundSilentTurns').BackgroundTurnNotification;
+  backgroundTurnInputId?: string;
   turnInboxPolicy?: 'silent' | 'notify';
   quietArchivePending?: boolean;
   botAuthorization?: import('../../shared/botAuthorization').BotAuthorizationCard;

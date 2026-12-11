@@ -44,6 +44,9 @@ export function createResourceUsageWindow(parent?: BrowserWindow, surface?: {
     backgroundColor: surface?.transparent ? '#00000000' : bgColor,
     transparent: surface?.transparent ?? false,
     ...platformOptions,
+    ...(process.platform === 'darwin' && surface?.query === 'catMini'
+      ? { frame: false, titleBarStyle: 'default' as const, acceptFirstMouse: true, fullscreenable: false }
+      : {}),
     ...parentOption,
     webPreferences: {
       preload: surface ? path.join(__dirname, surface.preload) : path.join(__dirname, 'resourceUsagePreload.js'),

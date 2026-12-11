@@ -24,6 +24,7 @@ import {
 } from '@/components/ui/settings-rows';
 import { Switch } from '@/components/ui/switch';
 import {
+  refreshModelGroups,
   saveModelGroups,
   useModelGroupCandidateNames,
   useModelGroups,
@@ -55,6 +56,7 @@ import {
   type ModelGroupSource,
   type ModelGroupsConfig,
   type ModelGroupSelection,
+  type ModelGroupSourceRowEdit,
   type ModelGroupSourceRoute,
   type ModelGroupStrategy,
 } from '../../../shared/modelGroups';
@@ -197,19 +199,22 @@ export function ModelGroupsSection(props: {
   scrollRef?: RefObject<HTMLDivElement | null>;
   focusProvider?: { providerId: string; at: number } | null;
   focusRoute?: { routeId: string; at: number } | null;
+  focusBuddyDevice?: { deviceId: string } | null;
   providerOpener?: ProviderOpener | null;
 }) {
   return (
     <ProviderOpenerContext.Provider value={props.providerOpener ?? null}>
-      <ModelGroupsSectionBody scrollRef={props.scrollRef} focusProvider={props.focusProvider} focusRoute={props.focusRoute} />
+      <ModelGroupsSectionBody scrollRef={props.scrollRef} focusProvider={props.focusProvider} focusRoute={props.focusRoute}
+        focusBuddyDevice={props.focusBuddyDevice} />
     </ProviderOpenerContext.Provider>
   );
 }
 
-function ModelGroupsSectionBody({ scrollRef, focusProvider, focusRoute }: {
+function ModelGroupsSectionBody({ scrollRef, focusProvider, focusRoute, focusBuddyDevice }: {
   scrollRef?: RefObject<HTMLDivElement | null>;
   focusProvider?: { providerId: string; at: number } | null;
   focusRoute?: { routeId: string; at: number } | null;
+  focusBuddyDevice?: { deviceId: string } | null;
 }) {
   const { t } = useTranslation();
   const { confirm } = useConfirmDialog();
@@ -345,11 +350,17 @@ function ModelGroupsSectionBody({ scrollRef, focusProvider, focusRoute }: {
     }
     setView({ kind: 'list' });
   }, [focusRouteAt, loaded, focusRoute, userRoutes, sourceRoutes, config.routes]);
+  const handledBuddyFocus = useRef<typeof focusBuddyDevice>(null);
+  useEffect(() => {
+    if (!focusBuddyDevice || handledBuddyFocus.current === focusBuddyDevice) return;
+    handledBuddyFocus.current = focusBuddyDevice;
+    setView({ kind: 'buddies', id: focusBuddyDevice.deviceId });
+  }, [focusBuddyDevice]);
   const captureScroll = useSettingsSubpageScroll(scrollRef, subpageOpen ? 1 : 0, activation);
 
-  const save = useCallback(async (change: (latest: ModelGroupsConfig) => ModelGroupsConfig) => {
+  const save = useCallback(async (change: (latest: ModelGroupsConfig) => ModelGroupsConfig, rowEdit?: ModelGroupSourceRowEdit) => {
     try {
-      await saveModelGroups(change);
+      await saveModelGroups(change, rowEdit);
       return true;
     } catch (error) {
       log.warn('save failed', error);
@@ -962,11 +973,23 @@ function ModelGroupsSectionBody({ scrollRef, focusProvider, focusRoute }: {
         description={t('modelGroups.routesDescription')}
         caption={t('modelGroups.settings.scopeNote')}
         action={
+          <div className="flex items-center gap-2">
+          <Button variant="secondary" size="md" disabled={!loaded} onClick={async () => {
+            try {
+              const count = await window.electronAPI.modelGroups.importHanddrawnRoutes();
+              if (count === null) return;
+              await refreshModelGroups();
+              toast.success(`已导入 ${count} 条新路由`);
+            } catch (error) {
+              toast.error(error instanceof Error ? error.message : '导入路由失败');
+            }
+          }}>导入路由</Button>
           <Button variant="secondary" size="md" onClick={() => void addRoute()} disabled={!loaded || userRoutes.length >= MODEL_GROUP_LIMITS.routes}
             data-settings-search-action="Creates a route and opens it">
             <Plus size={14} aria-hidden />
             {t('modelGroups.settings.newRoute')}
           </Button>
+          </div>
         }
       >
         <div className="flex flex-col gap-4">

@@ -51,6 +51,21 @@ describe('createTurnNotificationRegistry', () => {
     expect(stampTurnCompletionPolicy(registry, 'task', done).agentMeta)
       .toEqual({ silentCompletion: true, turnInboxPolicy: 'silent' });
   });
+  it('stamps the original automation input across a continuation and lets notify override silence', () => {
+    const registry = createTurnNotificationRegistry();
+    registry.beginTurn('task', { mode: 'notify', originKind: 'session', clientId: 'automation', turnGeneration: 1 });
+    registry.setMode('task', 'silent');
+    registry.beginTurn('task', { mode: 'notify', clientId: 'continued', turnGeneration: 2, preserveExistingForAutoResume: true });
+    const done = { type: 'done' as const, data: {}, sessionTurnGeneration: 2 };
+    expect(stampTurnCompletionPolicy(registry, 'task', done).agentMeta).toMatchObject({
+      backgroundTurnInputId: 'automation', backgroundTurnNotification: 'silent', silentCompletion: true,
+    });
+    registry.setMode('task', 'notify');
+    expect(stampTurnCompletionPolicy(registry, 'task', done).agentMeta).toEqual({
+      backgroundTurnInputId: 'automation', backgroundTurnNotification: 'notify', turnInboxPolicy: 'notify',
+    });
+  });
+
   it('tracks preset-silent turns with quiet archive and settles cleanly on done', () => {
     const events: string[] = [];
     const reg = createTurnNotificationRegistry(() => 'tok-1');

@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { nativeImage } from 'electron';
+import { app, nativeImage } from 'electron';
 
 import {
   LOCAL_THEME_SUFFIX,
@@ -28,6 +28,7 @@ interface FileEntry {
 }
 
 export function getLocalThemesDir(): string {
+  if (app.isPackaged) return path.join(app.getPath('userData'), 'themes');
   migrateLegacyThemesDirOnce();
   return path.join(os.homedir(), '.cindy', 'themes');
 }
@@ -247,7 +248,7 @@ export async function loadLocalThemes(): Promise<LocalThemesResult> {
 
 export function loadLocalThemesSync(options?: { passive?: boolean }): LocalThemesResult {
   try {
-    const dir = options?.passive ? path.join(os.homedir(), '.cindy', 'themes') : getLocalThemesDir();
+    const dir = options?.passive && !app.isPackaged ? path.join(os.homedir(), '.cindy', 'themes') : getLocalThemesDir();
     if (!options?.passive) fs.mkdirSync(dir, { recursive: true });
     if (options?.passive && !fs.existsSync(dir)) return { success: true, themes: [], diagnostics: [] };
     const names = fs.readdirSync(dir);

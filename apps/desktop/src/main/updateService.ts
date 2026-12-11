@@ -1,5 +1,7 @@
-import { app, BrowserWindow, ipcMain, powerMonitor } from 'electron';
+import { holdSleepDecision, isSleepWorkHeld } from './sleepAware.js';
+import { app, BrowserWindow, dialog, ipcMain, powerMonitor, shell } from 'electron';
 import path from 'node:path';
+import { handdrawnAssetsBase } from './handdrawnRelease';
 import fs from 'node:fs';
 import { spawn } from 'node:child_process';
 import { isCindyPersonalRuntime } from './cindy-make/versionRuntimeIdentity.js';
@@ -18,7 +20,6 @@ import {
   fetchAppUpdateManifest,
   fetchManifest,
   getAppUpdateTargetArch,
-  getBaseUrl,
   isDev,
   probeBetaManifest,
   clearCachedManifest,
@@ -54,7 +55,6 @@ import {
   isEnableBetaUserCustomized,
   readUpdateChannelSettings,
   resetUpdateChannelSettings,
-  tryEnableUncustomizedBetaAtomic,
   writeEnableBeta,
 } from './updateChannelStore';
 import {
@@ -72,11 +72,13 @@ import {
   SCHEDULED_RELAUNCH_COUNTDOWN_MS,
   scheduledRelaunchSettingKey,
   stepScheduledRelaunch,
+  sleptDuringScheduledRelaunchCountdown,
   type ScheduledRelaunchArm,
 } from './updateScheduledRelaunch';
 import { promptScheduledRelaunch } from './updateScheduledRelaunchPrompt';
 import { throwIpcError } from './utils/ipcValidate';
 import { noteExpectedExit } from './startup-diagnostics';
+import { freezeSessionActiveTurnMarkers } from './localDb/sessionActiveTurn';
 import { requestStartupInterruptedResumeMarker } from './maker-host/startupInterruptedResume.js';
 import { buildMacOSUpdateScript } from './updateScriptMacOS';
 import { buildLinuxUpdateScript, linuxRelaunchDisplayArgs, normalizeLinuxDebSha256 } from './updateScriptLinux';
@@ -385,6 +387,7 @@ async function hasBusyTasks(): Promise<boolean> {
 }
 
 async function getAutoRelaunchBlockReasonForCurrentState(): Promise<AutoRelaunchBlockReason | null> {
+  if (isSleepWorkHeld()) return 'busy';
   const initialSettings = readAutoUpdateSettings();
   if (!initialSettings.autoRelaunchOnIdle) return 'disabled';
   if (isDev()) return 'dev';
@@ -398,6 +401,7 @@ async function getAutoRelaunchBlockReasonForCurrentState(): Promise<AutoRelaunch
     return 'outside-update-window';
   }
   const hasBusyTasksNow = await hasBusyTasks();
+  if (isSleepWorkHeld()) return 'busy';
 
   const currentSettings = readAutoUpdateSettings();
   const enabled = currentSettings.autoRelaunchOnIdle;
@@ -442,6 +446,7 @@ function getScheduledRelaunchBlockReasonForCurrentState(): AutoRelaunchBlockReas
 }
 
 async function getStartupRelaunchBlockReason(): Promise<AutoRelaunchBlockReason | null> {
+  if (isSleepWorkHeld()) return 'busy';
   if (isDev()) return 'dev';
   if (currentStatus !== 'ready') return 'not-ready';
   if (hasUserActionInstallBlocker()) return 'not-ready';
@@ -478,9 +483,16 @@ interface AutoRelaunchRequestResult {
 
 type AutoRelaunchPolicy = 'idle' | 'startup' | 'scheduled';
 
+function holdScheduledRelaunchForSleep(stage: 'due' | 'request' | 'apply'): boolean {
+  return holdSleepDecision('would-hold', { source: 'scheduled-relaunch', stage });
+}
+
 async function readAutoRelaunchBlockReason(policy: AutoRelaunchPolicy): Promise<AutoRelaunchBlockReason | null> {
   if (policy === 'startup') return getStartupRelaunchBlockReason();
-  if (policy === 'scheduled') return getScheduledRelaunchBlockReasonForCurrentState();
+  if (policy === 'scheduled') {
+    if (holdScheduledRelaunchForSleep('request')) return 'busy';
+    return getScheduledRelaunchBlockReasonForCurrentState();
+  }
   return getAutoRelaunchBlockReasonForCurrentState();
 }
 
@@ -522,14 +534,11 @@ async function requestAutoRelaunch(
       return { accepted: false, blockReason: 'not-ready' };
     }
 
+    if (isSleepWorkHeld()) return { accepted: false, blockReason: 'busy' };
     lastAutoRelaunchBlockReason = null;
     autoRelaunchInProgress = true;
     log.info('auto relaunch conditions met (%s), applying update v%s', reason, readyVersion ?? '<unknown>');
-    if (policy === 'idle') {
-      void executeRelaunch(theme, { deferIfSubagentActive: true });
-    } else {
-      void executeRelaunch(theme);
-    }
+    void executeRelaunch(theme, { autoPolicy: policy });
     return { accepted: true };
   } finally {
     autoRelaunchDecisionDepth = Math.max(0, autoRelaunchDecisionDepth - 1);
@@ -586,6 +595,7 @@ async function runScheduledRelaunch(): Promise<void> {
   scheduledRelaunchPromptKey = startedKey;
   try {
     log.info('scheduled relaunch countdown started for update v%s', readyVersion ?? '<unknown>');
+    const countdownStartedAtMs = Date.now();
     const outcome = await promptScheduledRelaunch({
       window: getScheduledRelaunchPromptWindow(),
       countdownMs: SCHEDULED_RELAUNCH_COUNTDOWN_MS,
@@ -593,6 +603,10 @@ async function runScheduledRelaunch(): Promise<void> {
     });
     if (outcome === 'skip-today' || outcome === 'aborted') {
       log.info('scheduled relaunch not applied today (%s)', outcome);
+      return;
+    }
+    if (outcome === 'countdown-elapsed' && sleptDuringScheduledRelaunchCountdown(countdownStartedAtMs, Date.now())) {
+      log.info('scheduled relaunch not applied today — the computer slept during the countdown');
       return;
     }
     if (currentScheduledRelaunchKey() !== startedKey) {
@@ -617,7 +631,7 @@ function evaluateScheduledRelaunch(nowMs = Date.now()): void {
   if (step.arm && step.arm.dueAtMs !== previousArm?.dueAtMs) {
     log.info('scheduled relaunch armed for %s', new Date(step.arm.dueAtMs).toString());
   }
-  if (step.decision === 'missed') {
+  if (step.decision === 'missed' || (step.decision === 'fire' && holdScheduledRelaunchForSleep('due'))) {
     log.info('scheduled relaunch time passed while the computer was asleep or Cindy was not checking; waiting for the next selected day');
   } else if (step.decision === 'fire') {
     void runScheduledRelaunch();
@@ -1107,6 +1121,8 @@ export function isVersionlessAppVersion(version: string): boolean {
   return version === '0.0.0' || version.startsWith('0.0.0-');
 }
 
+let lastMacOffer: string | null = null;
+
 async function doCheckForUpdate(manifestOverride?: Manifest | null): Promise<CheckForUpdateResult> {
   if (isCindyPersonalRuntime()) return 'idle';
   log.info('checkForUpdate() called, currentStatus=%s', currentStatus);
@@ -1185,6 +1201,22 @@ async function doCheckForUpdate(manifestOverride?: Manifest | null): Promise<Che
     return 'idle';
   }
 
+  if (process.platform === 'darwin') {
+    const installer = manifest.app.installer;
+    if (!installer) return 'manifest_failed';
+    currentStatus = 'idle';
+    if (lastMacOffer !== installer.file) {
+      lastMacOffer = installer.file;
+      void dialog.showMessageBox({
+        type: 'info', title: 'Cindy 手绘版', message: `手绘版 ${latestVersion} 已发布`,
+        detail: '打开下载好的 DMG，退出手绘版，然后把新版拖入“应用程序”替换旧版。',
+        buttons: ['下载手绘版 DMG', '稍后'], cancelId: 1, defaultId: 0,
+      }).then(({ response }) => response === 0 ? shell.openExternal(`${handdrawnAssetsBase}/${installer.file}`) : undefined)
+        .catch(error => log.warn('Handdrawn update prompt failed', error));
+    }
+    return 'manual_download';
+  }
+
   const asset = resolveUpdateAsset(manifest);
   if (!asset) {
     log.info(process.platform === 'linux' ? 'No installer in Linux manifest' : 'No hotfix in manifest');
@@ -1203,7 +1235,7 @@ async function doCheckForUpdate(manifestOverride?: Manifest | null): Promise<Che
 
   log.info('Update available: %s → %s (wasReady=%s)', currentVersion, latestVersion, wasReady);
 
-  const downloadUrl = `${getBaseUrl()}/${asset.file}`;
+  const downloadUrl = `${handdrawnAssetsBase}/${asset.file}`;
   const fileName = path.basename(asset.file);
   const destPath = path.join(getUpdatesDir(), fileName);
 
@@ -1507,6 +1539,7 @@ function executeUpdateWindows(zipPath: string, theme: 'light' | 'dark'): void {
 function forceQuit(): void {
   log.info('forceQuit() — destroying windows and exiting');
   noteExpectedExit('update-relaunch');
+  freezeSessionActiveTurnMarkers();
   disposeAndroidAdb();
   requestStopAllPiSubagentRunsSync(path.join(app.getPath('userData'), 'pi-agent-home'), {
     hostPid: process.pid,
@@ -1763,7 +1796,7 @@ function executeUpdateLinux(debPath: string, installation: LinuxUserInstallation
 
 interface RelaunchOptions {
   shouldProceed?: () => boolean;
-  deferIfSubagentActive?: boolean;
+  autoPolicy?: AutoRelaunchPolicy;
 }
 
 async function executeRelaunch(theme: 'light' | 'dark', options?: RelaunchOptions): Promise<void> {
@@ -1792,6 +1825,7 @@ async function executeRelaunchUnguarded(
   theme: 'light' | 'dark',
   options?: RelaunchOptions,
 ): Promise<void> {
+  if (process.platform === 'darwin') return;
   if (isRelaunching) {
     log.info('executeRelaunch() skipped — already in progress');
     return;
@@ -1879,7 +1913,7 @@ async function executeRelaunchUnguarded(
   }
 
   const subagentGate = await reclaimSubagentRunnersForRelaunch({
-    deferIfActive: options?.deferIfSubagentActive,
+    deferIfActive: options?.autoPolicy === 'idle',
   });
   if (subagentGate === 'deferred') {
     log.info(
@@ -1900,7 +1934,11 @@ async function executeRelaunchUnguarded(
     return;
   }
 
-  if (options?.shouldProceed && !options.shouldProceed()) {
+  const autoPolicy = options?.autoPolicy;
+  const sleepHeld = autoPolicy === 'scheduled'
+    ? holdScheduledRelaunchForSleep('apply')
+    : autoPolicy !== undefined && isSleepWorkHeld();
+  if (sleepHeld || (options?.shouldProceed && !options.shouldProceed())) {
     log.info('executeRelaunch() cancelled by caller condition; patch remains staged');
     isRelaunching = false;
     autoRelaunchInProgress = false;
@@ -1925,10 +1963,6 @@ async function executeRelaunchUnguarded(
   switch (process.platform) {
     case 'win32':
       executeUpdateWindows(readyFilePath, theme);
-      break;
-    case 'darwin':
-      incrementApplyAttempts();
-      executeUpdateMacOS(readyFilePath);
       break;
     case 'linux':
       executeUpdateLinux(readyFilePath, linuxInstallation);
@@ -2002,7 +2036,7 @@ export async function checkAppUpdateForAgent(): Promise<{
   if (relation === 'invalid') return {
     status: 'manifest_failed', currentVersion, reason: '当前渠道的更新版本信息无效。',
   };
-  if (relation === 'newer' && resolveUpdateAsset(manifest)) {
+  if (relation === 'newer' && (process.platform === 'darwin' ? manifest.app.installer : resolveUpdateAsset(manifest))) {
     return { status: 'available', currentVersion, targetVersion: manifest.app.version };
   }
   return {
@@ -2384,12 +2418,14 @@ export function initUpdateService({
     if (currentStatus === 'downloading') return { result: 'downloading' };
     if (currentStatus === 'superseding') return { result: 'downloading' };
     if (currentStatus === 'ready')       return { result: 'ready' };
+    lastMacOffer = null;
     const result = await checkForUpdate();
     return { result };
   });
 
   ipcMain.handle('update-check-startup', async () => {
     log.info('update-check-startup called');
+    if (process.platform === 'darwin') return { hasUpdate: false, action: 'none' as const };
     startupUpdateCheckInProgress = true;
     try {
       if (isDev() || isCindyPersonalRuntime()) {
@@ -2547,30 +2583,8 @@ export function initUpdateService({
 export async function enableUncustomizedBetaChannel(
   shouldWrite: () => boolean = () => true,
 ): Promise<boolean> {
-  if (!supportsBetaUpdateChannel(process.platform, process.arch)) return false;
-  const wasBeta = readUpdateChannelSettings().enableBeta;
-  if (!wasBeta) {
-    holdStagedPatchForPendingChannelChange();
-  }
-  try {
-    const wrote = await tryEnableUncustomizedBetaAtomic(shouldWrite);
-    if (wrote && !wasBeta) {
-      observedEnableBeta = true;
-      commitPendingChannelChange();
-      clearStagedPatch();
-      broadcastChannelSettings();
-      return wrote;
-    }
-    if (!wasBeta) {
-      abandonPendingChannelChangeHold();
-    }
-    return wrote;
-  } catch (err) {
-    if (!wasBeta) {
-      abandonPendingChannelChangeHold();
-    }
-    throw err;
-  }
+  void shouldWrite;
+  return false;
 }
 
 export function stopUpdateService(): void {

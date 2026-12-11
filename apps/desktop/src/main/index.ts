@@ -24,6 +24,10 @@ import { initializeInstanceConfig } from './instance-runtime/config.js';
 import { isUnusedProfileDir, seedNewProfileDeviceLinkSettings } from './device-link/newProfileDefaults.js';
 
 const instanceConfig = initializeInstanceConfig();
+if (app.isPackaged && !instanceConfig && !process.env.XDT_DEVICE_ID_OVERRIDE) {
+  ensureSystemBinPathForMachineId();
+  process.env.XDT_DEVICE_ID_OVERRIDE = ('dev-peach-release-' + machineIdSync()).slice(0, 64);
+}
 if (instanceConfig) {
   app.commandLine.appendSwitch('disable-dev-shm-usage');
   app.setPath('userData', instanceConfig.userDataDir);

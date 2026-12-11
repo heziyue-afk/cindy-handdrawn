@@ -54,7 +54,7 @@ export function resolveEffectiveEnableBeta(
 ): boolean {
   return state.customizedKeys.includes('enableBeta')
     ? state.value.enableBeta
-    : state.value.orgDefaultEnableBeta;
+    : false;
 }
 
 function resolveEffectiveSettings(
