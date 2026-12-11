@@ -36,7 +36,9 @@ if (target === 'darwin-arm64') {
   const get = key => execFileSync('/usr/libexec/PlistBuddy',['-c','Print :' + key,plist],{encoding:'utf8'}).trim();
   assert.equal(get('CFBundleIdentifier'), 'app.cindy.handdrawn.cn');
   assert.equal(get('CFBundleShortVersionString'), version);
-  execFileSync('lipo',['-verify_arch','arm64',path.join(bundle,'Contents/MacOS',get('CFBundleExecutable'))]);
+  assert.equal(get('CFBundleExecutable'), index.appName);
+  const { verifyMacAppArch } = await import('../../apps/desktop/scripts/ci/lib.mjs');
+  verifyMacAppArch(bundle, 'arm64');
   execFileSync('codesign',['--verify','--deep','--strict',bundle]);
   const name = prefix + '.dmg';
   const stage = path.join(RUNNER_TEMP, 'handdrawn-dmg');
