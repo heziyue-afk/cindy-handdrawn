@@ -9,6 +9,11 @@ on:
         type: choice
         options: [stable, beta]
         default: stable
+      mac_runner:
+        description: Apple Silicon runner image
+        type: choice
+        options: [macos-15, macos-latest]
+        default: macos-15
 permissions:
   contents: read
 concurrency:
@@ -46,7 +51,7 @@ jobs:
       matrix:
         include:
           - target: darwin-arm64
-            runner: macos-15
+            runner: ${{ inputs.mac_runner || 'macos-15' }}
           - target: win32-x64
             runner: windows-2025
     runs-on: ${{ matrix.runner }}
