@@ -16,6 +16,6 @@ export function resolveRegionUserDataDirName(input: {
 }): string | null {
   if (hasExplicitUserDataDir(input.argv)) return null;
   const dirName = brandUserDataDirName(input.region);
-  if (dirName === BRAND_IDENTITY.userDataDirName) return null;
+  if (!input.isPackaged && dirName === BRAND_IDENTITY.userDataDirName) return null;
   return dirName;
 }

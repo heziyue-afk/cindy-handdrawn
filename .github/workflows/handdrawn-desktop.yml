@@ -1,0 +1,135 @@
+name: Handdrawn Desktop
+on:
+  schedule:
+    - cron: '17 */4 * * *'
+  workflow_dispatch:
+    inputs:
+      channel:
+        description: Official release channel
+        type: choice
+        options: [stable, beta]
+        default: stable
+permissions:
+  contents: read
+concurrency:
+  group: handdrawn-desktop-${{ inputs.channel || 'stable' }}
+  cancel-in-progress: false
+env:
+  GH_REPO: heziyue-afk/cindy-handdrawn
+  RELEASE_CHANNEL: ${{ inputs.channel || 'stable' }}
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+jobs:
+  plan:
+    if: github.repository == 'heziyue-afk/cindy-handdrawn' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    outputs:
+      build: ${{ steps.plan.outputs.build }}
+      sha: ${{ steps.plan.outputs.sha }}
+      version: ${{ steps.plan.outputs.version }}
+      tag: ${{ steps.plan.outputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+      - id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/handdrawn/desktop-release-plan.mjs
+  build:
+    needs: plan
+    if: needs.plan.outputs.build == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: darwin-arm64
+            runner: macos-15
+          - target: win32-x64
+            runner: windows-2025
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 100
+    env:
+      XDT_SKIP_AGENT_BIN_INSTALL: '1'
+      DESKTOP_TARGET: ${{ matrix.target }}
+      DESKTOP_REGION: cn
+      DESKTOP_VERSION: ${{ needs.plan.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ needs.plan.outputs.sha }}
+          lfs: true
+          persist-credentials: false
+      - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86
+        with:
+          run_install: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version-file: .nvmrc
+      - if: runner.os == 'Windows'
+        run: rustup toolchain install stable --profile minimal
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter desktop package:ci build
+        env:
+          NODE_OPTIONS: ${{ runner.os == 'Windows' && '--max-old-space-size=12288' || '' }}
+      - run: pnpm --filter desktop package:ci verify
+      - run: node apps/desktop/scripts/smoke-packaged.mjs --app-name=CindyHanddrawn
+      - run: node scripts/handdrawn/desktop-release-assets.mjs
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: handdrawn-${{ matrix.target }}
+          path: ${{ runner.temp }}/handdrawn-assets/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
+  release:
+    needs: [plan, build]
+    if: always() && needs.plan.result == 'success' && (needs.build.result == 'success' || needs.plan.outputs.build == 'false')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ needs.plan.outputs.tag }}
+      BUILD_SHA: ${{ needs.plan.outputs.sha }}
+      DESKTOP_VERSION: ${{ needs.plan.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        if: needs.plan.outputs.build == 'true'
+        with:
+          pattern: handdrawn-*
+          path: dist
+          merge-multiple: true
+      - name: Publish verified installers and channel metadata
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          if [[ -n "$BUILD_SHA" ]]; then
+            git fetch origin "$BUILD_SHA"
+            if ! gh release view "$TAG" >/dev/null 2>&1; then
+              flag=()
+              if [[ "$RELEASE_CHANNEL" == beta ]]; then flag+=(--prerelease); fi
+              gh release create "$TAG" --draft --target "$BUILD_SHA" --title "Cindy 手绘版 $DESKTOP_VERSION ($RELEASE_CHANNEL)" --notes "Windows x64 和 macOS Apple Silicon 手绘版。Mac 请打开 DMG，将应用拖入 Applications；后续新版由手绘版提示下载。" "${flag[@]}"
+            fi
+            gh release upload "$TAG" dist/* --clobber
+            gh release edit "$TAG" --draft=false --latest=false
+            git push origin "$BUILD_SHA:refs/heads/desktop-built-$RELEASE_CHANNEL"
+          else
+            gh release download "$TAG" -p '*manifest*.json' -D dist
+          fi
+          for file in dist/*manifest*.json; do
+            jq -er '[.app.installer, .app.hotfix] | map(select(. != null))[] | .file' "$file" | while read -r asset; do
+              curl --fail --silent --show-error --head --location "https://github.com/$GH_REPO/releases/download/$asset" >/dev/null
+            done
+            name=$(basename "$file")
+            url="https://github.com/$GH_REPO/releases/download/handdrawn-feed/$name"
+            if ! curl -fsSL "$url" | cmp -s "$file" -; then
+              gh release upload handdrawn-feed "$file" --clobber
+            fi
+            curl --retry 4 --retry-all-errors -fsSL "$url?run=$GITHUB_RUN_ID" | cmp "$file" -
+          done

@@ -1525,6 +1525,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   },
 
   modelGroups: {
+    importHanddrawnRoutes: (): Promise<number | null> => ipcRenderer.invoke('handdrawn-routes:choose'),
     commit: (decisionId: string): Promise<boolean> => ipcRenderer.invoke('model-groups:commit', decisionId),
     get: (options?: import('../shared/modelGroups').ModelGroupGetOptions): Promise<import('../shared/modelGroups').ModelGroupsConfig> =>
       options ? ipcRenderer.invoke('model-groups:get', options) : ipcRenderer.invoke('model-groups:get'),

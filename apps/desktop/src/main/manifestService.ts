@@ -9,7 +9,6 @@ import { createLogger } from './logger';
 import { getClientEndpoint } from './clientEndpointsService';
 import { isBetaChannelEnabled } from './updateChannelStore';
 import { compareAppUpdateVersions, parseAppUpdateVersion } from './updateVersionPolicy';
-import { isRunningUnderArm64Translation } from './arm64Translation';
 
 const log = createLogger('manifestService');
 

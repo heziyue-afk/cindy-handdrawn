@@ -55,7 +55,6 @@ import {
   isEnableBetaUserCustomized,
   readUpdateChannelSettings,
   resetUpdateChannelSettings,
-  tryEnableUncustomizedBetaAtomic,
   writeEnableBeta,
 } from './updateChannelStore';
 import {
@@ -1965,10 +1964,6 @@ async function executeRelaunchUnguarded(
     case 'win32':
       executeUpdateWindows(readyFilePath, theme);
       break;
-    case 'darwin':
-      incrementApplyAttempts();
-      executeUpdateMacOS(readyFilePath);
-      break;
     case 'linux':
       executeUpdateLinux(readyFilePath, linuxInstallation);
       break;
@@ -2588,30 +2583,8 @@ export function initUpdateService({
 export async function enableUncustomizedBetaChannel(
   shouldWrite: () => boolean = () => true,
 ): Promise<boolean> {
-  if (!supportsBetaUpdateChannel(process.platform, process.arch)) return false;
-  const wasBeta = readUpdateChannelSettings().enableBeta;
-  if (!wasBeta) {
-    holdStagedPatchForPendingChannelChange();
-  }
-  try {
-    const wrote = await tryEnableUncustomizedBetaAtomic(shouldWrite);
-    if (wrote && !wasBeta) {
-      observedEnableBeta = true;
-      commitPendingChannelChange();
-      clearStagedPatch();
-      broadcastChannelSettings();
-      return wrote;
-    }
-    if (!wasBeta) {
-      abandonPendingChannelChangeHold();
-    }
-    return wrote;
-  } catch (err) {
-    if (!wasBeta) {
-      abandonPendingChannelChangeHold();
-    }
-    throw err;
-  }
+  void shouldWrite;
+  return false;
 }
 
 export function stopUpdateService(): void {

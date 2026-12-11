@@ -1,4 +1,5 @@
 import { and, asc, eq } from 'drizzle-orm';
+import { chooseHanddrawnRoutes, registerHanddrawnRouteImport } from './handdrawnImport';
 import { ipcMain } from 'electron';
 
 import { MODEL_GROUPS_IPC, type ModelGroupApplySwitchOfferResult, type ModelGroupSwitchOffer } from '../../shared/modelGroups.js';
@@ -115,6 +116,11 @@ export const desktopModelGroupHandlers = createModelGroupHandlers({
 });
 
 export function registerModelGroupsIpc(): void {
+  registerHanddrawnRouteImport();
+  ipcMain.handle('handdrawn-routes:choose', event => {
+    assertTrustedAppRendererEvent(event);
+    return chooseHanddrawnRoutes();
+  });
   void desktopModelGroupRuntime.refreshAutoModelGroupRoutes();
   setTimeout(() => warmDesktopAutoUsageProfile(), 1_500).unref();
   ipcMain.handle(MODEL_GROUPS_IPC.GET, (event, rawOptions?: unknown) =>

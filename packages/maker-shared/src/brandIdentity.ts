@@ -48,7 +48,7 @@ export const BRAND_IDENTITY: BrandIdentity = Object.freeze({
   }),
   primaryScheme: 'cindy-handdrawn',
   legacySchemes: Object.freeze([]),
-  userDataDirName: 'Cindy',
+  userDataDirName: 'CindyHanddrawn',
   userDataDirNameByRegion: Object.freeze({
     cn: 'CindyHanddrawn',
     global: 'CindyHanddrawnGlobal',

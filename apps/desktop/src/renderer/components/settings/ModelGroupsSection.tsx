@@ -24,6 +24,7 @@ import {
 } from '@/components/ui/settings-rows';
 import { Switch } from '@/components/ui/switch';
 import {
+  refreshModelGroups,
   saveModelGroups,
   useModelGroupCandidateNames,
   useModelGroups,
@@ -972,11 +973,23 @@ function ModelGroupsSectionBody({ scrollRef, focusProvider, focusRoute, focusBud
         description={t('modelGroups.routesDescription')}
         caption={t('modelGroups.settings.scopeNote')}
         action={
+          <div className="flex items-center gap-2">
+          <Button variant="secondary" size="md" disabled={!loaded} onClick={async () => {
+            try {
+              const count = await window.electronAPI.modelGroups.importHanddrawnRoutes();
+              if (count === null) return;
+              await refreshModelGroups();
+              toast.success(`已导入 ${count} 条新路由`);
+            } catch (error) {
+              toast.error(error instanceof Error ? error.message : '导入路由失败');
+            }
+          }}>导入路由</Button>
           <Button variant="secondary" size="md" onClick={() => void addRoute()} disabled={!loaded || userRoutes.length >= MODEL_GROUP_LIMITS.routes}
             data-settings-search-action="Creates a route and opens it">
             <Plus size={14} aria-hidden />
             {t('modelGroups.settings.newRoute')}
           </Button>
+          </div>
         }
       >
         <div className="flex flex-col gap-4">
