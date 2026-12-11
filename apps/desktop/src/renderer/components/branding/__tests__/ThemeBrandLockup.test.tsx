@@ -108,7 +108,7 @@ describe('ThemeBrandLockup', () => {
     const view = render(<ThemeBrandLockup theme={theme} testId="brand" />);
     const logo = view.getByTestId('brand-logo');
     expect(logo.querySelector('img')).toBeNull();
-    expect(logo.querySelector('svg[role="img"]')?.getAttribute('aria-label')).toBe('Cindy');
+    expect(logo.querySelector('svg[role="img"]')?.getAttribute('aria-label')).toBe('Cindy 手绘版');
     expect(logo.querySelectorAll('path')).toHaveLength(2);
     expect(logo.querySelector('mask')).toBeNull();
   });

@@ -1,3 +1,4 @@
+import { BRAND_NAME } from '@cindy/maker-shared/branding';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { execFileSync } from 'node:child_process';
@@ -25,7 +26,10 @@ export function stageMacPermissionLocales(resourcesPath: string): void {
         copies.set(tag, permissionCopy[key as keyof typeof permissionCopy]);
       }
     }
-    for (const [locale, copy] of copies) {
+    for (const [locale, permissionStrings] of copies) {
+      const copy = target === resourcesPath
+        ? { ...permissionStrings, CFBundleName: BRAND_NAME, CFBundleDisplayName: BRAND_NAME }
+        : permissionStrings;
       const dir = path.join(target, `${locale}.lproj`);
       fs.mkdirSync(dir, { recursive: true });
       const file = path.join(dir, 'InfoPlist.strings');

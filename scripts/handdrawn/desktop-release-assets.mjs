@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import path from 'node:path';
+import { extractFile, listPackage } from '@electron/asar';
 import { copyFile, mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { createReadStream } from 'node:fs';
 import { createHash } from 'node:crypto';
@@ -37,6 +38,23 @@ if (target === 'darwin-arm64') {
   assert.equal(get('CFBundleIdentifier'), 'app.cindy.handdrawn.cn');
   assert.equal(get('CFBundleShortVersionString'), version);
   assert.equal(get('CFBundleExecutable'), index.appName);
+  for (const key of ['CFBundleName', 'CFBundleDisplayName']) assert.equal(get(key), 'Cindy 手绘版');
+  const resources = path.join(bundle, 'Contents/Resources');
+  const archive = path.join(resources, 'app.asar');
+  const entries = listPackage(archive).map(entry => entry.replace(/^[/\\]+/, '').replaceAll('\\','/'));
+  const renderer = entries.find(entry => entry.endsWith('/renderer/main_window/index.html'));
+  assert.ok(renderer && extractFile(archive, renderer).toString().includes('<title>Cindy 手绘版</title>'));
+  for (const art of ['cindy-portrait', 'cindy-portrait-cutout', 'sign-light', 'sign-dark', 'sign-light-write', 'sign-dark-write']) {
+    const ext = art.startsWith('sign-') ? 'svg' : 'png';
+    const source = await readFile(`apps/desktop/src/renderer/assets/handdrawn/${art}.${ext}`);
+    assert.ok(entries.some(entry => path.basename(entry).startsWith(art + '-') && entry.endsWith('.' + ext)
+      && extractFile(archive, entry).equals(source)), `Missing Windows artwork in packaged renderer: ${art}`);
+  }
+  const iconFile = get('CFBundleIconFile').replace(/(?:\.icns)?$/, '.icns');
+  assert.ok((await readFile(path.join(resources, iconFile))).equals(await readFile('apps/desktop/resources/icon.icns')));
+  for (const file of ['handdrawn-status.png', 'handdrawn-status-controlled.png', 'handdrawn-status-dark.png', 'handdrawn-status-dark-controlled.png', 'wordmark-light.png', 'wordmark-dark.png']) {
+    assert.ok((await readFile(path.join(resources, 'tools/menubar', file))).equals(await readFile('apps/desktop/native/menubar/' + file)));
+  }
   const { verifyMacAppArch } = await import('../../apps/desktop/scripts/ci/lib.mjs');
   verifyMacAppArch(bundle, 'arm64');
   execFileSync('codesign',['--verify','--deep','--strict',bundle]);

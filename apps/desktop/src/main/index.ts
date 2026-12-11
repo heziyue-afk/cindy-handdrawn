@@ -66,6 +66,7 @@ const regionUserDataDirName = resolveRegionUserDataDirName({
 if (regionUserDataDirName && !instanceConfig) {
   app.setPath('userData', path.join(app.getPath('appData'), regionUserDataDirName));
 }
+if (app.isPackaged && !instanceConfig) app.setName(BRAND_IDENTITY.displayName);
 const unusedProfileDirAtLaunch = !instanceConfig && isUnusedProfileDir(app.getPath('userData'), [
   ...Object.values(BRAND_IDENTITY.userDataDirNameByRegion),
   ...BRAND_IDENTITY.legacyUserDataDirNames,
