@@ -5,10 +5,10 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { dataOwnerStorageKey, ownerScopedPath } from '../../dataOwnerPath';
 
 const fixture = vi.hoisted(() => ({
-  root: '', owner: 'example-owner', generation: 1, choose: vi.fn(), stable: () => {},
+  root: '', appData: '', owner: 'example-owner', generation: 1, choose: vi.fn(), stable: () => {},
 }));
 vi.mock('electron', () => ({
-  app: {isPackaged:true, getPath:(name:string) => name === 'appData' ? fixture.root : path.join(fixture.root,'CindyHanddrawn')},
+  app: {isPackaged:true, getPath:(name:string) => name === 'appData' ? fixture.appData : path.join(fixture.root,'CindyHanddrawn')},
   dialog: {showOpenDialog: fixture.choose},
 }));
 vi.mock('../../logger', () => ({createLogger: () => ({warn:vi.fn()})}));
@@ -28,7 +28,11 @@ function setup() {
   fixture.root = fs.mkdtempSync(path.join(os.tmpdir(),'handdrawn-routes-'));
   fixture.owner = 'example-owner';
   fixture.generation++;
-  const source = ownerScopedPath(path.join(fixture.root,'Cindy'),fixture.owner,'model-groups.json');
+  const realAppData = path.join(fixture.root, 'profile');
+  fs.mkdirSync(realAppData);
+  fixture.appData = path.join(fixture.root, 'profile-alias');
+  fs.symlinkSync(realAppData, fixture.appData, process.platform === 'win32' ? 'junction' : 'dir');
+  const source = ownerScopedPath(path.join(realAppData,'Cindy'),fixture.owner,'model-groups.json');
   fs.mkdirSync(path.dirname(source),{recursive:true});
   fs.writeFileSync(source,JSON.stringify(config));
   return source;

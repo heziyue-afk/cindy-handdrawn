@@ -1,5 +1,5 @@
 import { app, dialog } from 'electron';
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, realpathSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { getActiveAppSession, isAppSessionBoundaryPending, onAppSessionStable } from '../appSessionState';
 import { dataOwnerStorageKey, ownerScopedPath } from '../dataOwnerPath';
@@ -26,10 +26,11 @@ function importOfficial() {
   const dest = ownerScopedPath(app.getPath('userData'), dataOwnerId);
   const marker = path.join(dest, '.handdrawn-route-import-v1');
   if (existsSync(marker)) return;
-  const official = path.join(app.getPath('appData'), 'Cindy');
+  // macOS can expose the profile through a path alias (e.g. /var -> /private/var).
+  const official = path.join(realpathSync(app.getPath('appData')), 'Cindy');
   const file = ownerScopedPath(official, dataOwnerId, 'model-groups.json');
   if (!existsSync(file)) return;
-  const bytes = readBoundedFileNoFollowSync(file, 2 * 1024 * 1024, { containWithin: official });
+  const bytes = readBoundedFileNoFollowSync(file, 2 * 1024 * 1024, { containWithin: ownerScopedPath(official, dataOwnerId) });
   if (!bytes) return;
   mergeRoutes(readStoredModelGroupsConfig(), JSON.parse(bytes.toString('utf8')));
   mkdirSync(dest, {recursive:true});
