@@ -79,7 +79,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Test separate profiles and release feeds
         working-directory: apps/desktop
-        run: pnpm exec vitest run src/main/__tests__/handdrawnRelease.test.ts src/main/model-groups/__tests__/handdrawnImport.test.ts src/renderer/components/login/__tests__/LoginBrandStage.orgSplash.test.tsx src/renderer/components/branding/__tests__/ThemeBrandLockup.test.tsx
+        run: pnpm exec vitest run src/main/__tests__/handdrawnRelease.test.ts src/main/model-groups/__tests__/handdrawnImport.test.ts src/renderer/components/login/__tests__/LoginBrandStage.orgSplash.test.tsx src/renderer/components/branding/__tests__/ThemeBrandLockup.test.tsx src/main/__tests__/windowsIconAssets.test.ts scripts/dock-icon-assets.test.mjs
       - if: runner.os == 'macOS'
         run: node apps/desktop/native/menubar/test.mjs
       - run: pnpm --filter desktop package:ci build

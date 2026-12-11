@@ -51,7 +51,10 @@ if (target === 'darwin-arm64') {
       && extractFile(archive, entry).equals(source)), `Missing Windows artwork in packaged renderer: ${art}`);
   }
   const iconFile = get('CFBundleIconFile').replace(/(?:\.icns)?$/, '.icns');
-  assert.ok((await readFile(path.join(resources, iconFile))).equals(await readFile('apps/desktop/resources/icon.icns')));
+  const appIcon = await readFile(path.join(resources, iconFile));
+  assert.ok(appIcon.equals(await readFile('apps/desktop/resources/icon.icns')), 'Finder app icon');
+  assert.ok((await readFile(path.join(resources, 'icon-dock.png'))).equals(
+    await readFile('apps/desktop/resources/icon-dock.png')), 'Dock icon');
   for (const file of ['handdrawn-status.png', 'handdrawn-status-controlled.png', 'handdrawn-status-dark.png', 'handdrawn-status-dark-controlled.png', 'wordmark-light.png', 'wordmark-dark.png']) {
     assert.ok((await readFile(path.join(resources, 'tools/menubar', file))).equals(await readFile('apps/desktop/native/menubar/' + file)));
   }
@@ -63,8 +66,34 @@ if (target === 'darwin-arm64') {
   await mkdir(stage);
   execFileSync('ditto',[bundle,path.join(stage,'CindyHanddrawn.app')]);
   execFileSync('ln',['-s','/Applications',path.join(stage,'Applications')]);
-  execFileSync('hdiutil',['create','-volname','CindyHanddrawn','-srcfolder',stage,'-format','UDZO',path.join(dir,name)]);
-  execFileSync('hdiutil',['verify',path.join(dir,name)]);
+  const scratchImage = path.join(RUNNER_TEMP, 'handdrawn-volume.dmg');
+  const mount = path.join(RUNNER_TEMP, 'handdrawn-mount');
+  const dmg = path.join(dir, name);
+  await writeFile(path.join(stage, '.VolumeIcon.icns'), appIcon);
+  execFileSync('hdiutil', ['create', '-volname', 'Cindy 手绘版', '-fs', 'HFS+', '-srcfolder', stage,
+    '-format', 'UDRW', scratchImage]);
+  async function attach(image, mode) {
+    await mkdir(mount, { recursive: true });
+    execFileSync('hdiutil', ['attach', mode, '-nobrowse', '-noautoopen', '-mountpoint', mount, image]);
+  }
+  const detach = () => execFileSync('hdiutil', ['detach', mount]);
+  await attach(scratchImage, '-readwrite');
+  try {
+    execFileSync('xcrun', ['SetFile', '-a', 'C', mount]);
+  } finally {
+    detach();
+  }
+  execFileSync('hdiutil', ['convert', scratchImage, '-format', 'UDZO', '-o', dmg]);
+  execFileSync('hdiutil', ['verify', dmg]);
+  await attach(dmg, '-readonly');
+  try {
+    assert.equal(execFileSync('xcrun', ['GetFileInfo', '-aC', mount], { encoding: 'utf8' }).trim(), '1');
+    assert.ok((await readFile(path.join(mount, '.VolumeIcon.icns'))).equals(appIcon), 'Finder volume icon');
+    assert.ok((await readFile(path.join(mount, 'CindyHanddrawn.app/Contents/Resources', iconFile)))
+      .equals(appIcon), 'application icon on the released DMG');
+  } finally {
+    detach();
+  }
   app.installer = await describe(name);
 } else {
   assert.equal(target,'win32-x64');
