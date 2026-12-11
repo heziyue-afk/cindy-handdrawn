@@ -396,7 +396,8 @@ function applyMacPackagedDisplayName(buildPath: string, platform: string): void 
       throw new Error(`[forge:postPackage] Info.plist missing at ${plistPath}`);
     }
     const displayName = BRAND_IDENTITY.displayName;
-    for (const key of ['CFBundleName', 'CFBundleDisplayName']) {
+    // Electron derives the native Helper executable name from the unlocalized CFBundleName.
+    for (const [key, value] of Object.entries({ CFBundleName: CINDY_EXE, CFBundleDisplayName: displayName })) {
       const plutil = '/usr/bin/plutil';
       const keyType = spawnSync(plutil, ['-type', key, '--', plistPath], { encoding: 'utf8' });
       if (keyType.status !== 0 && keyType.status !== 1) {
@@ -404,7 +405,7 @@ function applyMacPackagedDisplayName(buildPath: string, platform: string): void 
         throw new Error(`[forge:postPackage] plutil could not check ${key} in ${plistPath}: ${detail}`);
       }
       const operation = keyType.status === 0 ? '-replace' : '-insert';
-      const result = spawnSync(plutil, [operation, key, '-string', displayName, '--', plistPath], {
+      const result = spawnSync(plutil, [operation, key, '-string', value, '--', plistPath], {
         encoding: 'utf8',
       });
       if (result.status !== 0) {
