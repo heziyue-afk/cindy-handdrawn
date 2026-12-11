@@ -59,6 +59,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: ${{ needs.plan.outputs.sha }}
+          fetch-depth: 0
           lfs: true
           persist-credentials: false
       - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86
@@ -70,6 +71,9 @@ jobs:
       - if: runner.os == 'Windows'
         run: rustup toolchain install stable --profile minimal
       - run: pnpm install --frozen-lockfile
+      - name: Test separate profiles and release feeds
+        working-directory: apps/desktop
+        run: pnpm exec vitest run src/main/__tests__/handdrawnRelease.test.ts src/main/model-groups/__tests__/handdrawnImport.test.ts
       - run: pnpm --filter desktop package:ci build
         env:
           NODE_OPTIONS: ${{ runner.os == 'Windows' && '--max-old-space-size=12288' || '' }}
