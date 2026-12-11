@@ -37,6 +37,7 @@ import { hostSetupPluginEnable } from './setup-migration/apply.js';
 import { registerSetupMigration, type RegisterSetupMigrationOptions } from './setup-migration/register';
 import { registerLoginItemIpc } from './login-item-ipc.js';
 import { registerMenubarIpc } from './menubar/ipc.js';
+import { prepareHanddrawnTheme } from './local-themes/handdrawnTheme.js';
 import { initMenubarDeviceIconPrefs } from './menubar/deviceIconsIpc.js';
 import { initMenubarService, stopMenubarService } from './menubar/service.js';
 import { WindowsQuotaPanel } from './quota-overview/windowsPanel.js';
@@ -10120,6 +10121,13 @@ function cleanupLegacyDevShortcut(): Promise<void> {
 }
 
 app.on('ready', async () => {
+  if (app.isPackaged) {
+    try {
+      await prepareHanddrawnTheme();
+    } catch (error) {
+      createLogger('handdrawn-theme').warn('Could not prepare handdrawn theme', error);
+    }
+  }
 
   const smoke = parseSmokeArgs();
   if (smoke.enabled) {

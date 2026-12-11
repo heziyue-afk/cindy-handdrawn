@@ -1,6 +1,7 @@
 import { holdSleepDecision, isSleepWorkHeld } from './sleepAware.js';
-import { app, BrowserWindow, ipcMain, powerMonitor } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, powerMonitor, shell } from 'electron';
 import path from 'node:path';
+import { handdrawnAssetsBase } from './handdrawnRelease';
 import fs from 'node:fs';
 import { spawn } from 'node:child_process';
 import { isCindyPersonalRuntime } from './cindy-make/versionRuntimeIdentity.js';
@@ -19,7 +20,6 @@ import {
   fetchAppUpdateManifest,
   fetchManifest,
   getAppUpdateTargetArch,
-  getBaseUrl,
   isDev,
   probeBetaManifest,
   clearCachedManifest,
@@ -1122,6 +1122,8 @@ export function isVersionlessAppVersion(version: string): boolean {
   return version === '0.0.0' || version.startsWith('0.0.0-');
 }
 
+let lastMacOffer: string | null = null;
+
 async function doCheckForUpdate(manifestOverride?: Manifest | null): Promise<CheckForUpdateResult> {
   if (isCindyPersonalRuntime()) return 'idle';
   log.info('checkForUpdate() called, currentStatus=%s', currentStatus);
@@ -1200,6 +1202,22 @@ async function doCheckForUpdate(manifestOverride?: Manifest | null): Promise<Che
     return 'idle';
   }
 
+  if (process.platform === 'darwin') {
+    const installer = manifest.app.installer;
+    if (!installer) return 'manifest_failed';
+    currentStatus = 'idle';
+    if (lastMacOffer !== installer.file) {
+      lastMacOffer = installer.file;
+      void dialog.showMessageBox({
+        type: 'info', title: 'Cindy 手绘版', message: `手绘版 ${latestVersion} 已发布`,
+        detail: '打开下载好的 DMG，退出手绘版，然后把新版拖入“应用程序”替换旧版。',
+        buttons: ['下载手绘版 DMG', '稍后'], cancelId: 1, defaultId: 0,
+      }).then(({ response }) => response === 0 ? shell.openExternal(`${handdrawnAssetsBase}/${installer.file}`) : undefined)
+        .catch(error => log.warn('Handdrawn update prompt failed', error));
+    }
+    return 'manual_download';
+  }
+
   const asset = resolveUpdateAsset(manifest);
   if (!asset) {
     log.info(process.platform === 'linux' ? 'No installer in Linux manifest' : 'No hotfix in manifest');
@@ -1218,7 +1236,7 @@ async function doCheckForUpdate(manifestOverride?: Manifest | null): Promise<Che
 
   log.info('Update available: %s → %s (wasReady=%s)', currentVersion, latestVersion, wasReady);
 
-  const downloadUrl = `${getBaseUrl()}/${asset.file}`;
+  const downloadUrl = `${handdrawnAssetsBase}/${asset.file}`;
   const fileName = path.basename(asset.file);
   const destPath = path.join(getUpdatesDir(), fileName);
 
@@ -1808,6 +1826,7 @@ async function executeRelaunchUnguarded(
   theme: 'light' | 'dark',
   options?: RelaunchOptions,
 ): Promise<void> {
+  if (process.platform === 'darwin') return;
   if (isRelaunching) {
     log.info('executeRelaunch() skipped — already in progress');
     return;
@@ -2022,7 +2041,7 @@ export async function checkAppUpdateForAgent(): Promise<{
   if (relation === 'invalid') return {
     status: 'manifest_failed', currentVersion, reason: '当前渠道的更新版本信息无效。',
   };
-  if (relation === 'newer' && resolveUpdateAsset(manifest)) {
+  if (relation === 'newer' && (process.platform === 'darwin' ? manifest.app.installer : resolveUpdateAsset(manifest))) {
     return { status: 'available', currentVersion, targetVersion: manifest.app.version };
   }
   return {
@@ -2404,12 +2423,14 @@ export function initUpdateService({
     if (currentStatus === 'downloading') return { result: 'downloading' };
     if (currentStatus === 'superseding') return { result: 'downloading' };
     if (currentStatus === 'ready')       return { result: 'ready' };
+    lastMacOffer = null;
     const result = await checkForUpdate();
     return { result };
   });
 
   ipcMain.handle('update-check-startup', async () => {
     log.info('update-check-startup called');
+    if (process.platform === 'darwin') return { hasUpdate: false, action: 'none' as const };
     startupUpdateCheckInProgress = true;
     try {
       if (isDev() || isCindyPersonalRuntime()) {

@@ -1,5 +1,41 @@
 import { contextBridge, ipcRenderer } from 'electron';
 import { MINI_EVENT, type MiniBridge, type MiniFlight } from '../shared/catMini';
+
+if (process.platform === 'darwin') {
+  let point: { x: number; y: number } | null = null;
+  let pressed = false;
+  let interactive = false;
+  const update = () => {
+    const target = point && document.elementFromPoint(point.x, point.y);
+    const next = pressed || Boolean(target?.closest('.pet, .island'));
+    if (next === interactive) return;
+    interactive = next;
+    void ipcRenderer.invoke(MINI_EVENT, 'mouse-interactive', next).catch(() => {});
+  };
+  window.addEventListener('mousemove', event => {
+    point = { x: event.clientX, y: event.clientY };
+    update();
+  }, true);
+  window.addEventListener('pointerdown', () => { pressed = interactive; }, true);
+  const release = () => { pressed = false; update(); };
+  window.addEventListener('pointerup', release, true);
+  window.addEventListener('pointercancel', release, true);
+  window.addEventListener('blur', release);
+  window.addEventListener('mouseout', event => {
+    if (!event.relatedTarget) { point = null; update(); }
+  }, true);
+  window.addEventListener('DOMContentLoaded', () => {
+    const root = document.getElementById('root');
+    if (!root) return;
+    const observer = new MutationObserver(() => { if (point && !pressed) update(); });
+    observer.observe(root, {
+      attributes: true, attributeFilter: ['style', 'data-flying', 'data-surface'],
+      childList: true, subtree: true,
+    });
+    window.addEventListener('pagehide', () => observer.disconnect(), { once: true });
+  }, { once: true });
+}
+
 const bridge: MiniBridge = {
   subscribe(listener) {
     const next = (_event: unknown, view: import('../shared/catMini').MiniView) => listener(view);

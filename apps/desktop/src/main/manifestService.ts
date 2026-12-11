@@ -1,3 +1,4 @@
+import { handdrawnFeed, validHanddrawnManifest } from './handdrawnRelease';
 import { app, net } from 'electron';
 import * as canaryFlagStore from './canaryFlagStore';
 
@@ -113,27 +114,9 @@ export async function fetchAppUpdateManifest(
   timeoutMs?: number,
   signal?: AbortSignal,
 ): Promise<Manifest | null> {
-  const channel = currentUpdateChannel();
-  const epochAtStart = manifestEpoch;
-  const manifest = await fetchManifest(timeoutMs, signal);
-  if (process.platform !== 'darwin' || process.arch !== 'x64' || !isRunningUnderArm64Translation()) {
-    return manifest;
-  }
-  const native = await requestManifest('darwin-arm64', false, timeoutMs, signal);
-  if (epochAtStart !== manifestEpoch || currentUpdateChannel() !== channel) {
-    log.info('manifest channel changed during app update lookup — discarding both responses');
-    return null;
-  }
-  const hotfix = native?.app?.hotfix;
-  if (!native || !parseAppUpdateVersion(native.app?.version) || !hotfix?.file || !hotfix.sha256) {
-    return manifest;
-  }
-  if (manifest && compareAppUpdateVersions(native.app.version, manifest.app?.version) === 'older') {
-    log.info('arm64 manifest %s is behind x64 %s — keeping x64 update', native.app?.version, manifest.app?.version);
-    return manifest;
-  }
-  nativeAppUpdateTargetArch.set(native, 'arm64');
-  return native;
+  const target = process.platform === 'darwin' ? 'darwin-arm64' : getPlatformKey();
+  if (target !== 'darwin-arm64' && target !== 'win32-x64') return null;
+  return requestManifest(target, false, timeoutMs, signal, true);
 }
 
 export function getAppUpdateTargetArch(manifest: Manifest): 'arm64' | undefined {
@@ -145,13 +128,15 @@ async function requestManifest(
   publish: boolean,
   timeoutMs?: number,
   signal?: AbortSignal,
+  appOnly = false,
 ): Promise<Manifest | null> {
   if (isDev()) return null;
   if (signal?.aborted) return null;
 
   const channel = currentUpdateChannel();
   const channelSuffix = channel === 'release' ? '' : `-${channel}`;
-  const url = `${getBaseUrl()}/manifest-${platformKey}${channelSuffix}.json?t=${Date.now()}`;
+  const base = appOnly ? handdrawnFeed(platformKey, isBetaChannelEnabled()) : `${getBaseUrl()}/manifest-${platformKey}${channelSuffix}.json`;
+  const url = `${base}?t=${Date.now()}`;
   const epochAtStart = manifestEpoch;
   log.info('Fetching (%s channel): %s', channel, url);
 
@@ -212,6 +197,10 @@ async function requestManifest(
               return;
             }
             log.info('Fetched OK: app.version=%s, hotfix=%s', json.app?.version, json.app?.hotfix?.file ?? 'none');
+            if (appOnly && !validHanddrawnManifest(json, platformKey, isBetaChannelEnabled())) {
+              finish(null);
+              return;
+            }
             if (!publish) {
               finish(json);
               return;
@@ -282,7 +271,7 @@ function isUsableBetaManifest(manifest: Manifest): boolean {
 export function probeBetaManifest(timeoutMs = 8_000): Promise<boolean> {
   if (!supportsBetaUpdateChannel(process.platform, process.arch)) return Promise.resolve(false);
   if (isDev()) return Promise.resolve(true);
-  const url = `${getBaseUrl()}/manifest-${getPlatformKey()}-beta.json?t=${Date.now()}`;
+  const url = `${handdrawnFeed(getPlatformKey(), true)}?t=${Date.now()}`;
   return new Promise<boolean>((resolve) => {
     try {
       const request = net.request(url);

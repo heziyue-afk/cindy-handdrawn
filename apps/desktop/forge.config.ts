@@ -567,6 +567,7 @@ function stageRipgrep(targetPlatform: string, targetArch: string): void {
 
 function extraResourcesForTarget(targetPlatform: string): string[] {
   const base = [
+    'resources/peach.cindy',
     'resources/icon.png',
     'resources/cindy-source.json',
     'resources/cindy-version-protocol.json',
