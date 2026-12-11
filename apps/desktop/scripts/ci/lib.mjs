@@ -1032,6 +1032,7 @@ export function createMacDMG(appPath, dmgPath, volumeName, identity) {
     `files = [${py(appPath)}]`,
     `symlinks = {'Applications': '/Applications'}`,
     `background = ${py(backgroundPath)}`,
+    `icon = ${py(path.join(DESKTOP_ROOT, 'resources', 'icon.icns'))}`,
     `format = 'UDZO'`,
     `window_rect = ((200, 140), (660, 460))`,
     `icon_size = 110`,
