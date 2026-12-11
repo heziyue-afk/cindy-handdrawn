@@ -38,7 +38,10 @@ if (target === 'darwin-arm64') {
   assert.equal(get('CFBundleIdentifier'), 'app.cindy.handdrawn.cn');
   assert.equal(get('CFBundleShortVersionString'), version);
   assert.equal(get('CFBundleExecutable'), index.appName);
-  for (const key of ['CFBundleName', 'CFBundleDisplayName']) assert.equal(get(key), 'Cindy 手绘版');
+  const helperBase = get('CFBundleName');
+  assert.equal(helperBase, index.appName);
+  await stat(path.join(bundle, 'Contents/Frameworks', helperBase + ' Helper.app/Contents/MacOS', helperBase + ' Helper'));
+  assert.equal(get('CFBundleDisplayName'), 'Cindy 手绘版');
   const resources = path.join(bundle, 'Contents/Resources');
   const archive = path.join(resources, 'app.asar');
   const entries = listPackage(archive).map(entry => entry.replace(/^[/\\]+/, '').replaceAll('\\','/'));
