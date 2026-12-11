@@ -13,10 +13,15 @@ const manifests = await Promise.all(['darwin-arm64','win32-x64'].map(async platf
   if (!res.ok) throw Error(`Official manifest unavailable: ${platform} ${res.status}`);
   return (await res.json()).app;
 }));
-const version = manifests[0]?.version;
-if (!/^\d+\.\d+\.\d+$/.test(version) || manifests.some(app => app.version !== version || !app.installer?.sha256)) {
+const upstreamVersion = manifests[0]?.version;
+if (!/^\d+\.\d+\.\d+$/.test(upstreamVersion) || manifests.some(app => app.version !== upstreamVersion || !app.installer?.sha256)) {
   throw new Error('Waiting for the same official version on Windows and Mac arm64');
 }
+// The first edition-only update follows official 0.1.172. Reserve its patch
+// number so the next official 0.1 release also compares newer on old clients.
+const [major, minor, patch] = upstreamVersion.split('.').map(Number);
+const version = major === 0 && minor === 1 && patch >= 172 ? `0.1.${patch + 1}` : upstreamVersion;
+output('upstreamVersion', upstreamVersion);
 const tag = `desktop-${channel}-v${version}`;
 const published = await fetch(`https://api.github.com/repos/${GH_REPO}/releases/tags/${tag}`, {
   headers: { Authorization: `Bearer ${process.env.GH_TOKEN}` }, signal: AbortSignal.timeout(30000),
@@ -29,7 +34,7 @@ if (release && !release.draft) {
   output('build', 'false');
   console.log(`Verify the existing feed for ${tag}.`);
 } else {
-  const upstreamTag = `v${version}${suffix}`;
+  const upstreamTag = `v${upstreamVersion}${suffix}`;
   git('fetch', '--no-tags', 'https://github.com/makecindy/cindy.git', `refs/tags/${upstreamTag}`);
   const upstream = git('rev-parse', 'FETCH_HEAD^{commit}');
   git('config', 'user.name', 'github-actions[bot]');

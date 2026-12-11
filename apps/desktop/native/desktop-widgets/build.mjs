@@ -213,7 +213,7 @@ export function installDesktopWidgetsExtension(appPath, arch = process.arch) {
 <dict>
   <key>ATSApplicationFontsPath</key><string>.</string>
   <key>CFBundleDevelopmentRegion</key><string>en</string>
-  <key>CFBundleDisplayName</key><string>Cindy</string>
+  <key>CFBundleDisplayName</key><string>Cindy 手绘版</string>
   <key>CFBundleExecutable</key><string>${EXTENSION_NAME}</string>
   <key>CFBundleIdentifier</key><string>${xmlEscape(appId)}.desktop-widgets</string>
   <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>

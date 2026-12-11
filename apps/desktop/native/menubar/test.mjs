@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 assert.equal(process.platform, 'darwin', 'Menu bar integration tests require macOS and swiftc');
 const directory = path.dirname(fileURLToPath(import.meta.url));
 const output = fs.mkdtempSync(path.join(os.tmpdir(), 'cindy-menubar-test-'));
+process.env.CINDY_MENUBAR_ASSET_DIR = directory;
 const binary = path.join(output, 'status-button-test');
 const run = (command, args, timeout) => {
   const started = performance.now();

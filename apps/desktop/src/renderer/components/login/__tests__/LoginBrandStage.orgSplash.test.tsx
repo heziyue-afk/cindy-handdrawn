@@ -64,6 +64,20 @@ describe('LoginBrandStage custom enterprise splash', () => {
     expect(screen.queryByTestId('org-splash-artwork')).toBeNull();
   });
 
+  it.each([false, true])('uses the Windows portrait and signature from splash through login (dark=%s)', dark => {
+    darkState.isDark = dark;
+    const view = render(<LoginBrandStage />);
+    const hero = () => screen.getByTestId('login-brand-hero').getAttribute('src');
+    const mark = () => screen.getByTestId('login-brand-wordmark').getAttribute('src');
+    const variant = dark ? 'dark' : 'light';
+    expect(hero()).toContain('/handdrawn/cindy-portrait.png');
+    expect(mark()).toContain(`/handdrawn/sign-${variant}-write.svg`);
+    handoffState.brandLayout = 'login';
+    view.rerender(<LoginBrandStage />);
+    expect(hero()).toContain('/handdrawn/cindy-portrait-cutout.png');
+    expect(mark()).toContain(`/handdrawn/sign-${variant}.svg`);
+  });
+
   it('renders light/dark custom org splash during splash layout and falls back on image error', () => {
     (window as unknown as { electronAPI?: Record<string, unknown> }).electronAPI = {
       authGetOrgSplashSync: () => SAMPLE_SPLASH,

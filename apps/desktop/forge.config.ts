@@ -395,23 +395,24 @@ function applyMacPackagedDisplayName(buildPath: string, platform: string): void 
     if (!fs.existsSync(plistPath)) {
       throw new Error(`[forge:postPackage] Info.plist missing at ${plistPath}`);
     }
-    const key = 'CFBundleDisplayName';
     const displayName = BRAND_IDENTITY.displayName;
-    const plutil = '/usr/bin/plutil';
-    const keyType = spawnSync(plutil, ['-type', key, '--', plistPath], { encoding: 'utf8' });
-    if (keyType.status !== 0 && keyType.status !== 1) {
-      const detail = keyType.error?.message || keyType.signal || `exit ${keyType.status}`;
-      throw new Error(`[forge:postPackage] plutil could not check ${key} in ${plistPath}: ${detail}`);
-    }
-    const operation = keyType.status === 0 ? '-replace' : '-insert';
-    const result = spawnSync(plutil, [operation, key, '-string', displayName, '--', plistPath], {
-      encoding: 'utf8',
-    });
-    if (result.status !== 0) {
-      const detail =
-        result.error?.message || result.stderr?.trim() || result.stdout?.trim() ||
-        result.signal || `exit ${result.status}`;
-      throw new Error(`[forge:postPackage] plutil ${operation} failed for ${key} in ${plistPath}: ${detail}`);
+    for (const key of ['CFBundleName', 'CFBundleDisplayName']) {
+      const plutil = '/usr/bin/plutil';
+      const keyType = spawnSync(plutil, ['-type', key, '--', plistPath], { encoding: 'utf8' });
+      if (keyType.status !== 0 && keyType.status !== 1) {
+        const detail = keyType.error?.message || keyType.signal || `exit ${keyType.status}`;
+        throw new Error(`[forge:postPackage] plutil could not check ${key} in ${plistPath}: ${detail}`);
+      }
+      const operation = keyType.status === 0 ? '-replace' : '-insert';
+      const result = spawnSync(plutil, [operation, key, '-string', displayName, '--', plistPath], {
+        encoding: 'utf8',
+      });
+      if (result.status !== 0) {
+        const detail =
+          result.error?.message || result.stderr?.trim() || result.stdout?.trim() ||
+          result.signal || `exit ${result.status}`;
+        throw new Error(`[forge:postPackage] plutil ${operation} failed for ${key} in ${plistPath}: ${detail}`);
+      }
     }
     console.log(`[forge:postPackage] mac display name → ${displayName} (${appDir}/Contents/Info.plist)`);
   }
@@ -1568,6 +1569,10 @@ function buildMacMenubarHelper(platform: ForgePlatform, arch: ForgeArch): void {
   const assets = [
     'wordmark-light.png',
     'wordmark-dark.png',
+    'handdrawn-status.png',
+    'handdrawn-status-controlled.png',
+    'handdrawn-status-dark.png',
+    'handdrawn-status-dark-controlled.png',
     'BarlowCondensed-Light.ttf',
     'BarlowCondensed-Medium.ttf',
     'BarlowCondensed-SemiBold.ttf',
@@ -1673,7 +1678,7 @@ const config: ForgeConfig = {
     appBundleId: CINDY_APP_ID,
     win32metadata: {
       CompanyName: 'XD',
-      ProductName: 'Cindy',
+      ProductName: BRAND_IDENTITY.displayName,
       FileDescription: BRAND_IDENTITY.displayName,
     },
     icon: 'resources/icon',

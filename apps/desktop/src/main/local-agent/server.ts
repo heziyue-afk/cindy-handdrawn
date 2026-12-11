@@ -688,7 +688,7 @@ export async function createLocalAgentServer(deps: LocalAgentServerDeps) {
           '请回到申请的应用查看连接结果。连接授权由 Cindy 中的确认窗口决定。',
         );
         res.end(
-          `<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><title>Cindy</title><p>${copy.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')}</p>`,
+          `<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><title>Cindy 手绘版</title><p>${copy.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')}</p>`,
         );
         return;
       }

@@ -1,5 +1,5 @@
 import type { Theme } from '../types';
-import cindyLogoDark from '../../assets/cindy-logo-dark.png';
+import cindyLogoDark from '../../assets/handdrawn/sign-dark.svg';
 import { CINDY_ACRYLIC_WINDOW_BACKING } from '../../../shared/windowBackdrop';
 import { filledButtonHover, filledButtonPressed } from '../filledButtonStates';
 

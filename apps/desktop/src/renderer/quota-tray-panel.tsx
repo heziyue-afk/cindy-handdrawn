@@ -240,7 +240,7 @@ function Card({ view, now, hidden }: { view: MenubarView; now: number; hidden: b
   ].join('\n');
   return <div className="panel" data-visible={!hidden} style={style}>
     <header ref={header}>
-      {currentPage === 'main' ? <><picture><source media="(prefers-color-scheme: dark)" srcSet={wordmarkDark}/><img className="wordmark" src={wordmarkLight} alt="Cindy"/></picture>
+      {currentPage === 'main' ? <><picture><source media="(prefers-color-scheme: dark)" srcSet={wordmarkDark}/><img className="wordmark" src={wordmarkLight} alt="Cindy 手绘版"/></picture>
         <small>{relative(view, view.updatedAtMs, now, true)}</small>
         {devices.length > 0 && <button className="devices-button" aria-label={s.devicesTitle} aria-description={devicesSummary} title={devicesSummary}
           data-controlled={controllers.length > 0} onClick={() => go('devices')}><MonitorSmartphone size={16} aria-hidden="true"/>{othersOnline > 0 && <span>{othersOnline}</span>}</button>}

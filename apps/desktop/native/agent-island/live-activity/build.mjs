@@ -193,7 +193,7 @@ export function installAgentActivityExtension(appPath, arch = process.arch) {
 <plist version="1.0">
 <dict>
   <key>CFBundleDevelopmentRegion</key><string>en</string>
-  <key>CFBundleDisplayName</key><string>Cindy</string>
+  <key>CFBundleDisplayName</key><string>Cindy 手绘版</string>
   <key>CFBundleExecutable</key><string>${EXTENSION_NAME}</string>
   <key>CFBundleIdentifier</key><string>${appId}.agent-activity</string>
   <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>

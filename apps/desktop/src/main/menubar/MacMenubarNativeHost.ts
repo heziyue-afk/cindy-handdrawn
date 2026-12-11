@@ -24,6 +24,10 @@ const HELPER_SOURCE_RELATIVE = path.join('native', 'menubar', 'macos-menubar-hel
 const HELPER_ASSETS = [
   'wordmark-light.png',
   'wordmark-dark.png',
+  'handdrawn-status.png',
+  'handdrawn-status-controlled.png',
+  'handdrawn-status-dark.png',
+  'handdrawn-status-dark-controlled.png',
   'BarlowCondensed-Light.ttf',
   'BarlowCondensed-Medium.ttf',
   'BarlowCondensed-SemiBold.ttf',

@@ -1,7 +1,7 @@
 import { useIsDarkMode } from '@/components/markdown/useIsDarkMode';
 
-import logoLight from '@/assets/logo-light.png';
-import logoDark from '@/assets/logo-dark.png';
+import logoLight from '@/assets/handdrawn/sign-light.svg';
+import logoDark from '@/assets/handdrawn/sign-dark.svg';
 
 export { logoLight, logoDark };
 

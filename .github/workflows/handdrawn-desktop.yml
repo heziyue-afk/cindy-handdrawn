@@ -28,6 +28,7 @@ jobs:
       build: ${{ steps.plan.outputs.build }}
       sha: ${{ steps.plan.outputs.sha }}
       version: ${{ steps.plan.outputs.version }}
+      upstreamVersion: ${{ steps.plan.outputs.upstreamVersion }}
       tag: ${{ steps.plan.outputs.tag }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -73,7 +74,9 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Test separate profiles and release feeds
         working-directory: apps/desktop
-        run: pnpm exec vitest run src/main/__tests__/handdrawnRelease.test.ts src/main/model-groups/__tests__/handdrawnImport.test.ts
+        run: pnpm exec vitest run src/main/__tests__/handdrawnRelease.test.ts src/main/model-groups/__tests__/handdrawnImport.test.ts src/renderer/components/login/__tests__/LoginBrandStage.orgSplash.test.tsx src/renderer/components/branding/__tests__/ThemeBrandLockup.test.tsx
+      - if: runner.os == 'macOS'
+        run: node apps/desktop/native/menubar/test.mjs
       - run: pnpm --filter desktop package:ci build
         env:
           NODE_OPTIONS: ${{ runner.os == 'Windows' && '--max-old-space-size=12288' || '' }}
@@ -96,6 +99,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       TAG: ${{ needs.plan.outputs.tag }}
+      UPSTREAM_VERSION: ${{ needs.plan.outputs.upstreamVersion }}
       BUILD_SHA: ${{ needs.plan.outputs.sha }}
       DESKTOP_VERSION: ${{ needs.plan.outputs.version }}
     steps:
@@ -118,7 +122,7 @@ jobs:
             if ! gh release view "$TAG" >/dev/null 2>&1; then
               flag=()
               if [[ "$RELEASE_CHANNEL" == beta ]]; then flag+=(--prerelease); fi
-              gh release create "$TAG" --draft --target "$BUILD_SHA" --title "Cindy 手绘版 $DESKTOP_VERSION ($RELEASE_CHANNEL)" --notes "Windows x64 和 macOS Apple Silicon 手绘版。Mac 请打开 DMG，将应用拖入 Applications；后续新版由手绘版提示下载。" "${flag[@]}"
+              gh release create "$TAG" --draft --target "$BUILD_SHA" --title "Cindy 手绘版 $DESKTOP_VERSION ($RELEASE_CHANNEL)" --notes "基于官方 $UPSTREAM_VERSION 的 Windows x64 和 macOS Apple Silicon 手绘版。Mac 请打开 DMG，将应用拖入 Applications；后续新版由手绘版提示下载。" "${flag[@]}"
             fi
             gh release upload "$TAG" dist/* --clobber
             gh release edit "$TAG" --draft=false --latest=false

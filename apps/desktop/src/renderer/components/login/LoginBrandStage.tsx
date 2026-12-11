@@ -10,16 +10,13 @@ import {
   useActiveThemeSignature,
 } from '@/components/branding/ThemeSignature';
 
-import heroPng from '@/assets/login/hero.png';
-import peachSplash from '@/assets/login/peach-splash.png';
-import peachWordmarkLight from '@/assets/login/peach-wordmark-light.png';
-import peachWordmarkDark from '@/assets/login/peach-wordmark-dark.png';
-import heroPng2x from '@/assets/login/hero@2x.png';
-import heroMask from '@/assets/login/hero-mask.svg';
-import wordmarkPng from '@/assets/login/wordmark.png';
-import wordmarkPng2x from '@/assets/login/wordmark@2x.png';
-import wordmarkDarkPng from '@/assets/login/wordmark-dark.png';
-import wordmarkDarkPng2x from '@/assets/login/wordmark-dark@2x.png';
+import { useReducedMotion } from '@/hooks/useReducedMotion';
+import portrait from '@/assets/handdrawn/cindy-portrait.png';
+import cutout from '@/assets/handdrawn/cindy-portrait-cutout.png';
+import signLight from '@/assets/handdrawn/sign-light.svg';
+import signDark from '@/assets/handdrawn/sign-dark.svg';
+import writeLight from '@/assets/handdrawn/sign-light-write.svg';
+import writeDark from '@/assets/handdrawn/sign-dark-write.svg';
 import sloganPng from '@/assets/login/slogan.png';
 import sloganPng2x from '@/assets/login/slogan@2x.png';
 import sloganDarkPng from '@/assets/login/slogan-dark.png';
@@ -57,10 +54,9 @@ export function LoginBrandStage() {
         ?? (!themedSplashSrc ? (isDark ? orgSplash.bgLight : orgSplash.bgDark) : null)
         ?? LOGIN_COLORS.bgBase)
       : LOGIN_COLORS.bgBase;
-  const wordmarkSrc = isDark ? wordmarkDarkPng : wordmarkPng;
-  const wordmarkSrcSet = isDark
-    ? `${wordmarkDarkPng} 1x, ${wordmarkDarkPng2x} 2x`
-    : `${wordmarkPng} 1x, ${wordmarkPng2x} 2x`;
+  const reducedMotion = useReducedMotion();
+  const staticWordmark = isDark ? signDark : signLight;
+  const animatedWordmark = isDark ? writeDark : writeLight;
   const sloganSrc = isDark ? sloganDarkPng : sloganPng;
   const sloganSrcSet = isDark
     ? `${sloganDarkPng} 1x, ${sloganDarkPng2x} 2x`
@@ -186,8 +182,7 @@ export function LoginBrandStage() {
             onLoad={() => handleAssetSettled('hero')}
             onError={() => handleAssetSettled('hero')}
             className="pointer-events-none absolute select-none object-cover"
-            src={peachIntro ? peachSplash : heroPng}
-            srcSet={peachIntro ? undefined : `${heroPng} 1x, ${heroPng2x} 2x`}
+            src={peachIntro ? portrait : cutout}
             style={peachIntro ? {
               left: HERO.x + (HERO.size - 608) / 2, top: WORDMARK.inner.y - 608 - 56,
               width: 608, height: 608, borderRadius: '50%',
@@ -196,15 +191,6 @@ export function LoginBrandStage() {
               top: HERO.y,
               width: HERO.size,
               height: HERO.size,
-              maskImage: `url("${heroMask}")`,
-              WebkitMaskImage: `url("${heroMask}")`,
-              maskMode: 'alpha',
-              maskSize: `${HERO.size}px ${HERO.size}px`,
-              maskRepeat: 'no-repeat',
-              maskPosition: 'center',
-              WebkitMaskSize: `${HERO.size}px ${HERO.size}px`,
-              WebkitMaskRepeat: 'no-repeat',
-              WebkitMaskPosition: 'center',
             }}
           />
           {signature ? (
@@ -229,8 +215,7 @@ export function LoginBrandStage() {
               onLoad={() => handleAssetSettled('wordmark')}
               onError={() => handleAssetSettled('wordmark')}
               className="pointer-events-none absolute select-none object-contain"
-              src={peachIntro ? (isDark ? peachWordmarkDark : peachWordmarkLight) : wordmarkSrc}
-              srcSet={peachIntro ? undefined : wordmarkSrcSet}
+              src={peachIntro && !reducedMotion ? animatedWordmark : staticWordmark}
               style={{
                 left: WORDMARK.inner.x,
                 top: WORDMARK.inner.y,
