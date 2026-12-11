@@ -78,8 +78,8 @@ jobs:
         env:
           NODE_OPTIONS: ${{ runner.os == 'Windows' && '--max-old-space-size=12288' || '' }}
       - run: pnpm --filter desktop package:ci verify
-      - run: node apps/desktop/scripts/smoke-packaged.mjs --app-name=CindyHanddrawn
-      - run: node scripts/handdrawn/desktop-release-assets.mjs
+      - name: Launch packaged Handdrawn and stage verified installers
+        run: node scripts/handdrawn/desktop-release-assets.mjs
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: handdrawn-${{ matrix.target }}

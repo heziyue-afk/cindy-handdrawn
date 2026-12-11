@@ -12,6 +12,14 @@ const source = path.resolve('apps/desktop/release/ci-artifacts/cn', version, tar
 const info = JSON.parse(await readFile(path.join(source, 'build-info.json'), 'utf8'));
 assert.equal(info.commitSha, execFileSync('git', ['rev-parse','HEAD'], {encoding:'utf8'}).trim());
 assert.equal(info.version, version);
+const index = JSON.parse(await readFile(path.join(RUNNER_TEMP, 'desktop-package', 'desktop-package-index.json'), 'utf8'));
+assert.equal(index.appName, 'CindyHanddrawn');
+assert.equal(index.commit, info.commitSha);
+assert.equal(index.target, target);
+assert.equal(index.version, version);
+assert.equal(index.entry.root, path.basename(index.entry.root));
+const packaged = path.resolve('apps/desktop/out', index.entry.root);
+execFileSync(process.execPath, ['apps/desktop/scripts/smoke-packaged.mjs', '--app-name=' + index.appName, '--out-dir=' + packaged], { stdio: 'inherit' });
 const dir = path.join(RUNNER_TEMP, 'handdrawn-assets');
 await mkdir(dir, {recursive:true});
 const tag = `desktop-${channel}-v${version}`;
@@ -23,7 +31,7 @@ async function describe(name) {
   return {file: tag + '/' + name, sha256: hash.digest('hex'), size: (await stat(path.join(dir, name))).size};
 }
 if (target === 'darwin-arm64') {
-  const bundle = path.resolve('apps/desktop/out/CindyHanddrawn-darwin-arm64/CindyHanddrawn.app');
+  const bundle = path.join(packaged, 'CindyHanddrawn.app');
   const plist = path.join(bundle, 'Contents/Info.plist');
   const get = key => execFileSync('/usr/libexec/PlistBuddy',['-c','Print :' + key,plist],{encoding:'utf8'}).trim();
   assert.equal(get('CFBundleIdentifier'), 'app.cindy.handdrawn.cn');
@@ -40,7 +48,7 @@ if (target === 'darwin-arm64') {
   app.installer = await describe(name);
 } else {
   assert.equal(target,'win32-x64');
-  await stat(path.resolve('apps/desktop/out/CindyHanddrawn-win32-x64/CindyHanddrawn.exe'));
+  await stat(path.join(packaged, 'CindyHanddrawn.exe'));
   for (const [role, suffix] of [['installer','-Setup.exe'],['hotfix','-hotfix.zip']]) {
     const original = info.files.find(asset => asset.role === role);
     assert.ok(original && path.basename(original.name) === original.name);
